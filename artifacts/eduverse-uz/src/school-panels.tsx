@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { subjectLabel } from './ui/config';
 import { DateField } from './ui/date-field';
 import { Select } from './ui/select';
 import { LoadingBlock } from './ui/loading';
@@ -371,7 +372,7 @@ export function ServerClassesPanel({
                 };
                 return (
                   <div key={assignment.id} className="stack" style={{ gap: 6 }}>
-                  {subjectHead && <h3 className="hw-subject-head">{assignment.subject}</h3>}
+                  {subjectHead && <h3 className="hw-subject-head">{subjectLabel(assignment.subject, language)}</h3>}
                   <article className="school-assignment-card">
                     <div className="row-between" style={{ gap: 8, alignItems: 'flex-start' }}>
                       <div>
@@ -385,6 +386,7 @@ export function ServerClassesPanel({
                             const due = assignment.dueAt ? new Date(assignment.dueAt) : null;
                             const time = due ? due.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' }) : '00:00';
                             const shown = time === '23:59' ? '00:00' : time;
+                            if (shown === '00:00') return t(language, 'Due by the end of the day', 'Сдать до конца дня', 'Kun oxirigacha topshiring');
                             return t(language, `Due by ${shown}`, `Сдать до ${shown}`, `${shown} gacha topshiring`);
                           })()
                           : submission.score !== null && submission.score !== undefined
@@ -538,8 +540,8 @@ export function ServerClassesPanel({
                 const dueToday = [...new Set(todoAssignments.filter((item) => !isOverdue(item) && item.dueAt && new Date(new Date(item.dueAt).getTime() + 5 * 3600_000).toISOString().slice(0, 10) === today).map((item) => item.subject))];
                 return dueToday.length > 0 && (
                   <div className="hw-today">
-                    <b>{t(language, 'Today, by 00:00', 'Сегодня до 00:00', 'Bugun 00:00 gacha')}:</b>
-                    {dueToday.map((subject) => <span key={subject} className="tag gold">{subject}</span>)}
+                    <b>{t(language, 'Hand in today', 'Сдать сегодня', 'Bugun topshiriladi')}:</b>
+                    {dueToday.map((subject) => <span key={subject} className="tag gold">{subjectLabel(subject, language)}</span>)}
                   </div>
                 );
               })()}
@@ -1022,7 +1024,7 @@ export function ServerTeachingPanel({
             <ul className="check-list">
               {pending.map(({ item, waiting, className }) => (
                 <li key={item.id} className={reviewAssignmentId === item.id ? 'on' : ''}>
-                  <div><b>{item.title}</b><small className="muted">{className} · {item.subject}</small></div>
+                  <div><b>{item.title}</b><small className="muted">{className} · {subjectLabel(item.subject, language)}</small></div>
                   <span className="tag gold">{t(language, `${waiting} waiting`, `ждут: ${waiting}`, `${waiting} ta kutmoqda`)}</span>
                   <button type="button" className="btn small primary" onClick={() => { setSelectedClassId(item.classId); setReviewAssignmentId(item.id); window.setTimeout(() => document.getElementById('review-queue')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }}>
                     <ClipboardCheck size={13} /> {t(language, 'Check', 'Проверить', 'Tekshirish')}

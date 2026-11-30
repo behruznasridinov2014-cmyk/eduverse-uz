@@ -45,6 +45,9 @@
   .content .ls-notes[open] { padding: 12px; }
   .content .ls-notes textarea { min-height: 72px; }
 
+  /* A panel that only holds cards (homework, attendance, my day) is not a card itself */
+  .content .panel:has(.school-assignment-card, .attendance-row, .myday-list) { padding: 4px 0 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
   .content .ls-model-info { grid-template-columns: 1fr; }
   .content .ls-model-info section { padding: 12px 14px; }
 }
@@ -55,3 +58,7 @@
 .import-preview { margin: 0 0 12px; padding: 8px 12px; list-style: none; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; font-size: 14px; }
 .import-preview li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .import-preview li:last-child { border-bottom: 0; }
+
+/* ---------- small numbers that sat under 11px ---------- */
+.content .eco-time small { font-size: 12px; }
+.content .tt-grid th small, .content .tt-grid td small, .content .tt-period small { font-size: 11px; }
