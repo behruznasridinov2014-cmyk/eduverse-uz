@@ -650,7 +650,7 @@ export function FinancePage({ schoolId, language }: { schoolId: string; language
           {data.debt > 0 && data.monthsOwed > 0 && <span className="muted">{t(language, `${data.monthsOwed} oy uchun`, `за ${data.monthsOwed} мес.`, `for ${data.monthsOwed} month(s)`)}</span>}
           <div className="my-bill-rows">
             <span>{t(language, 'Oyiga', 'В месяц', 'Per month')}<b>{data.monthlyFee ? billMoney(data.monthlyFee, data.currency) : '—'}</b></span>
-            <span>{t(language, 'Keyingi to‘lov', 'Следующая оплата', 'Next payment')}<b>{data.nextDue ? shortDate(data.nextDue) : '—'}{data.daysToDue !== null && data.daysToDue >= 0 ? ` · ${t(language, `${data.daysToDue} kun`, `через ${data.daysToDue} дн.`, `in ${data.daysToDue} d`)}` : ''}</b></span>
+            {data.monthlyFee > 0 && data.nextDue && <span>{t(language, 'Keyingi to‘lov', 'Следующая оплата', 'Next payment')}<b>{data.nextDue ? shortDate(data.nextDue) : '—'}{data.daysToDue !== null && data.daysToDue >= 0 ? ` · ${t(language, `${data.daysToDue} kun`, `через ${data.daysToDue} дн.`, `in ${data.daysToDue} d`)}` : ''}</b></span>}
           </div>
           <button type="button" className="btn small" onClick={reload}><RefreshCw size={14} /> {t(language, 'Yangilash', 'Обновить', 'Refresh')}</button>
         </div>
