@@ -8,6 +8,7 @@ import './phone.css';
 import './readable.css';
 import './nav-motion.css';
 import './layout.css';
+import { HomeGuide } from './home-guide';
 import { useDismiss } from './ui/dismiss';
 import { useClosable } from './motion';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -410,6 +411,7 @@ function RoleOverviewPage({user,school,language,onOpen}:{user:User;school:School
     <p>{getRoleLabel(language,user.role)}{membership?.schoolName?` · ${membership.schoolName}`:''}</p>
    </div>
   </div>
+  <HomeGuide userId={user.id} role={user.role} language={language} onOpen={onOpen}/>
   <HomeStats role={user.role} schoolId={membership?.schoolId} language={language} onOpen={onOpen}/>
   {['teacher','student','parent','school_director','school_admin'].includes(user.role)&&<TodayLessons language={language} onOpen={onOpen} role={user.role}/>}
   {rest.length>0&&<>
@@ -554,7 +556,7 @@ type SchoolTab='overview'|'enroll'|'people'|'classes'|'calendar';
 function SchoolPage({school,user,language}:{school:SchoolData;user:User;language:Lang}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  // Always opens on the overview (the owner asked); the tab is not remembered between visits.
- const [savedTab,setTab]=useState<SchoolTab>('overview');
+ const [savedTab,setTab]=useState<SchoolTab>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('tab')==='add'?'enroll':'overview');
  const tabs:Array<[SchoolTab,string,ReactNode]>=[
   ['overview',text('Overview','Обзор','Umumiy'),<LayoutDashboard size={20}/>],
   ['enroll',text('Add people','Добавить','Qo‘shish'),<Plus size={20}/>],

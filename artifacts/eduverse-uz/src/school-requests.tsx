@@ -352,7 +352,7 @@ function parseMany(text: string, className: string): { rows: Array<Record<string
  * many pupils of a class at once (no Excel needed), a teacher, a parent, a deputy.
  */
 export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: string; language: Language; onSent?: () => void }) {
-  const [mode, setMode] = useState<AddMode>('student');
+  const [mode, setMode] = useState<AddMode>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'add' ? 'many' : 'student'));
   const [classes, setClasses] = useState<string[]>([]);
   const [pupils, setPupils] = useState<Array<{ id: string; name: string; className: string }>>([]);
   const [fio, setFio] = useState<Fio>(EMPTY_FIO);
