@@ -1,0 +1,57 @@
+/* ==========================================================================
+   Even spacing layer (loaded last).
+   Phone: one 16px gutter, no card inside a card. Desktop: the 3D topic info
+   block reads top-to-bottom in tidy columns. Small grey text a bit darker.
+   ========================================================================== */
+
+/* ---------- 3D topic: "What the model shows" + "Fun facts" ---------- */
+.content .ls-more-box[open] > summary { justify-self: start; width: auto; }
+.content .ls-model-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.content .ls-model-info section { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border-radius: var(--ev-r-lg, 16px); border: 1px solid var(--line); background: var(--surface-2, var(--surface)); text-align: left; min-width: 0; }
+.content .ls-model-info h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+.content .ls-model-info h4 svg { flex: none; color: var(--ev-primary, var(--gold)); }
+.content .ls-model-info p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--text-2, var(--text)); }
+.content .ls-model-info ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15px; line-height: 1.5; color: var(--text-2, var(--text)); }
+.content .ls-more-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Fun facts and other extras: same tidy card everywhere */
+.content .topic-extras-panel { font-size: 15px; line-height: 1.55; }
+
+/* ---------- small grey text: a bit darker (5.6:1 on the page) ---------- */
+@media not (prefers-contrast: more) {
+  :root:not([data-theme="night"]) { --text-3: #5A6170; }
+  html[data-theme="night"] { --text-3: #A6AEBD; }
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  /* One gutter: 16px from the screen edge to the card */
+  .content { padding-left: 16px !important; padding-right: 16px !important; }
+
+  /* The lesson stage is a page section, not a card: inner cards sit on the 16px line */
+  .content .ls-stage { padding: 4px 0 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; gap: 12px; }
+  .content .ls-stage-nav { border-top: 0; padding-top: 4px; }
+  .content .ls-page { padding: 16px; }
+  .content .role-card { padding: 14px; }
+  .content .ls-main-idea { padding: 14px; }
+
+  /* Lists inside a panel: rows with separators instead of boxes in a box */
+  .content .myday-list { padding: 4px 12px; }
+  .content .panel, .content .eco-section { padding: 14px; }
+
+  /* "My notes": a small button while closed, a card only when open */
+  .content .ls-notes:not([open]) { display: inline-flex; justify-self: start; width: auto; padding: 0 14px; min-height: 40px; align-items: center; border-radius: 999px; background: var(--surface); }
+  .content .ls-notes:not([open]) > summary { min-height: 40px; }
+  .content .ls-notes[open] { padding: 12px; }
+  .content .ls-notes textarea { min-height: 72px; }
+
+  .content .ls-model-info { grid-template-columns: 1fr; }
+  .content .ls-model-info section { padding: 12px 14px; }
+}
+
+/* ---------- school list import ---------- */
+.import-file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.import-file-row label.btn { cursor: pointer; }
+.import-preview { margin: 0 0 12px; padding: 8px 12px; list-style: none; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 4px; font-size: 14px; }
+.import-preview li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.import-preview li:last-child { border-bottom: 0; }

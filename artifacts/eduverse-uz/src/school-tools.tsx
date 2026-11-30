@@ -5,102 +5,91 @@ import { Bell, Camera, ClipboardList, Download, FileSpreadsheet, KeyRound, Print
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
+import { parseSchoolList, type ListRole, type ListRow } from './school-list';
+import { readListFile } from './ui/office-text';
+import { printLogins } from './ui/print-logins';
 
 const t = (language: Language, uz: string, ru: string, en: string) =>
   language === 'Uzbek' ? uz : language === 'Русский' ? ru : en;
 
 /* -------------------------------------------------------------------------- */
-/* 1. Import a school from Excel (copy-paste of the table)                     */
+/* 1. A whole school from one list: paste it or load a file                    */
 /* -------------------------------------------------------------------------- */
 
-type Role = 'student' | 'teacher' | 'parent' | 'school_admin' | 'school_director';
-type Row = { role: Role; name: string; className?: string; childName?: string; phone?: string };
+type Role = ListRole;
+type Row = ListRow;
 type Credential = { role: Role; name: string; className: string; login: string; password: string; phone?: string };
 
-function roleOf(value: string): Role | null {
-  const v = value.trim().toLowerCase();
-  if (/^(student|ученик|ученица|o['‘’`]?quvchi|oquvchi|talaba)/.test(v)) return 'student';
-  if (/^(teacher|учитель|учительница|преподаватель|o['‘’`]?qituvchi|oqituvchi|ustoz)/.test(v)) return 'teacher';
-  if (/^(parent|родитель|мама|папа|ота|она|ota-ona|ota ona)/.test(v)) return 'parent';
-  if (/^(завуч|заместитель|deputy|zavuch|o['‘’`]?rinbosar|orinbosar)/.test(v)) return 'school_admin';
-  if (/^(директор|director|direktor)/.test(v)) return 'school_director';
-  return null;
-}
-
-/** Rows copied from Excel/Google Sheets are tab separated; CSV also works. */
-const PHONE = /^\+?[\d\s()\-]{9,18}$/;
-const isPhone = (value: string) => PHONE.test(value.trim()) && value.replace(/\D/g, '').length >= 9;
-const isClass = (value: string) => /^\d{1,2}\s*[-–]?\s*[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]?$/.test(value.trim());
-
-/**
- * Two formats are accepted (copied from Excel / Google Sheets, or CSV):
- *  1) the simplest one — one row per student:
- *       ФИО ученика · Класс · Телефон родителя · ФИО родителя (optional)
- *     the parent account is created and linked automatically;
- *  2) with a role in the first column: ученик / учитель / родитель.
- * Header rows are skipped.
- */
+/** Kept for the school's own request form: the same reader as the owner's import. */
 export function parseTable(text: string): { rows: Row[]; errors: number[] } {
-  const rows: Row[] = [];
-  const errors: number[] = [];
-  text.split(/\r?\n/).forEach((line, index) => {
-    if (!line.trim()) return;
-    const cells = (line.includes('\t') ? line.split('\t') : line.split(/[;,]/)).map((cell) => cell.trim());
-    const role = roleOf(cells[0] ?? '');
-    const phone = cells.find((cell) => isPhone(cell));
-    if (role) {
-      const name = cells[1] ?? '';
-      if (!name) { errors.push(index + 1); return; }
-      const rest = cells.slice(2).filter((cell) => cell && cell !== phone);
-      const className = rest.find((cell) => isClass(cell));
-      const childName = role === 'parent' ? rest.find((cell) => cell !== className) : undefined;
-      rows.push({ role, name, className, childName, phone });
-      return;
-    }
-    // format 1: student row
-    const name = cells[0] ?? '';
-    const className = cells.slice(1).find((cell) => isClass(cell));
-    if (!name || !className || /^(фио|ф\.и\.о|f\.i\.sh|ism|name|ученик)/i.test(name)) {
-      if (index > 0 && name && !/^(фио|ф\.и\.о|ism|name)/i.test(name)) errors.push(index + 1);
-      return;
-    }
-    rows.push({ role: 'student', name, className });
-    if (phone) {
-      const parentName = cells.slice(1).find((cell) => cell && cell !== className && cell !== phone && !isPhone(cell)) || `${name} — ota-ona / родитель`;
-      rows.push({ role: 'parent', name: parentName, childName: name, phone });
-    }
-  });
-  return { rows, errors };
+  return parseSchoolList(text);
 }
 
-const SAMPLE = `ФИО ученика\tКласс\tТелефон родителя\tФИО родителя
-Азиз Каримов\t7-А\t+998 90 123 45 67\tКарим Каримов
-Малика Юсупова\t7-А\t+998 93 765 43 21\tДилноза Юсупова
-учитель\tНодира Рахимова\t7-А`;
+const SAMPLE = `Директор: Рахимова Нигора Алишеровна
+Завуч: Каримов Акмал Тохирович
 
-export function SchoolImport({ schoolId, language }: { schoolId: string; language: Language }) {
+Учителя:
+Ибрагимова Шахноза Равшановна — математика, физика
+Ахмедов Фаррух Бахромович — биология
+
+7-А
+Каримова Азиза Рустамовна  +998 90 123 45 67  Каримов Рустам
+Юсупов Бекзод Алиевич
+
+7-Б
+Турсунов Жасур Бахтиёрович`;
+
+const ROLE_ORDER: Role[] = ['school_director', 'school_admin', 'teacher', 'student', 'parent'];
+
+export function SchoolImport({ schoolId, schoolName, language }: { schoolId: string; schoolName?: string; language: Language }) {
   const [text, setText] = useState('');
+  const [fileName, setFileName] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<Credential[]>([]);
   const [skipped, setSkipped] = useState<Array<{ name: string; reason: string }>>([]);
   const [error, setError] = useState('');
-  const parsed = useMemo(() => parseTable(text), [text]);
-  const counts = useMemo(() => ({
-    student: parsed.rows.filter((row) => row.role === 'student').length,
-    teacher: parsed.rows.filter((row) => row.role === 'teacher').length,
-    parent: parsed.rows.filter((row) => row.role === 'parent').length,
-  }), [parsed]);
+  const [showList, setShowList] = useState(false);
+  const parsed = useMemo(() => parseSchoolList(text), [text]);
+  const count = (role: Role) => parsed.rows.filter((row) => row.role === role).length;
+  const classes = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of parsed.rows) if (row.role === 'student' && row.className) map.set(row.className, (map.get(row.className) ?? 0) + 1);
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ru', { numeric: true }));
+  }, [parsed]);
+
+  const roleName = (role: Role) => role === 'student' ? t(language, 'O‘quvchi', 'Ученик', 'Student')
+    : role === 'teacher' ? t(language, 'O‘qituvchi', 'Учитель', 'Teacher')
+    : role === 'school_admin' ? t(language, 'Zavuch', 'Завуч', 'Deputy')
+    : role === 'school_director' ? t(language, 'Direktor', 'Директор', 'Director')
+    : t(language, 'Ota-ona', 'Родитель', 'Parent');
+
+  async function loadFile(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    try {
+      const content = await readListFile(file);
+      setText(content);
+      setFileName(file.name);
+    } catch (readError) {
+      setError((readError as Error).message === 'old-format'
+        ? t(language, 'Bu eski format. Faylni .xlsx yoki .docx qilib saqlang (Fayl → Saqlash → turi).', 'Это старый формат. Сохраните файл как .xlsx или .docx (Файл → Сохранить как).', 'Old format. Save the file as .xlsx or .docx first.')
+        : t(language, 'Faylni o‘qib bo‘lmadi. Ro‘yxatni nusxalab shu yerga qo‘ying.', 'Не получилось прочитать файл. Скопируйте список и вставьте сюда.', 'Could not read the file. Copy the list and paste it here.'));
+    }
+  }
 
   async function run() {
+    const total = parsed.rows.length;
+    if (!window.confirm(t(language, `${total} ta hisob yaratilsinmi?`, `Создать аккаунтов: ${total}?`, `Create ${total} accounts?`))) return;
     setBusy(true);
     setError('');
     setResult([]);
     setSkipped([]);
+    setProgress(0);
     const all: Credential[] = [];
     const missed: Array<{ name: string; reason: string }> = [];
-    // Students and teachers go first so that parents find their children.
-    const ordered = [...parsed.rows.filter((row) => row.role !== 'parent'), ...parsed.rows.filter((row) => row.role === 'parent')];
+    // The director and deputies first, then teachers and pupils, parents last so they find their children.
+    const ordered = ROLE_ORDER.flatMap((role) => parsed.rows.filter((row) => row.role === role));
     try {
       for (let i = 0; i < ordered.length; i += 40) {
         const chunk = ordered.slice(i, i + 40);
@@ -114,6 +103,7 @@ export function SchoolImport({ schoolId, language }: { schoolId: string; languag
         setProgress(Math.round(((i + chunk.length) / ordered.length) * 100));
       }
       setText('');
+      setFileName('');
     } catch (requestError) {
       setError(friendlyError(requestError, language));
     } finally {
@@ -123,9 +113,22 @@ export function SchoolImport({ schoolId, language }: { schoolId: string; languag
     }
   }
 
+  const groupOf = (row: Credential) => row.role === 'student' ? `${row.className}`
+    : row.role === 'parent' ? t(language, 'Ota-onalar', 'Родители', 'Parents')
+    : row.role === 'teacher' ? t(language, 'O‘qituvchilar', 'Учителя', 'Teachers')
+    : t(language, 'Rahbariyat', 'Руководство', 'Management');
+
+  function print() {
+    const rank = (row: Credential) => ROLE_ORDER.indexOf(row.role === 'school_director' ? 'school_admin' : row.role);
+    const sorted = [...result].sort((a, b) => rank(a) - rank(b) || a.className.localeCompare(b.className, 'ru', { numeric: true }) || a.name.localeCompare(b.name, 'ru'));
+    const ok = printLogins(sorted.map((row) => ({ name: row.name, login: row.login, password: row.password, group: groupOf(row), sub: [roleName(row.role), row.className].filter(Boolean).join(' · ') })),
+      `${schoolName ?? 'EDUVERSE'} — ${t(language, 'loginlar', 'логины', 'logins')}`, language);
+    if (!ok) setError(t(language, 'Brauzer yangi oynani to‘sdi. Ruxsat bering va qayta bosing.', 'Браузер заблокировал новое окно. Разрешите его и нажмите ещё раз.', 'The browser blocked the new window. Allow it and try again.'));
+  }
+
   function downloadCsv() {
-    const header = 'role;name;class;login;password;phone';
-    const body = result.map((row) => [row.role, row.name, row.className, row.login, row.password, row.phone ?? ''].map((cell) => `"${cell.replace(/"/g, '""')}"`).join(';')).join('\n');
+    const header = 'Роль;ФИО;Класс;Логин;Пароль;Телефон';
+    const body = result.map((row) => [roleName(row.role), row.name, row.className, row.login, row.password, row.phone ?? ''].map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\n');
     const blob = new Blob(['﻿' + header + '\n' + body], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -134,41 +137,65 @@ export function SchoolImport({ schoolId, language }: { schoolId: string; languag
     URL.revokeObjectURL(link.href);
   }
 
-  const roleName = (role: Role) => role === 'student' ? t(language, 'O‘quvchi', 'Ученик', 'Student') : role === 'teacher' ? t(language, 'O‘qituvchi', 'Учитель', 'Teacher') : role === 'school_admin' ? t(language, 'Zavuch', 'Завуч', 'Deputy') : role === 'school_director' ? t(language, 'Direktor', 'Директор', 'Director') : t(language, 'Ota-ona', 'Родитель', 'Parent');
+  const reasonText = (reason: string) => reason === 'child-not-found' ? t(language, 'farzand topilmadi', 'ребёнок не найден', 'child not found')
+    : reason === 'exists' ? t(language, 'allaqachon bor', 'уже есть', 'already there')
+    : reason === 'director-exists' ? t(language, 'direktor allaqachon bor', 'директор уже есть', 'director already there')
+    : t(language, 'takror', 'повтор', 'duplicate');
 
   return (
     <section className="panel import-panel">
       <div className="section-head">
-        <h2><FileSpreadsheet size={16} /> {t(language, 'Excel dan import', 'Импорт из Excel', 'Import from Excel')}</h2>
-        <button type="button" className="btn small" onClick={() => setText(SAMPLE)}><ClipboardList size={14} /> {t(language, 'Namuna', 'Пример', 'Sample')}</button>
+        <h2><FileSpreadsheet size={16} /> {t(language, 'Maktab ro‘yxati', 'Список школы', 'School list')}</h2>
+        <button type="button" className="btn small" onClick={() => { setText(SAMPLE); setFileName(''); }}><ClipboardList size={14} /> {t(language, 'Namuna', 'Пример', 'Sample')}</button>
       </div>
       <p className="muted">{t(language,
-        'Eng oddiy: har bir qator — bitta o‘quvchi: F.I.Sh · Sinf · Ota-ona telefoni · Ota-ona F.I.Sh. Ota-ona hisobi ham avtomatik yaratiladi. O‘qituvchi uchun birinchi ustunga «учитель» yozing.',
-        'Проще всего: одна строка — один ученик: ФИО · Класс · Телефон родителя · ФИО родителя. Аккаунт родителя создастся и привяжется сам. Для учителя напишите в первом столбце «учитель», для завуча — «завуч».',
-        'Simplest: one row per student: Full name · Class · Parent phone · Parent name. The parent account is created and linked automatically. For a teacher put “teacher” in the first column.')}</p>
+        'Butun maktabni bir martada: faylni tanlang (Excel, Word, CSV) yoki ro‘yxatni qo‘ying. Sinf nomi (7-A) yozilgan qatordan keyingi ismlar shu sinfga tushadi. Loginlar va parollar o‘zi yaratiladi.',
+        'Вся школа за один раз: выберите файл (Excel, Word, CSV) или вставьте список. Имена после строки с классом (7-А) попадают в этот класс. Логины и пароли создаются сами.',
+        'The whole school at once: choose a file (Excel, Word, CSV) or paste the list. Names under a class line (7-A) go to that class. Logins and passwords are made automatically.')}</p>
+      <div className="import-file-row">
+        <label className="btn">
+          <Upload size={15} /> {t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}
+          <input type="file" accept=".xlsx,.docx,.csv,.txt,.tsv" hidden onChange={(event) => { void loadFile(event.target.files?.[0]); event.target.value = ''; }} />
+        </label>
+        {fileName && <span className="tag">{fileName}</span>}
+      </div>
       <textarea className="import-area" value={text} onChange={(event) => setText(event.target.value)} rows={8} placeholder={SAMPLE} spellCheck={false} />
       {parsed.rows.length > 0 && (
         <div className="import-summary">
-          <span className="tag">{t(language, 'O‘quvchilar', 'Учеников', 'Students')}: <b>{counts.student}</b></span>
-          <span className="tag">{t(language, 'O‘qituvchilar', 'Учителей', 'Teachers')}: <b>{counts.teacher}</b></span>
-          <span className="tag">{t(language, 'Ota-onalar', 'Родителей', 'Parents')}: <b>{counts.parent}</b></span>
-          {parsed.errors.length > 0 && <span className="tag gold">{t(language, 'Tushunilmagan qatorlar', 'Непонятные строки', 'Unreadable rows')}: {parsed.errors.slice(0, 6).join(', ')}</span>}
+          {count('school_director') > 0 && <span className="tag">{t(language, 'Direktor', 'Директор', 'Director')}: <b>{count('school_director')}</b></span>}
+          {count('school_admin') > 0 && <span className="tag">{t(language, 'Zavuch', 'Завучей', 'Deputies')}: <b>{count('school_admin')}</b></span>}
+          <span className="tag">{t(language, 'O‘qituvchilar', 'Учителей', 'Teachers')}: <b>{count('teacher')}</b></span>
+          <span className="tag">{t(language, 'O‘quvchilar', 'Учеников', 'Students')}: <b>{count('student')}</b></span>
+          {count('parent') > 0 && <span className="tag">{t(language, 'Ota-onalar', 'Родителей', 'Parents')}: <b>{count('parent')}</b></span>}
+          {classes.map(([name, size]) => <span key={name} className="tag green">{name}: {size}</span>)}
+          {parsed.errors.length > 0 && <span className="tag gold">{t(language, 'Tushunilmagan qatorlar', 'Непонятные строки', 'Unreadable rows')}: {parsed.errors.slice(0, 8).join(', ')}{parsed.errors.length > 8 ? '…' : ''}</span>}
+          <button type="button" className="btn small" onClick={() => setShowList(!showList)}>{showList ? t(language, 'Yashirish', 'Скрыть', 'Hide') : t(language, 'Tekshirish', 'Проверить список', 'Check the list')}</button>
         </div>
       )}
+      {showList && parsed.rows.length > 0 && (
+        <ul className="import-preview">
+          {ROLE_ORDER.flatMap((role) => parsed.rows.filter((row) => row.role === role)).map((row, index) => (
+            <li key={index}><span className="tag">{roleName(row.role)}</span> <b>{row.name}</b>{row.className ? ` · ${row.className}` : ''}{row.subjects?.length ? ` · ${row.subjects.join(', ')}` : ''}{row.childName ? ` → ${row.childName}` : ''}</li>
+          ))}
+        </ul>
+      )}
       <button type="button" className="btn primary" disabled={busy || parsed.rows.length === 0} onClick={() => void run()}>
-        <Upload size={15} /> {busy ? `${progress}%` : t(language, 'Import qilish', 'Импортировать', 'Import')}
+        <Upload size={15} /> {busy ? `${progress}%` : t(language, 'Hisoblarni yaratish', 'Создать аккаунты', 'Create accounts')}
       </button>
       {busy && <div className="test-progress"><span style={{ width: `${progress}%` }} /></div>}
       {error && <div className="notice" role="alert">{error}</div>}
       {skipped.length > 0 && (
-        <div className="notice">{t(language, 'O‘tkazib yuborildi', 'Пропущено', 'Skipped')}: {skipped.map((row) => `${row.name} (${row.reason === 'child-not-found' ? t(language, 'farzand topilmadi', 'ребёнок не найден', 'child not found') : t(language, 'takror', 'дубль', 'duplicate')})`).join(', ')}</div>
+        <div className="notice">{t(language, 'O‘tkazib yuborildi', 'Пропущено', 'Skipped')}: {skipped.map((row) => `${row.name} (${reasonText(row.reason)})`).join(', ')}</div>
       )}
       {result.length > 0 && (
         <div className="import-result">
+          <div className="import-file-row">
+            <button type="button" className="btn primary" onClick={print}><Printer size={15} /> {t(language, 'Loginlarni chop etish', 'Распечатать логины', 'Print logins')}</button>
+            <button type="button" className="btn small" onClick={downloadCsv}><Download size={14} /> Excel</button>
+          </div>
           <CredentialList
             people={result.map((row) => ({ name: row.name, login: row.login, password: row.password, sub: [roleName(row.role), row.className, row.phone].filter(Boolean).join(' · ') }))}
             language={language}
-            extra={<button type="button" className="btn small" onClick={downloadCsv}><Download size={14} /> CSV</button>}
           />
         </div>
       )}
