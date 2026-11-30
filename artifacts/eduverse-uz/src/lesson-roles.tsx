@@ -90,6 +90,38 @@ export function TeachPlan({ topic, language }: { topic: CourseTopic; language: L
 }
 
 /* -------------------------------------------------------------------------- */
+/* Teacher: how to explain with the 3D model, four short steps                 */
+/* -------------------------------------------------------------------------- */
+
+export function Explain3D({ topic, language }: { topic: CourseTopic; language: Language }) {
+  const [answer, setAnswer] = useState(false);
+  const main = sentences(topic.essence)[0] ?? '';
+  const task = topic.tasks[0];
+  const question = topic.hook ?? task?.q ?? '';
+  const steps: Array<{ icon: ReactNode; label: string; body: ReactNode }> = [];
+  if (topic.sceneHint) steps.push({ icon: <Play size={15} />, label: t(language, 'Ko‘rsating', 'Покажите', 'Show'), body: topic.sceneHint });
+  if (question) steps.push({
+    icon: <MessageCircleQuestion size={15} />, label: t(language, 'Sinfdan so‘rang', 'Спросите класс', 'Ask the class'),
+    body: <>{question}{!topic.hook && task?.a && (answer
+      ? <span className="explain3d-answer"><Check size={13} /> {task.a}</span>
+      : <button type="button" className="btn small" onClick={() => setAnswer(true)}>{t(language, 'Javob', 'Ответ', 'Answer')}</button>)}</>,
+  });
+  if (main) steps.push({ icon: <Lightbulb size={15} />, label: t(language, 'Asosiysini ayting', 'Скажите главное', 'Say the main idea'), body: main });
+  if (topic.facts[0]) steps.push({ icon: <Brain size={15} />, label: t(language, 'Qiziqtiring', 'Удивите', 'Surprise them'), body: topic.facts[0] });
+  if (steps.length === 0) return null;
+  return (
+    <section className="role-card teach explain3d">
+      <div className="role-card-head static"><Presentation size={17} /> <b>{t(language, '3D bilan qanday tushuntirish', 'Как объяснить на 3D', 'How to explain with 3D')}</b></div>
+      <ol className="explain3d-steps">
+        {steps.map((step, index) => (
+          <li key={index}><span className="explain3d-num">{index + 1}</span><div><b>{step.icon} {step.label}</b><p>{step.body}</p></div></li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Pupil: understand → check → remember                                        */
 /* -------------------------------------------------------------------------- */
 
