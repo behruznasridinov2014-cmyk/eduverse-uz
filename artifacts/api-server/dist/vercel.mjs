@@ -54984,7 +54984,12 @@ async function classAccess(viewer, classId) {
   const [schoolRow] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, klass.schoolId), eq(schoolMembersTable.userId, viewer.id))).limit(1);
   const [classRow] = await db.select({ role: classMembersTable.role }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.userId, viewer.id))).limit(1);
   const edit = canManageClass(viewer.role, schoolRow?.role ?? null, classRow?.role ?? null);
-  return { read: edit || Boolean(classRow), edit };
+  if (edit || classRow) return { read: true, edit };
+  if (viewer.role === "parent") {
+    const [child] = await db.select({ id: classMembersTable.userId }).from(parentLinksTable).innerJoin(classMembersTable, eq(classMembersTable.userId, parentLinksTable.studentId)).where(and(eq(parentLinksTable.parentId, viewer.id), eq(classMembersTable.classId, classId))).limit(1);
+    return { read: Boolean(child), edit: false };
+  }
+  return { read: false, edit };
 }
 var progressLimiter = createRateLimiter(200, 10 * 60 * 1e3, "Too many changes. Try again later.", "course-progress", perSession2);
 router6.get("/classes/:classId/course", requireAuthenticatedRole(...everyRole2), async (req, res) => {

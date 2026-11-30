@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Select } from './ui/select';
 import { customFetch } from '@workspace/api-client-react';
-import { CalendarDays, Camera, Check, FileImage, ClipboardList, History, Inbox, Pencil, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
+import { CalendarDays, Camera, Check, FileImage, ClipboardList, History, Inbox, Pencil, Printer, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
 import type { Language } from './school-data';
-import { parseTable } from './school-tools';
+import { classOf, parseSchoolList } from './school-list';
+import { readListFile } from './ui/office-text';
+import { printLogins } from './ui/print-logins';
 import { friendlyError } from './errors';
 import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
 import { CredentialList } from './ui/credentials';
@@ -312,7 +314,6 @@ type AddMode = 'student' | 'many' | 'teacher' | 'parent' | 'deputy';
 type Fio = { surname: string; name: string; patronymic: string };
 const EMPTY_FIO: Fio = { surname: '', name: '', patronymic: '' };
 const fioText = (fio: Fio) => [fio.surname, fio.name, fio.patronymic].map((part) => part.trim()).filter(Boolean).join(' ');
-const looksLikePhone = (value: string) => value.replace(/\D/g, '').length >= 9 && /^[+\d\s()-]+$/.test(value.trim());
 
 /** Surname, name and patronymic in three boxes. */
 function FioFields({ value, onChange, language }: { value: Fio; onChange: (next: Fio) => void; language: Language }) {
@@ -325,24 +326,25 @@ function FioFields({ value, onChange, language }: { value: Fio; onChange: (next:
   );
 }
 
-/** Many pupils of one class: one per line, a phone and a parent's name may follow after a comma. */
-function parseMany(text: string, className: string): { rows: Array<Record<string, unknown>>; pupils: number; parents: number } {
-  const table = parseTable(text);
-  // Pasted from Excel with a class column: use the old format as it is.
-  if (text.includes('\t') && table.rows.length) {
-    return { rows: table.rows, pupils: table.rows.filter((row) => row.role === 'student').length, parents: table.rows.filter((row) => row.role === 'parent').length };
-  }
-  const rows: Array<Record<string, unknown>> = [];
-  for (const line of text.split(/\r?\n/)) {
-    const cells = line.split(/[;,\t]/).map((cell) => cell.trim()).filter(Boolean);
-    const name = cells[0]?.replace(/^\d+[.)]\s*/, '');
-    if (!name || name.split(/\s+/).length < 2) continue;
-    rows.push({ role: 'student', name, className });
-    const phone = cells.slice(1).find(looksLikePhone);
-    const parentName = cells.slice(1).find((cell) => !looksLikePhone(cell));
-    if (phone || parentName) rows.push({ role: 'parent', name: parentName || `${name} — родитель`, childName: name, phone });
-  }
-  return { rows, pupils: rows.filter((row) => row.role === 'student').length, parents: rows.filter((row) => row.role === 'parent').length };
+/**
+ * Many people at once: typed, pasted from Excel/Word or loaded from a file.
+ * Class lines («7-А») inside the list put the names under them into that class;
+ * without them the class chosen above is used. «Учителя:» and «Завуч:» sections work too.
+ */
+function parseMany(text: string, className: string): { rows: Array<Record<string, unknown>>; pupils: number; parents: number; others: number; classes: Array<[string, number]>; errors: number[] } {
+  const hasOwnClasses = text.includes('\t') || text.split(/\r?\n/).some((line) => classOf(line.replace(/^\s*\d{1,3}[.)]\s+/, '').trim()));
+  const table = parseSchoolList(hasOwnClasses || !className ? text : `${className}\n${text}`);
+  const rows = table.rows.filter((row) => row.role !== 'school_director');
+  const classes = new Map<string, number>();
+  for (const row of rows) if (row.role === 'student' && row.className) classes.set(row.className, (classes.get(row.className) ?? 0) + 1);
+  return {
+    rows,
+    pupils: rows.filter((row) => row.role === 'student').length,
+    parents: rows.filter((row) => row.role === 'parent').length,
+    others: rows.filter((row) => row.role === 'teacher' || row.role === 'school_admin').length,
+    classes: [...classes.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ru', { numeric: true })),
+    errors: table.errors,
+  };
 }
 
 /**
@@ -362,6 +364,7 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
   const [childId, setChildId] = useState('');
   const [subjects, setSubjects] = useState<string[]>([]);
   const [many, setMany] = useState('');
+  const [manyFile, setManyFile] = useState('');
   const [doc, setDoc] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -382,7 +385,18 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
 
   const parsedMany = useMemo(() => parseMany(many, className), [many, className]);
   const fullName = fioText(fio);
-  const reset = () => { setFio(EMPTY_FIO); setPhone(''); setParentName(''); setParentPhone(''); setSubjects([]); setMany(''); setDoc(null); setChildId(''); };
+  const reset = () => { setFio(EMPTY_FIO); setPhone(''); setParentName(''); setParentPhone(''); setSubjects([]); setMany(''); setManyFile(''); setDoc(null); setChildId(''); };
+
+  async function loadManyFile(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    try { setMany(await readListFile(file)); setManyFile(file.name); }
+    catch (readError) {
+      setError((readError as Error).message === 'old-format'
+        ? t(language, 'Bu eski format. Faylni .xlsx yoki .docx qilib saqlang.', 'Это старый формат. Сохраните файл как .xlsx или .docx.', 'Old format. Save it as .xlsx or .docx.')
+        : t(language, 'Faylni o‘qib bo‘lmadi. Ro‘yxatni nusxalab qo‘ying.', 'Не получилось прочитать файл. Скопируйте список и вставьте.', 'Could not read the file. Paste the list instead.'));
+    }
+  }
 
   function switchMode(next: AddMode) { setMode(next); setError(''); setMessage(''); setNewTeacher(false); }
 
@@ -399,7 +413,7 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
     return rows;
   }
 
-  const ready = mode === 'many' ? parsedMany.pupils > 0 && Boolean(className || many.includes('\t'))
+  const ready = mode === 'many' ? parsedMany.rows.length > 0
     : mode === 'parent' ? Boolean(fio.surname.trim() && fio.name.trim() && childId)
     : mode === 'teacher' ? Boolean(fio.surname.trim() && fio.name.trim() && subjects.length)
     : mode === 'student' ? Boolean(fio.surname.trim() && fio.name.trim() && className)
@@ -408,10 +422,17 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
   async function send() {
     const rows = rowsToSend();
     if (!rows.length) return;
-    if (mode === 'many' && !window.confirm(t(language, `${parsedMany.pupils} o‘quvchi qo‘shilsinmi?`, `Добавить учеников: ${parsedMany.pupils}?`, `Add ${parsedMany.pupils} pupils?`))) return;
+    if (mode === 'many' && !window.confirm(t(language, `${parsedMany.rows.length} ta hisob yaratilsinmi?`, `Создать аккаунтов: ${parsedMany.rows.length}?`, `Create ${parsedMany.rows.length} accounts?`))) return;
     setBusy(true); setError(''); setMessage(''); setCreated([]); setNewTeacher(false);
     try {
-      const response = await customFetch<{ result?: { created?: Array<Created & { userId?: string }>; skipped?: Array<{ name: string; reason: string }> } }>(`/api/schools/${schoolId}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'enroll', rows }) });
+      // A long list goes in parts of 100 (pupils first, parents after, so they find their children).
+      const ordered = [...rows.filter((row) => row.role !== 'parent'), ...rows.filter((row) => row.role === 'parent')];
+      const response: { result?: { created?: Array<Created & { userId?: string }>; skipped?: Array<{ name: string; reason: string }> } } = { result: { created: [], skipped: [] } };
+      for (let i = 0; i < ordered.length; i += 100) {
+        const part = await customFetch<{ result?: { created?: Array<Created & { userId?: string }>; skipped?: Array<{ name: string; reason: string }> } }>(`/api/schools/${schoolId}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'enroll', rows: ordered.slice(i, i + 100) }) });
+        response.result!.created!.push(...(part.result?.created ?? []));
+        response.result!.skipped!.push(...(part.result?.skipped ?? []));
+      }
       const people = response.result?.created ?? [];
       const pupil = people.find((person) => person.role === 'student');
       let docNote = '';
@@ -459,13 +480,28 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
 
       {mode === 'many' ? (
         <div className="add-people-form">
-          <label className="add-field"><small>{t(language, 'Sinf', 'Класс', 'Class')}</small>{classField}</label>
+          <div className="import-file-row">
+            <label className="btn">
+              <FileImage size={15} /> {t(language, 'Fayldan (Excel, Word)', 'Из файла (Excel, Word)', 'From a file (Excel, Word)')}
+              <input type="file" accept=".xlsx,.docx,.csv,.txt,.tsv" hidden onChange={(event) => { void loadManyFile(event.target.files?.[0]); event.target.value = ''; }} />
+            </label>
+            {manyFile && <span className="tag">{manyFile}</span>}
+          </div>
+          <label className="add-field"><small>{t(language, 'Sinf (agar ro‘yxatda sinf yozilmagan bo‘lsa)', 'Класс (если в списке класс не написан)', 'Class (if the list has none)')}</small>{classField}</label>
           <label className="add-field">
-            <small>{t(language, 'Har bir o‘quvchi — yangi qatorda. Vergul bilan ota-ona telefoni va F.I.Sh. qo‘shsa bo‘ladi.', 'Каждый ученик — с новой строки. Через запятую можно добавить телефон и ФИО родителя.', 'One pupil per line. A parent phone and name may follow after commas.')}</small>
-            <textarea className="import-area" rows={7} value={many} onChange={(event) => setMany(event.target.value)} spellCheck={false}
-              placeholder={'Каримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n…'} />
+            <small>{t(language, 'Har bir odam — yangi qatorda. «7-A» qatori keyingi ismlarni shu sinfga qo‘yadi. Ota-ona telefoni va F.I.Sh. vergul bilan.', 'Каждый — с новой строки. Строка «7-А» ставит имена ниже в этот класс. Телефон и ФИО родителя — через запятую.', 'One person per line. A «7-A» line puts the names below into that class. Parent phone and name after a comma.')}</small>
+            <textarea className="import-area" rows={7} value={many} onChange={(event) => { setMany(event.target.value); setManyFile(''); }} spellCheck={false}
+              placeholder={'7-А\nКаримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n7-Б\n…'} />
           </label>
-          {many.trim() && <p className="muted">{t(language, `O‘quvchilar: ${parsedMany.pupils} · ota-onalar: ${parsedMany.parents}`, `Учеников: ${parsedMany.pupils} · родителей: ${parsedMany.parents}`, `Pupils: ${parsedMany.pupils} · parents: ${parsedMany.parents}`)}</p>}
+          {many.trim() && (
+            <div className="import-summary">
+              <span className="tag">{t(language, 'O‘quvchilar', 'Учеников', 'Pupils')}: <b>{parsedMany.pupils}</b></span>
+              {parsedMany.parents > 0 && <span className="tag">{t(language, 'Ota-onalar', 'Родителей', 'Parents')}: <b>{parsedMany.parents}</b></span>}
+              {parsedMany.others > 0 && <span className="tag">{t(language, 'Xodimlar', 'Сотрудников', 'Staff')}: <b>{parsedMany.others}</b></span>}
+              {parsedMany.classes.map(([name, size]) => <span key={name} className="tag green">{name}: {size}</span>)}
+              {parsedMany.errors.length > 0 && <span className="tag gold">{t(language, 'Tushunilmagan qatorlar', 'Непонятные строки', 'Unreadable rows')}: {parsedMany.errors.slice(0, 8).join(', ')}</span>}
+            </div>
+          )}
         </div>
       ) : (
         <div className="add-people-form">
@@ -505,7 +541,7 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
       )}
 
       <button type="button" className="btn primary add-people-send" disabled={busy || !ready} onClick={() => void send()}>
-        <UserPlus size={15} /> {mode === 'many' && parsedMany.pupils ? t(language, `Qo‘shish: ${parsedMany.pupils}`, `Добавить: ${parsedMany.pupils}`, `Add ${parsedMany.pupils}`) : t(language, 'Qo‘shish', 'Добавить', 'Add')}
+        <UserPlus size={15} /> {mode === 'many' && parsedMany.rows.length ? t(language, `Qo‘shish: ${parsedMany.rows.length}`, `Добавить: ${parsedMany.rows.length}`, `Add ${parsedMany.rows.length}`) : t(language, 'Qo‘shish', 'Добавить', 'Add')}
       </button>
       {message && <div className="notice success">{message}</div>}
       {newTeacher && (
@@ -516,6 +552,11 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
         </div>
       )}
       {error && <div className="notice" role="alert">{error}</div>}
+      {created.length > 1 && (
+        <button type="button" className="btn small" onClick={() => printLogins(created.map((person) => ({ name: person.name, login: person.login, password: person.password, group: person.className || label(language, ROLE_TEXT[person.role], person.role), sub: label(language, ROLE_TEXT[person.role], person.role) })), 'EDUVERSE', language)}>
+          <Printer size={16} /> {t(language, 'Loginlarni chop etish', 'Распечатать логины', 'Print logins')}
+        </button>
+      )}
       {created.length > 0 && <CredentialList people={created.map((person) => ({ name: person.name, login: person.login, password: person.password, sub: [person.className, label(language, ROLE_TEXT[person.role], person.role)].filter(Boolean).join(' · ') }))} language={language} onClose={() => setCreated([])} />}
     </section>
   );

@@ -4,6 +4,7 @@ import {
   bookAnnotationsTable,
   classMembersTable,
   classesTable,
+  parentLinksTable,
   coursePaceTable,
   courseProgressTable,
   db,
@@ -128,7 +129,18 @@ async function classAccess(viewer: RequestUser, classId: string): Promise<{ read
     .where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.userId, viewer.id)))
     .limit(1);
   const edit = canManageClass(viewer.role, schoolRow?.role ?? null, classRow?.role ?? null);
-  return { read: edit || Boolean(classRow), edit };
+  if (edit || classRow) return { read: true, edit };
+  // A parent reads the course of their child's class (topics and dates only).
+  if (viewer.role === "parent") {
+    const [child] = await db
+      .select({ id: classMembersTable.userId })
+      .from(parentLinksTable)
+      .innerJoin(classMembersTable, eq(classMembersTable.userId, parentLinksTable.studentId))
+      .where(and(eq(parentLinksTable.parentId, viewer.id), eq(classMembersTable.classId, classId)))
+      .limit(1);
+    return { read: Boolean(child), edit: false };
+  }
+  return { read: false, edit };
 }
 
 const progressLimiter = createRateLimiter(200, 10 * 60 * 1000, "Too many changes. Try again later.", "course-progress", perSession);

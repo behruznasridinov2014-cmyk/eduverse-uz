@@ -62,3 +62,13 @@
 /* ---------- small numbers that sat under 11px ---------- */
 .content .eco-time small { font-size: 12px; }
 .content .tt-grid th small, .content .tt-grid td small, .content .tt-period small { font-size: 11px; }
+
+/* ---------- teacher: how to explain with 3D ---------- */
+.content .explain3d-steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.content .explain3d-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.content .explain3d-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: var(--ev-primary-soft); color: var(--ev-primary); }
+.content .explain3d-steps b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.content .explain3d-steps b svg { color: var(--ev-primary); }
+.content .explain3d-steps p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-2, var(--text)); display: grid; gap: 6px; justify-items: start; }
+.content .explain3d-answer { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; color: var(--ok); }
+@media (max-width: 760px) { .content .explain3d-steps { grid-template-columns: 1fr; } }

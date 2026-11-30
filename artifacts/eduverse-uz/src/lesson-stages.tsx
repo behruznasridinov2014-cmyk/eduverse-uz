@@ -19,7 +19,7 @@ import { LoadingBlock } from './ui/loading';
 import { Modal } from './ui/modal';
 import { LessonBuilder, ClassProgressPanel, BoardControls, OnlineAndAsks, StudentBoard, useLive, type LessonContent, type LiveHook, type LiveState } from './lesson-teacher';
 import { Protected } from './ui/protect';
-import { RememberCard, TeachPlan } from './lesson-roles';
+import { Explain3D, RememberCard, TeachPlan } from './lesson-roles';
 
 /*
  * The 40-minute lesson of a textbook topic (one main button per screen):
@@ -158,6 +158,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
             {/* The pupil goes one way: understand → check → remember, then 3D. No second copy of the text. */}
             {stage === 2 && !isStudent && <BookStage {...props} />}
             {stage === 2 && isStudent && <RememberCard topic={topic} language={language} inLesson onLearned={() => { if (!progress.stages[2]?.done) void progress.save(2, { score: 1, total: 1, done: true, answers: [] }); }} />}
+            {stage === 3 && isTeacher && <Explain3D topic={topic} language={language} />}
             {stage === 3 && <VisualStage {...props} canSwitch={isTeacher} />}
             {stage === 4 && <PracticeStage {...props} />}
             {stage === 5 && <TestStage {...props} goTo={go} />}
