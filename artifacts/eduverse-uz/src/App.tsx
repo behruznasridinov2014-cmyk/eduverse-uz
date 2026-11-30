@@ -7,6 +7,7 @@ import './ui/ui.css';
 import './phone.css';
 import './readable.css';
 import './nav-motion.css';
+import './layout.css';
 import { useDismiss } from './ui/dismiss';
 import { useClosable } from './motion';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -607,10 +608,11 @@ function AdminPage({role,language}:{role:User['role'];language:Lang}){
    {tab==='schools'&&setup&&<div className="admin-school-setup">
      <div className="row-between admin-school-setup-head"><button className="btn small" onClick={closeSchool}><ArrowLeft size={14}/>{text('All schools','Все школы','Barcha maktablar')}</button><b>{setup.name}</b></div>
      <Suspense fallback={<LoadingBlock language={language}/>}><SchoolSetupWizard key={`wizard-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></Suspense>
+     <details className="panel admin-more" open><summary><b>{text('Upload the school list','Загрузить список школы','Maktab ro‘yxatini yuklash')}</b></summary><SchoolImport key={`import-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></details>
      <details className="panel admin-more" open><summary><b>{text('Payment','Оплата','To‘lov')}</b></summary><SchoolBillingPanel key={`billing-${setup.id}`} schoolId={setup.id} language={language}/></details>
      <details className="panel admin-more"><summary><b>{text('Plan','Тариф','Tarif')}</b></summary><SchoolPlanPanel key={`plan-${setup.id}`} schoolId={setup.id} language={language}/></details>
      <details className="panel admin-more"><summary><b>{text('People of the school','Люди школы','Maktab odamlari')}</b></summary><SchoolPeoplePanel key={setup.id} schoolId={setup.id} language={language} mode="owner"/></details>
-     <details className="panel admin-more"><summary><b>{text('Paste Excel','Вставить Excel','Excel qo‘yish')}</b></summary><SchoolImport schoolId={setup.id} language={language}/></details>
+
      <details className="panel admin-more"><summary><b>{text('History','История','Tarix')}</b></summary><AuditPanel key={`audit-${setup.id}`} schoolId={setup.id} language={language}/></details>
     </div>}
   </div></>;

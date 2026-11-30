@@ -416,6 +416,15 @@ function BookStage({ topic, book, language, save, result, ask, content }: StageP
   );
 }
 
+/* "30-noyabr, 18:59": the browser has no Uzbek month names, so they are written here. */
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+function dueLabel(value: string, language: Language): string {
+  const date = new Date(value);
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  if (language === 'Uzbek') return `${date.getDate()}-${UZ_MONTHS[date.getMonth()]}, ${time}`;
+  return date.toLocaleString(language === 'English' ? 'en-GB' : 'ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+}
+
 /* My notes: highlighted lines + own notes, kept on this device. */
 function NotesBox({ topicKey, marks, language, onUnmark }: { topicKey: string; marks: string[]; language: Language; onUnmark: (line: string) => void }) {
   const key = `eduverse:notes:${topicKey}`;
@@ -495,8 +504,11 @@ function VisualStage({ topic, book, language, save, result, ask, content, canSwi
       )}
       <details className="ls-more-box">
         <summary className="btn small"><Plus size={13} /> {t(language, 'Batafsil', 'Подробнее', 'More')}</summary>
-        <p className="muted">{topic.sceneHint}</p>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="ls-model-info">
+          {topic.sceneHint && <section><h4><Lightbulb size={15} /> {t(language, 'Modelda nima bor', 'Что на модели', 'What the model shows')}</h4><p>{topic.sceneHint}</p></section>}
+          {topic.facts.length > 0 && <section><h4><Sparkles size={15} /> {t(language, 'Qiziqarli faktlar', 'Интересные факты', 'Fun facts')}</h4><ul>{topic.facts.map((fact, index) => <li key={index}>{fact}</li>)}</ul></section>}
+        </div>
+      <div className="ls-more-actions">
         <a className="btn small" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${topic.title} 7 класс`)}`} target="_blank" rel="noreferrer"><Play size={13} /> {t(language, 'Video', 'Видео', 'Video')}</a>
         <button type="button" className="btn small" onClick={() => ask('example')}><Lightbulb size={13} /> {t(language, 'Misol', 'Пример', 'Example')}</button>
       </div>
@@ -1023,7 +1035,7 @@ function HomeworkStage({ topic, book, language, save, content, user, school, cla
     <div className="ls-homework">
       <div className="ls-card ls-hw-task">
         <p className="ls-prompt">{text}</p>
-        {assignment?.dueAt && <span className="tag"><Clock3 size={12} /> {t(language, 'Muddat', 'Срок', 'Due')}: {new Date(assignment.dueAt).toLocaleString(language === 'English' ? 'en-GB' : language === 'Uzbek' ? 'uz-UZ' : 'ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</span>}
+        {assignment?.dueAt && <span className="tag"><Clock3 size={12} /> {t(language, 'Muddat', 'Срок', 'Due')}: {dueLabel(assignment.dueAt, language)}</span>}
       </div>
       {isTeacher && (
         <div className="ls-activity">

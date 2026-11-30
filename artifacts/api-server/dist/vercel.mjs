@@ -56104,6 +56104,22 @@ async function importPeople(schoolId, rows, actorId) {
   const studentIdsByName = /* @__PURE__ */ new Map();
   const ordered = [...rows.filter((row) => row.role !== "parent"), ...rows.filter((row) => row.role === "parent")];
   for (const row of ordered) {
+    const [already] = await db.select({ id: usersTable.id }).from(usersTable).innerJoin(schoolMembersTable, eq(schoolMembersTable.userId, usersTable.id)).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(usersTable.usernameNormalized, normalizeUsername(row.name)), eq(usersTable.role, row.role), eq(usersTable.status, "active"))).limit(1);
+    if (already) {
+      if (row.role === "student") {
+        studentIdsByName.set(row.name.toLowerCase(), already.id);
+        if (row.className) await db.insert(classMembersTable).values({ classId: await classIdFor(row.className), userId: already.id, role: "student" }).onConflictDoNothing();
+      }
+      if (row.role === "parent" && row.childName) {
+        const childId = studentIdsByName.get(row.childName.toLowerCase());
+        if (childId) {
+          await db.insert(parentLinksTable).values({ parentId: already.id, studentId: childId, createdBy: actorId }).onConflictDoNothing();
+          continue;
+        }
+      }
+      skipped.push({ name: row.name, reason: "exists" });
+      continue;
+    }
     const password = readablePassword2();
     const passwordHash = await hashPassword2(password);
     let account = null;
@@ -56166,14 +56182,27 @@ router8.post(
       res.status(400).json({ error: "No valid rows to import." });
       return;
     }
+    const early = [];
     if (rows.some((row) => row.role === "school_director")) {
       const [director] = await db.select({ id: schoolMembersTable.userId }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.role, "school_director"), eq(usersTable.status, "active"))).limit(1);
-      if (director) {
-        res.status(409).json({ error: "This school already has a director." });
+      let allowed = director ? 0 : 1;
+      const kept = rows.filter((row) => {
+        if (row.role !== "school_director") return true;
+        if (allowed > 0) {
+          allowed -= 1;
+          return true;
+        }
+        early.push({ name: row.name, reason: "director-exists" });
+        return false;
+      });
+      rows.splice(0, rows.length, ...kept);
+      if (rows.length === 0) {
+        res.status(201).json({ created: [], skipped: early });
         return;
       }
     }
     const result = await importPeople(schoolId, rows, viewer.id);
+    result.skipped.unshift(...early);
     await writeAudit(schoolId, viewer.id, "import", null, { created: result.created.map(({ role, name, login, className }) => ({ role, name, login, className })), skipped: result.skipped });
     res.status(201).json({ created: result.created.map(({ userId: _userId, ...rest }) => rest), skipped: result.skipped });
   }
