@@ -35,7 +35,8 @@ function UpNext({ lessons, now, current, language }: { lessons: TodayLesson[]; n
 }
 
 /**
- * The few buttons of a lesson, in one row: attendance (in a window), online lesson, 3D and the textbook.
+ * The few buttons of a lesson, in one row: attendance (in a window), online lesson and the textbook.
+ * The 3D of the topic is the first step of the lesson itself, so it has no extra button here.
  * Everything else of the lesson is on the lesson itself.
  */
 function LessonActions({ lesson, topic, user, language, onOpen }: { lesson: TodayLesson; topic?: ReturnType<typeof topicForLesson>; user: User; language: Language; onOpen: (path: string) => void }) {
@@ -46,7 +47,6 @@ function LessonActions({ lesson, topic, user, language, onOpen }: { lesson: Toda
     <>
       {staff && <button type="button" className="btn small" onClick={() => setAttendance(true)}><CalendarCheck2 size={14} /> {t(language, 'Davomat', 'Давомат', 'Attendance')}</button>}
       {user.role === 'teacher' && <button type="button" className="btn small" onClick={() => onOpen('/lesson')}><MonitorPlay size={14} /> {t(language, 'Onlayn dars', 'Онлайн-урок', 'Online lesson')}</button>}
-      {book && <button type="button" className="btn small" onClick={() => { rememberLessonFor3D(lesson); onOpen('/lab'); }}><Box size={14} /> 3D</button>}
       {book && topic && <button type="button" className="btn small" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={14} /> {t(language, 'Darslik', 'Учебник', 'Textbook')}</button>}
       {attendance && (
         <Modal wide title={`${t(language, 'Davomat', 'Давомат', 'Attendance')} · ${lesson.className} · ${lessonSubjectName(lesson.subject, language)}`} onClose={() => setAttendance(false)}>

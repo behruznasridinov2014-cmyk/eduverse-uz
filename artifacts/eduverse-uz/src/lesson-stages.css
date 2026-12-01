@@ -539,3 +539,24 @@ html[data-theme="night"] .role-flash-card.is-flipped { background: rgba(217, 180
 .role-flash-card small { font-size: 12px; font-weight: 700; color: #8C6A2E; }
 .pres-slide { cursor: default; }
 .pres-slide:not(.is-check) { cursor: pointer; }
+
+/* ------------------------------------------------------------------ */
+/* Simple lesson (Dec 2026): 3D → test → homework.                     */
+/* The teacher explains offline; three big steps, names on every screen.*/
+/* ------------------------------------------------------------------ */
+.ls { gap: 16px; }
+.ls-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ls-step { min-height: 52px; font-size: 15px; }
+.ls-step-name { font-size: 15px; }
+.ls-step-dot { width: 28px; height: 28px; font-size: 13px; }
+@media (max-width: 760px) {
+  .ls-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .ls-step { flex-direction: column; gap: 4px; min-height: 60px; padding: 6px 2px; }
+  .ls-step .ls-step-name, .ls-step.on .ls-step-name { display: block; font-size: 12px; max-width: 100%; }
+}
+.ls-stage { gap: 16px; }
+.ls-teach-tip > summary { list-style: none; display: inline-flex; width: auto; }
+.ls-teach-tip > summary::-webkit-details-marker { display: none; }
+.ls-teach-tip[open] { display: grid; gap: 12px; }
+.ls-teach-tip[open] > summary { justify-self: start; }
+.ls-practice-more[open] { gap: 14px; }

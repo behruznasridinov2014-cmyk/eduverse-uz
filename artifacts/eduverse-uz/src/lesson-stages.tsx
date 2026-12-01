@@ -22,8 +22,9 @@ import { Protected } from './ui/protect';
 import { Explain3D, RememberCard, TeachPlan } from './lesson-roles';
 
 /*
- * The 40-minute lesson of a textbook topic (one main button per screen):
- *  explanation 15 · 3D 10 · practice 8 · test 5 · achievements 30 s · results and closing 1.
+ * The lesson of a textbook topic on the platform (one main button per screen).
+ * The teacher explains the topic in class by the textbook; here are only
+ *  3D · test · homework with the results. The 3D can be opened again after the test.
  *  Homework is given after the lesson.
  * Every answer is saved for the pupil (and the teacher sees the class), the lesson helper
  * knows the topic, the stage and the pupil's mistakes, and the teacher can run the class board.
@@ -112,7 +113,6 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   // For the pupil the first step is "understand", for the teacher "explain".
   const titleOf = (n: number) => (isStudent && n === 2 ? t(language, 'Tushunish', 'Понять', 'Understand') : tx(language, STAGES[n - 1]!.title));
   const minuteOf = (n: number) => content?.minutes?.[n - 1] || STAGES[n - 1]!.minutes;
-  const doneCount = FLOW.filter((item) => progress.stages[item.n]?.done).length;
   const mistakes = useMemo(() => Object.values(progress.stages).flatMap((item) => (item.answers ?? []).filter((answer) => !answer.ok && answer.q).map((answer) => answer.q!)).slice(0, 8), [progress.stages]);
   const ask = (action: string, question?: string) => { setHelperSeed({ action, question }); setHelperOpen(true); setAskOpen(false); };
   const props = { topic, book, language, save: progress.save, result: (n: number) => progress.stages[n], next: () => { if (nextStage && !locked(nextStage.n)) go(nextStage.n); }, ask, content };
@@ -143,7 +143,6 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
             );
           })}
         </nav>
-        <div className="ls-meter" aria-hidden="true"><div className="test-progress"><span style={{ width: `${(doneCount / FLOW.length) * 100}%` }} /></div></div>
         {progress.saveError && <p className="ls-save-error">{t(language, 'Saqlanmadi — internetni tekshiring', 'Не сохранилось — проверьте интернет', 'Not saved — check the internet')}</p>}
         {isTeacher && classId && <BoardControls classId={classId} topic={topic} stage={stage} language={language} live={live} content={content} />}
         {isStudent && liveHere && <StudentBoard classId={classId!} state={liveHere} language={language} follow={follow} onFollow={() => { setFollow(true); if (FLOW.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }} onAnswered={live.refresh} />}
@@ -151,14 +150,19 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
           <section className={`ls-stage ls-stage-${stage}`} key={stage}>
             <header className="ls-stage-head">
               <h2>{titleOf(stage)}</h2>
-              <span className="ls-stage-time"><Clock3 size={13} /> {minuteOf(stage)} {t(language, 'daq', 'мин', 'min')}</span>
               {canAskTeacher && <button type="button" className="btn small ls-ask-inline" onClick={() => { setAskOpen((value) => !value); setHelperOpen(false); }} aria-expanded={askOpen}><Hand size={15} /> {t(language, 'Savol', 'Вопрос', 'Ask')}</button>}
             </header>
             {stage === 2 && isTeacher && <TeachPlan topic={topic} language={language} />}
             {/* The pupil goes one way: understand → check → remember, then 3D. No second copy of the text. */}
             {stage === 2 && !isStudent && <BookStage {...props} />}
             {stage === 2 && isStudent && <RememberCard topic={topic} language={language} inLesson onLearned={() => { if (!progress.stages[2]?.done) void progress.save(2, { score: 1, total: 1, done: true, answers: [] }); }} />}
-            {stage === 3 && isTeacher && <Explain3D topic={topic} language={language} />}
+            {stage === 3 && isTeacher && (
+              <details className="ls-teach-tip">
+                <summary className="btn small"><Lightbulb size={14} /> {t(language, '3D bilan qanday tushuntirish', 'Как объяснить на 3D', 'How to explain with 3D')}</summary>
+                <Explain3D topic={topic} language={language} />
+                <TeachPlan topic={topic} language={language} />
+              </details>
+            )}
             {stage === 3 && <VisualStage {...props} canSwitch={isTeacher} />}
             {stage === 4 && <PracticeStage {...props} />}
             {stage === 5 && <TestStage {...props} goTo={go} />}
@@ -632,8 +636,11 @@ function PracticeStage({ topic, language, save }: StageProps) {
     <div className="ls-practice">
       {hasMatch && <MatchingActivity topic={topic} language={language} onResult={(score, total, answers) => { results.current.match = { score, total, answers }; store(); }} />}
       {hasOrder && <OrderingActivity topic={topic} language={language} onResult={(ok) => { results.current.order = ok; store(); }} />}
-      <MistakeHunt topic={topic} language={language} onDone={(ok) => { results.current.hunt = ok; store(); }} />
-      <SpeedRound topic={topic} language={language} onDone={onSpeed} />
+      <details className="ls-more-box ls-practice-more">
+        <summary className="btn small"><Plus size={13} /> {t(language, 'Yana topshiriqlar', 'Ещё задания', 'More tasks')}</summary>
+        <MistakeHunt topic={topic} language={language} onDone={(ok) => { results.current.hunt = ok; store(); }} />
+        <SpeedRound topic={topic} language={language} onDone={onSpeed} />
+      </details>
     </div>
   );
 }
@@ -778,8 +785,7 @@ function TestSummary({ topic, book, language, answers, score, total, onRetry, go
           <b>{t(language, 'Takrorlash kerak', 'Что повторить', 'Needs review')}</b>
           <ul>{wrong.map((entry) => <li key={entry.id}>{entry.q}</li>)}</ul>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn small" onClick={() => goTo(2)}><BookOpen size={13} /> {t(language, 'Tushuntirish', 'Объяснение', 'Explanation')}</button>
-            <button type="button" className="btn small" onClick={() => goTo(3)}><Box size={13} /> 3D</button>
+            <button type="button" className="btn primary" onClick={() => goTo(3)}><Box size={15} /> {t(language, '3D da yana ko‘rish', 'Посмотреть 3D ещё раз', 'See the 3D again')}</button>
             <button type="button" className="btn small" onClick={() => ask('review')}><MessageCircle size={13} /> {t(language, 'Yordam', 'Помощь', 'Help')}</button>
           </div>
         </div>
@@ -850,7 +856,7 @@ function MistakeHunt({ topic, language, onDone }: { topic: CourseTopic; language
 }
 
 const BADGES: Array<{ id: string; icon: ReactNode; title: [string, string, string]; test: (stages: Record<number, StageResult>) => boolean }> = [
-  { id: 'all', icon: <Flag size={22} />, title: ['Hammasi bajarildi', 'Всё пройдено', 'All done'], test: (s) => [2, 3, 4, 5].every((n) => s[n]?.done) },
+  { id: 'all', icon: <Flag size={22} />, title: ['Hammasi bajarildi', 'Всё пройдено', 'All done'], test: (s) => [3, 5].every((n) => s[n]?.done) },
   { id: 'reader', icon: <BookOpen size={22} />, title: ['Diqqatli', 'Внимательный', 'Attentive'], test: (s) => Boolean(s[2]?.done) },
   { id: 'explorer', icon: <Box size={22} />, title: ['3D tadqiqotchi', '3D-исследователь', '3D explorer'], test: (s) => Boolean(s[3]?.done) },
   { id: 'practice', icon: <GripVertical size={22} />, title: ['Usta', 'Мастер практики', 'Practice master'], test: (s) => Boolean(s[4]?.done && s[4].total > 0 && s[4].score / s[4].total >= 0.8) },
@@ -973,7 +979,7 @@ function ResultsStage(props: StageProps & {
           {error && <div className="notice" role="alert">{error}</div>}
         </>
       ) : <div className="notice">{t(language, 'Natijalar uchun sinfni tanlang.', 'Выберите класс, чтобы видеть результаты.', 'Choose a class to see results.')}</div>}
-      <details className="ls-hw-box">
+      <details className="ls-hw-box" open>
         <summary><b>{t(language, 'Uy vazifasi', 'Домашка', 'Homework')}</b></summary>
         <HomeworkStage {...props} />
       </details>

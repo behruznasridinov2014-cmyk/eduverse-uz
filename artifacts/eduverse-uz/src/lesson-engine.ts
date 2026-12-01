@@ -20,18 +20,19 @@ export type Pair = { left: string; right: string };
 export type TrueFalse = { id: string; text: string; answer: boolean; why: string };
 
 /*
- * The 40-minute lesson: explanation 15 · 3D 10 · practice 8 · test 5 · achievements ~1 · results 1.
+ * The teacher explains the topic in class, offline (by the textbook, with examples).
+ * On the platform the lesson is only: 3D → test → homework (with the results).
  * Stage numbers stay as they were (saved pupils' progress keeps its meaning);
- * the old "mission" (1) is no longer shown — FLOW is the order on screen.
+ * "mission" (1), "explanation" (2), "practice" (4) and "achievements" (6) are no longer shown — FLOW is the order on screen.
  */
 export const STAGES: Array<{ n: number; key: string; title: Txt; goal: Txt; minutes: number; hidden?: boolean }> = [
   { n: 1, key: 'mission', title: ['Missiya', 'Миссия', 'Mission'], goal: ['Mavzuga sahna orqali kiring', 'Войдите в тему через ситуацию', 'Enter the topic through a scenario'], minutes: 0, hidden: true },
-  { n: 2, key: 'book', title: ['Tushuntirish', 'Объяснение', 'Explanation'], goal: ['Asosiysi', 'Главное', 'The main idea'], minutes: 15 },
+  { n: 2, key: 'book', title: ['Tushuntirish', 'Объяснение', 'Explanation'], goal: ['Asosiysi', 'Главное', 'The main idea'], minutes: 15, hidden: true },
   { n: 3, key: 'visual', title: ['3D', '3D', '3D'], goal: ['Ko‘ring va aylantiring', 'Смотрите и крутите', 'Look and rotate'], minutes: 10 },
-  { n: 4, key: 'practice', title: ['Amaliyot', 'Практика', 'Practice'], goal: ['O‘zingiz bajaring', 'Сделайте сами', 'Do it yourself'], minutes: 8 },
+  { n: 4, key: 'practice', title: ['Mustahkamlash', 'Закрепление', 'Reinforce'], goal: ['O‘zingiz bajaring', 'Сделайте сами', 'Do it yourself'], minutes: 8, hidden: true },
   { n: 5, key: 'test', title: ['Test', 'Тест', 'Test'], goal: ['Tekshiring', 'Проверьте себя', 'Check yourself'], minutes: 5 },
-  { n: 6, key: 'challenge', title: ['Yutuqlar', 'Достижения', 'Achievements'], goal: ['Natijangiz', 'Ваш результат', 'Your result'], minutes: 1 },
-  { n: 7, key: 'homework', title: ['Yakun', 'Итоги', 'Results'], goal: ['Dars tugadi', 'Урок окончен', 'Lesson over'], minutes: 1 },
+  { n: 6, key: 'challenge', title: ['Yutuqlar', 'Достижения', 'Achievements'], goal: ['Natijangiz', 'Ваш результат', 'Your result'], minutes: 1, hidden: true },
+  { n: 7, key: 'homework', title: ['Uy vazifasi', 'Домашка', 'Homework'], goal: ['Dars tugadi', 'Урок окончен', 'Lesson over'], minutes: 1 },
 ];
 /** The stages in the order they are shown. */
 export const FLOW = STAGES.filter((item) => !item.hidden);
