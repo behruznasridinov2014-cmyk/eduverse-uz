@@ -80,6 +80,10 @@ export const classesTable = pgTable("school_classes", {
   name: text("name").notNull(),
   grade: integer("grade").notNull(),
   academicYear: text("academic_year").notNull(),
+  /** Language of instruction: "uz" or "ru" (empty for classes made before it was asked). */
+  teachLanguage: text("teach_language"),
+  /** The class teacher (классный руководитель). */
+  homeroomTeacherId: uuid("homeroom_teacher_id").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("school_classes_school_name_year_unique").on(table.schoolId, table.name, table.academicYear),
@@ -95,6 +99,19 @@ export const classMembersTable = pgTable("class_members", {
 }, (table) => [
   uniqueIndex("class_members_class_user_unique").on(table.classId, table.userId),
   index("class_members_user_idx").on(table.userId),
+]);
+
+/** Who teaches which subject in a class: one teacher per subject. */
+export const classSubjectTeachersTable = pgTable("class_subject_teachers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  schoolId: uuid("school_id").notNull().references(() => schoolsTable.id, { onDelete: "cascade" }),
+  classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  teacherId: uuid("teacher_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("class_subject_teachers_class_subject_unique").on(table.classId, table.subject),
+  index("class_subject_teachers_teacher_idx").on(table.teacherId),
 ]);
 
 export const assignmentsTable = pgTable("assignments", {

@@ -42,10 +42,10 @@ const GUIDES: Record<string, Guide> = {
     ],
   },
   school_director: {
-    need: ['Sizdan: odamlarni qo‘shish, loginlarni tarqatish va jadvalni to‘ldirish. Qolganini o‘qituvchilar qiladi.', 'От вас: добавить людей, раздать логины и заполнить расписание. Остальное делают учителя.', 'From you: add people, hand out logins, fill in the timetable. Teachers do the rest.'],
+    need: ['Sizdan: sinflarni yaratish, loginlarni tarqatish va jadvalni to‘ldirish. Qolganini o‘qituvchilar qiladi.', 'От вас: создать классы, раздать логины и заполнить расписание. Остальное делают учителя.', 'From you: create the classes, hand out logins, fill in the timetable. Teachers do the rest.'],
     steps: [
-      step('/school?tab=add', ['Odamlarni qo‘shing', 'Добавьте людей', 'Add people'], ['«Qo‘shish» → «Ro‘yxat»: Excel, Word yoki nusxa. Sinf qatori — «7-A».', '«Добавить» → «Списком»: Excel, Word или вставка. Строка класса — «7-А».', '«Add» → «A list»: Excel, Word or paste. A class line looks like «7-A».']),
-      step('/school?tab=add', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Qo‘shgandan keyin «Loginlarni chop etish» — har biriga qog‘ozcha.', 'После добавления «Распечатать логины» — каждому листочек.', 'After adding, «Print logins» gives each person a slip.']),
+      step('/school?tab=classes', ['Sinflarni yarating', 'Создайте классы', 'Create the classes'], ['Sinf va til → sinf rahbari → o‘quvchilar → fan o‘qituvchilari. Yordamchi qadam-baqadam olib boradi.', 'Класс и язык → кл. руководитель → ученики → учителя по предметам. Мастер ведёт по шагам.', 'Class and language → class teacher → pupils → subject teachers, step by step.']),
+      step('/school?tab=classes', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Oxirgi qadamda «Loginlarni chop etish» — har biriga qog‘ozcha.', 'На последнем шаге «Распечатать логины» — каждому листочек.', 'On the last step, «Print logins» gives each person a slip.']),
       step('/schedule', ['Dars jadvalini to‘ldiring', 'Заполните расписание', 'Fill in the timetable'], ['O‘qituvchilar darslarini shu yerdan ko‘radi.', 'Учителя видят свои уроки отсюда.', 'Teachers see their lessons from here.']),
       step('/analytics', ['Natijalarni kuzating', 'Следите за результатами', 'Follow the results'], ['Davomat va baholar sinflar bo‘yicha.', 'Давомат и оценки по классам.', 'Attendance and marks by class.']),
     ],
