@@ -127,3 +127,13 @@
   .cw-list-head { flex-direction: column; align-items: stretch; }
   .cw-order li { font-size: 12px; }
 }
+
+/* Class teacher's corner (homeroom.tsx) */
+.hr-list { display: grid; gap: 10px; }
+.hr-pupil { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--ev-r-md); border: 1px solid var(--line-2); background: var(--surface); }
+.hr-pupil.ok { border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.hr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hr-parent { padding-left: 12px; border-left: 3px solid var(--ev-primary-soft); }
+.content .hr-add { justify-self: start; }
+.hr-ok { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .hr-row { flex-wrap: wrap; } .hr-row > .btn { margin-left: auto; } }

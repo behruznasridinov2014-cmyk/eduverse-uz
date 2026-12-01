@@ -64,6 +64,7 @@ const PdfViewer = lazy(() => import("./pdf-viewer").then((m) => ({ default: m.Pd
 const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default: m.LessonRoomPage })));
 const ChemLabPage = lazy(() => import('./chem-lab').then((m) => ({ default: m.ChemLabPage })));
 const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.TrainerPage })));
+const HomeroomPanel = lazy(() => import('./homeroom').then((m) => ({ default: m.HomeroomPanel })));
 const ClassSetup = lazy(() => import('./class-setup').then((m) => ({ default: m.ClassSetup })));
 const SchoolSetupWizard = lazy(() => import('./setup-wizard').then((m) => ({ default: m.SchoolSetupWizard })));
 const LabPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LabPage })));
@@ -537,7 +538,7 @@ function TeacherPage({school,user,language,onOpen}:{school:SchoolData;user:User;
    ?(school.status==='loading'?<LoadingBlock language={language}/>:<div className="notice"><Info/><span>{school.status==='unavailable'?text('No connection. Try again in a minute.','Нет связи. Попробуйте через минуту.','Aloqa yo‘q. Bir daqiqadan so‘ng urinib ko‘ring.'):text('No class is linked to your account yet.','К вашему аккаунту ещё не привязан класс.','Hisobingizga hali sinf biriktirilmagan.')}</span></div>)
    :<div className={`page-stack cabinet-pane ${swipe.slideClass}`} key={tab} {...swipe.handlers} style={swipe.style}>
     {tab==='journal'&&<ClassJournal school={school} language={language}/>}
-    {tab==='class'&&<><ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/></>}
+    {tab==='class'&&<><Suspense fallback={null}><HomeroomPanel language={language}/></Suspense><ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/></>}
    </div>}
  </>;
 }

@@ -27,6 +27,7 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - `platform_superadmin` (ega) → maktab/odam yaratadi, arizani tasdiqlaydi, tarif qo'yadi.
 - `school_director` / `school_admin` (zavuch) → ariza yuboradi, parol tiklaydi (o'qituvchi/o'quvchiga), direktorni va boshqa zavuchni tegmaydi.
 - `teacher` → dars, fan bo'yicha davomat, mavzu, varaq, baholash. **Hech qachon** o'quvchi qo'shmaydi/o'chirmaydi, akkaunt yaratmaydi, ota-onani bog'lamaydi (server tekshiradi: `canManagePeople`).
+- Sinf rahbari (`school_classes.homeroom_teacher_id`, direktor «Классы» ustasida tanlaydi) — faqat o'z sinfi uchun (egasi 1-dek qarori, eMaktab kabi): ota-ona akkauntini yaratadi va bog'laydi, o'quvchi/ota-onaga yangi parol beradi, sababli qoldirishni belgilaydi (`routes/homeroom.ts`). O'qituvchi/xodim parolini faqat direktor/zavuch tiklaydi.
 - Har bir maktab ma'lumoti izolyatsiya qilingan (ikki maktab bilan 42 ta so'rov tekshirilgan).
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
 - Tariflar: `free` (jurnal), `pilot` (sanaga qadar hammasi), `pro` — 3D mavzular, 3D kutubxona, onlayn dars, trenajyor faqat pro/pilot.

@@ -360,7 +360,7 @@ function StepHomeroom({ schoolId, language, row, teachers, reload, addCreated, o
   return (
     <div className="cw-step">
       <h3>{t(language, `${row.name} sinf rahbari`, `Классный руководитель ${row.name}`, `Class teacher of ${row.name}`)}</h3>
-      <Hint>{t(language, 'Sinf rahbari sinfning davomati, ota-onalar va e’lonlarini ko‘radi. Ro‘yxatda bo‘lmasa — «Yangi o‘qituvchi».', 'Классный руководитель видит давомат класса, родителей и объявления. Если его нет в списке — «Новый учитель».', 'The class teacher sees the class attendance, parents and notices. Not in the list? Use «New teacher».')}</Hint>
+      <Hint>{t(language, 'Sinf rahbari ota-onalarni qo‘shadi va login beradi, o‘quvchi va ota-onaga yangi parol beradi, sababli qoldirishlarni belgilaydi. Ro‘yxatda bo‘lmasa — «Yangi o‘qituvchi».', 'Классный руководитель добавляет родителей и выдаёт им логины, даёт новый пароль ученикам и родителям, отмечает уважительные пропуски. Нет в списке — «Новый учитель».', 'The class teacher adds parents and gives logins, resets pupil and parent passwords, marks excused absences. Not in the list? Use «New teacher».')}</Hint>
       {adding ? (
         <NewTeacher schoolId={schoolId} language={language} onCancel={() => setAdding(false)} onCreated={async (teacher) => { addCreated([teacher]); setAdding(false); await reload(); if (teacher.userId) setChosen(teacher.userId); }} />
       ) : (
