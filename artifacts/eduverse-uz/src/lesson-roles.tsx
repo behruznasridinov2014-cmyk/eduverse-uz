@@ -299,20 +299,12 @@ export function TeacherExplain({ topic, language, bookText }: { topic: CourseTop
 /* Pupil: the topic of the lesson, always on top                               */
 /* -------------------------------------------------------------------------- */
 
-/** "Lesson topic: §… …" and what the pupil does today, in three short steps. */
-export function PupilTopicCard({ topic, language, current }: { topic: CourseTopic; language: Language; current: number }) {
-  const steps: Array<[number, string]> = [
-    [3, t(language, '3D ni ko‘ring', 'Посмотри 3D', 'Look at the 3D')],
-    [5, t(language, 'Testni yeching', 'Реши тест', 'Do the test')],
-    [7, t(language, 'Uy vazifasi', 'Домашка', 'Homework')],
-  ];
+/** "Lesson topic: §… …" on top of the pupil's lesson. */
+export function PupilTopicCard({ topic, language }: { topic: CourseTopic; language: Language }) {
   return (
     <section className="pupil-topic" aria-label={t(language, 'Dars mavzusi', 'Тема урока', 'Lesson topic')}>
       <span className="eyebrow">{t(language, 'Dars mavzusi', 'Тема урока', 'Lesson topic')}</span>
       <h2>{topic.code ? `§${topic.code} ` : ''}{topic.title}</h2>
-      <ol className="pupil-topic-steps">
-        {steps.map(([n, label], index) => <li key={n} className={n === current ? 'on' : ''}><span>{index + 1}</span>{label}</li>)}
-      </ol>
     </section>
   );
 }

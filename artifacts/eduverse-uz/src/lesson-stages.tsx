@@ -138,7 +138,8 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
       {view === 'builder' && isTeacher && <Modal wide title={t(language, 'Darsni tayyorlash', 'Подготовить урок', 'Prepare the lesson')} onClose={() => setView('lesson')}><LessonBuilder topic={topic} language={language} initial={content} onSaved={reload} /></Modal>}
       {view === 'class' && isTeacher && classId && <Modal wide title={t(language, 'Sinf natijalari', 'Результаты класса', 'Class results')} onClose={() => setView('lesson')}><ClassProgressPanel classId={classId} topic={topic} language={language} /></Modal>}
       {<>
-        <nav className="ls-steps" aria-label={t(language, 'Dars bosqichlari', 'Этапы урока', 'Lesson stages')}>
+        {isStudent && <PupilTopicCard topic={topic} language={language} />}
+        <nav className="ls-steps" style={{ gridTemplateColumns: `repeat(${flow.length}, minmax(0, 1fr))` }} aria-label={t(language, 'Dars bosqichlari', 'Этапы урока', 'Lesson stages')}>
           {flow.map((item) => {
             const result = progress.stages[item.n];
             return (
@@ -151,7 +152,6 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
         </nav>
         {progress.saveError && <p className="ls-save-error">{t(language, 'Saqlanmadi — internetni tekshiring', 'Не сохранилось — проверьте интернет', 'Not saved — check the internet')}</p>}
         {isTeacher && classId && <BoardControls classId={classId} topic={topic} stage={stage} language={language} live={live} content={content} />}
-        {isStudent && <PupilTopicCard topic={topic} language={language} current={stage} />}
         {isStudent && liveHere && <StudentBoard classId={classId!} state={liveHere} language={language} follow={follow} onFollow={() => { setFollow(true); if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }} onAnswered={live.refresh} />}
         {listening ? <ListenToTeacher topic={topic} language={language} /> : !progress.loaded ? <LoadingBlock language={language} /> : (
           <section className={`ls-stage ls-stage-${stage}`} key={stage}>

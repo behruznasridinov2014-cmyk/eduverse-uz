@@ -25,7 +25,7 @@ const GUIDES: Record<string, Guide> = {
     ],
   },
   student: {
-    need: ['Sizdan: mavzuni tushunish, mustahkamlash va vazifalarni bajarish.', 'От тебя: понять тему, закрепить и сделать задания.', 'From you: understand the topic, practise it, do the tasks.'],
+    need: ['Sizdan: o‘qituvchini tinglash, 3D ni ko‘rish, testni yechish va uy vazifasini bajarish.', 'От тебя: слушать учителя, смотреть 3D, решать тест и делать домашку.', 'From you: listen to the teacher, look at the 3D, do the test and the homework.'],
     steps: [
       step('/course', ['Bugungi darsni oching', 'Открой урок', 'Open today’s lesson'], ['Yuqorida dars mavzusi. O‘qituvchini tinglang, keyin 3D → Test → Uy vazifasi.', 'Сверху тема урока. Слушай учителя, потом 3D → Тест → Домашка.', 'The lesson topic is on top. Listen to the teacher, then 3D → Test → Homework.']),
       step('/classes', ['Uy vazifasini topshiring', 'Сдай домашку', 'Hand in homework'], ['Javobni yozing yoki daftarni suratga oling.', 'Напиши ответ или сфотографируй тетрадь.', 'Type the answer or take a photo of the notebook.']),
