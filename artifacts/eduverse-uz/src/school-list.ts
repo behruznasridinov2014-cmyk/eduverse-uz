@@ -176,3 +176,18 @@ export function parseSchoolList(text: string): { rows: ListRow[]; errors: number
   });
   return { rows: unique, errors };
 }
+
+/** A ready example list: shows the format and fills the form for a try. */
+export const SCHOOL_LIST_SAMPLE = `Директор: Рахимова Нигора Алишеровна
+Завуч: Каримов Акмал Тохирович
+
+Учителя:
+Ибрагимова Шахноза Равшановна — математика, физика
+Ахмедов Фаррух Бахромович — биология
+
+7-А
+Каримова Азиза Рустамовна  +998 90 123 45 67  Каримов Рустам
+Юсупов Бекзод Алиевич
+
+7-Б
+Турсунов Жасур Бахтиёрович`;

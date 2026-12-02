@@ -74,7 +74,6 @@ export function SchoolSetupWizard({ schoolId, schoolName, language }: { schoolId
     if (step === 'pupil' && !pupilClass.trim()) { setError(t(language, 'Sinfni yozing, masalan 7-A.', 'Укажите класс, например 7-А.', 'Enter the class, e.g. 7-A.')); return; }
     const apiRows = toApiRows();
     if (apiRows.length === 0) { setError(t(language, 'Kamida bitta F.I.Sh. yozing.', 'Впишите хотя бы одно ФИО.', 'Enter at least one name.')); return; }
-    if (!window.confirm(t(language, `${schoolName}: ${apiRows.length} ta hisob yaratilsinmi?`, `${schoolName}: создать аккаунтов — ${apiRows.length}?`, `${schoolName}: create ${apiRows.length} accounts?`))) return;
     setBusy(true);
     try {
       const response = await customFetch<{ created: Created[]; skipped: Array<{ name: string; reason: string }> }>(`/api/schools/${schoolId}/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rows: apiRows }) });

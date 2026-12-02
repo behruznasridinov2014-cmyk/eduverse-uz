@@ -21,7 +21,7 @@ import { DirectorDashboard, ParentCabinet } from './cabinets';
 import { LessonPlanner, SchoolImport, UserAvatar, useMustChangePassword } from './school-tools';
 import { SchoolCalendarPanel } from './school-calendar';
 import { GradesPage } from './grades';
-import { PlansOverview, SchoolBillingPanel, ProLock, SchoolPlanPanel, usePlan } from './plan-ui';
+import { PaymentBanner, PlansOverview, SchoolBillingPanel, ProLock, SchoolPlanPanel, usePlan } from './plan-ui';
 import { AuditPanel, EnrollRequestPanel, MyRequestsPanel, OwnerRequestsPanel, SchoolPeoplePanel } from './school-requests';
 import { LoadingBlock } from './ui/loading';
 import { ClassJournal } from './journal';
@@ -230,10 +230,11 @@ function App(){
         <button type="button" className="btn small" onClick={auth.dismissAccountNotice} aria-label="Close"><X size={14}/></button>
       </div>}
       {mustChangePassword&&location!=='/profile'&&<div className="account-banner password-banner" role="status"><ShieldCheck size={18}/><div><b>{lang==='Uzbek'?'Vaqtinchalik parolni almashtiring':lang==='Русский'?'Смените временный пароль':'Change your temporary password'}</b><span>{lang==='Uzbek'?'Bu sizning hisobingiz xavfsizligi uchun.':lang==='Русский'?'Это нужно для безопасности вашего аккаунта.':'This keeps your account safe.'}</span></div><button type="button" className="btn small primary" onClick={()=>navigate('/profile?tab=security')}>{lang==='Uzbek'?'Almashtirish':lang==='Русский'?'Сменить':'Change'}</button></div>}
+      {auth.user&&(auth.user.role==='school_director'||auth.user.role==='school_admin')&&school.memberships[0]?.schoolId&&location!=='/finance'&&<PaymentBanner key={school.memberships[0].schoolId} schoolId={school.memberships[0].schoolId} language={lang} onOpen={navigate}/>}
       <div className={`content ${navTrack.current.dir}`} key={`${location.split('/')[1]}:${auth.user?.id??''}`}>
         <Suspense fallback={<LoadingBlock language={lang}/>}>
         {forbidden&&auth.user?<RoleBlocked language={lang} role={auth.user.role} goHome={()=>navigate('/dashboard')}/>
-        :auth.user&&proLocked(location)?<ProLock language={lang}/>
+        :auth.user&&proLocked(location)?<ProLock language={lang} role={auth.user.role} onOpen={navigate}/>
         :location==='/profile'&&auth.user?<ProfilePage user={auth.user} language={lang} onSignedOut={()=>navigate('/')}/>
         :location==='/'||location==='/dashboard'?<RoleOverviewPage user={auth.user!} school={school} language={lang} onOpen={navigate}/>
         :location==='/teacher'&&auth.user?<TeacherPage school={school} user={auth.user} language={lang} onOpen={navigate}/>

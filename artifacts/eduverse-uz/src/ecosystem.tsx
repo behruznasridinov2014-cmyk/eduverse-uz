@@ -636,7 +636,7 @@ function printReceipt(school: string, payment: { receiptNo: number; name: string
 }
 
 /* Pupils do not pay through EDUVERSE: the school pays for the platform. The page shows only what the school owes. */
-type MyBill = { monthlyFee: number; currency: string; debt: number; monthsOwed: number; nextDue: string | null; daysToDue: number | null };
+type MyBill = { monthlyFee: number; currency: string; debt: number; monthsOwed: number; nextDue: string | null; daysToDue: number | null; reminder?: { stage: 'soon' | 'overdue'; dueDate: string } | null };
 const billMoney = (value: number, currency: string) => `${value.toLocaleString('ru-RU')} ${currency === 'UZS' || !currency ? 'сум' : currency}`;
 
 export function FinancePage({ schoolId, language }: { schoolId: string; language: Language }) {
@@ -650,8 +650,10 @@ export function FinancePage({ schoolId, language }: { schoolId: string; language
           {data.debt > 0 && data.monthsOwed > 0 && <span className="muted">{t(language, `${data.monthsOwed} oy uchun`, `за ${data.monthsOwed} мес.`, `for ${data.monthsOwed} month(s)`)}</span>}
           <div className="my-bill-rows">
             <span>{t(language, 'Oyiga', 'В месяц', 'Per month')}<b>{data.monthlyFee ? billMoney(data.monthlyFee, data.currency) : '—'}</b></span>
-            {data.monthlyFee > 0 && data.nextDue && <span>{t(language, 'Keyingi to‘lov', 'Следующая оплата', 'Next payment')}<b>{data.nextDue ? shortDate(data.nextDue) : '—'}{data.daysToDue !== null && data.daysToDue >= 0 ? ` · ${t(language, `${data.daysToDue} kun`, `через ${data.daysToDue} дн.`, `in ${data.daysToDue} d`)}` : ''}</b></span>}
+            {data.monthlyFee > 0 && data.nextDue && <span>{t(language, 'To‘lov muddati', 'Срок оплаты', 'Payment deadline')}<b>{data.nextDue ? shortDate(data.nextDue) : '—'}{data.daysToDue !== null && data.daysToDue >= 0 ? ` · ${t(language, `${data.daysToDue} kun`, `через ${data.daysToDue} дн.`, `in ${data.daysToDue} d`)}` : ''}</b></span>}
           </div>
+          {data.reminder?.stage === 'overdue' && <span className="notice">{t(language, `To‘lov muddati (${shortDate(data.reminder.dueDate)}) o‘tdi. Iltimos, EDUVERSE bilan bog‘laning.`, `Срок оплаты (${shortDate(data.reminder.dueDate)}) прошёл. Пожалуйста, свяжитесь с EDUVERSE.`, `The deadline (${shortDate(data.reminder.dueDate)}) has passed. Please contact EDUVERSE.`)}</span>}
+          <span className="muted">{t(language, 'Platforma uchun faqat maktab to‘laydi. O‘qituvchi, o‘quvchi va ota-onalar hech narsa to‘lamaydi.', 'За платформу платит только школа. Учителя, ученики и родители ничего не платят.', 'Only the school pays for the platform. Teachers, pupils and parents pay nothing.')}</span>
           <button type="button" className="btn small" onClick={reload}><RefreshCw size={14} /> {t(language, 'Yangilash', 'Обновить', 'Refresh')}</button>
         </div>
       )}
