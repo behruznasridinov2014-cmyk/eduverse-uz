@@ -32,7 +32,7 @@ function ago(value: string, language: Language) {
 
 type Account = { email: string | null; subjects: string[]; phone: string | null; twoFactorEnabled: boolean; schools: Array<{ id: string; name: string; region: string; number: string | null; role: string }>; classes: Array<{ id: string; name: string; grade: number; role: string }>; previousLoginAt: string | null };
 type Session = { id: string; device: string; ip: string | null; createdAt: string; lastSeenAt: string; active: boolean; current: boolean };
-type Prefs = Record<'grades' | 'homework' | 'messages' | 'announcements' | 'lessons' | 'telegram' | 'push' | 'newDevice', boolean>;
+type Prefs = Record<'grades' | 'homework' | 'messages' | 'announcements' | 'lessons' | 'telegram' | 'push' | 'newDevice' | 'digest', boolean>;
 type Stats = { lessons: number; students: number; assignments: number; checked: number; averageGrade: number | null; classes: Array<{ id: string; name: string; averageGrade: number | null }>; lastActivityAt: string | null };
 
 function usePrefs() {
@@ -227,12 +227,17 @@ function NotificationsSection({ user, language }: { user: User; language: Langua
     ['messages', tx(language, 'Xabarlar', 'Сообщения', 'Messages'), user.role === 'teacher' ? tx(language, 'O‘quvchilar va kurator xabarlari', 'Сообщения от учеников и куратора', 'From students and the curator') : tx(language, 'Kurator va maktab javoblari', 'Ответы куратора и школы', 'Replies from the curator and school')],
     ['announcements', tx(language, 'Direktor e’lonlari', 'Объявления директора и класса', 'Announcements'), tx(language, 'Sinf va maktab e’lonlari', 'Объявления школы и класса', 'School and class news')],
     ['lessons', tx(language, 'Onlayn dars boshlandi', 'Начало онлайн-урока', 'Online lesson started'), tx(language, 'O‘qituvchi darsni ochganda', 'Когда учитель открыл урок', 'When a teacher opens a lesson')],
+    user.role === 'parent'
+      ? ['digest', tx(language, 'Kun yakuni', 'Итог дня', 'Day summary'), tx(language, 'Har kuni 19:00 dan keyin Telegramda: baholar, qoldirilgan darslar, uy vazifasi', 'Каждый вечер после 19:00 в Telegram: оценки, пропуски, домашка', 'Every evening after 19:00 in Telegram: marks, absences, homework')]
+      : ['digest', tx(language, 'Haftalik hisobot', 'Отчёт за неделю', 'Weekly report'), tx(language, 'Juma kuni kechqurun: baholar, davomat, jurnal to‘ldirilmagan o‘qituvchilar', 'В пятницу вечером: оценки, посещаемость, кто не заполнил журнал', 'Friday evening: marks, attendance, journals left empty')],
   ];
   // Each role sees only what can actually come to it: the director gets no grades, homework or lesson starts.
   const forRole: Record<string, Array<keyof Prefs>> = {
     student: ['grades', 'homework', 'messages', 'announcements', 'lessons'],
-    parent: ['grades', 'homework', 'messages', 'announcements'],
+    parent: ['grades', 'homework', 'digest', 'messages', 'announcements'],
     teacher: ['messages', 'announcements'],
+    school_director: ['digest', 'messages', 'announcements'],
+    school_admin: ['digest', 'messages', 'announcements'],
   };
   const shown = rows.filter(([key]) => (forRole[user.role] ?? ['messages']).includes(key));
   return (

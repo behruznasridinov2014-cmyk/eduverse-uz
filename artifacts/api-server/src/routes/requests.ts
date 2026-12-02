@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { runDueDigests } from "../lib/digests";
 import { Router, type IRouter, type Response } from "express";
 import {
   auditLogTable,
@@ -396,6 +397,8 @@ router.get("/me/plan", requireAuthenticatedRole("student", "teacher", "parent", 
   // Anyone of the school opening the app checks (once) whether the director must be reminded to pay:
   // there is no timer on the hosting, and people open the app every school day.
   if (!isGlobalAdminRole(viewer.role)) await remindDirectorsToPay(viewer.id);
+  // The same way, the regular reports (parents' evening summary, the director's week) go out.
+  await runDueDigests(1500);
   res.setHeader("Cache-Control", "private, no-store");
   res.json(plan);
 });

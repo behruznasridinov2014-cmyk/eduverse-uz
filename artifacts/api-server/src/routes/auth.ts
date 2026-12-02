@@ -1727,6 +1727,29 @@ router.get("/auth/google/callback", loginAddressLimiter, async (req, res) => {
   res.redirect(302, "/dashboard");
 });
 
+/*
+ * One-click demo sign-in for the separate DEMO site only (env PUBLIC_DEMO=1, never on the school
+ * site): the sales page opens /api/auth/demo/director and the visitor is the demo director.
+ * The accounts are the demo school's (logins demo_…); the session lasts 2 hours.
+ */
+const DEMO_LOGINS: Record<string, string> = { director: "demo_director", teacher: "demo_teacher", admin: "demo_admin", student: "demo_student_b_1" };
+router.get("/auth/demo/:role", loginAddressLimiter, async (req, res) => {
+  if (process.env.PUBLIC_DEMO !== "1") { res.redirect(302, "/for-schools"); return; }
+  const login = DEMO_LOGINS[String(req.params.role ?? "")];
+  if (!login) { res.redirect(302, "/for-schools"); return; }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.loginNormalized, normalizeLogin(login))).limit(1);
+  if (!user || ACCOUNT_BLOCKED.includes(user.status)) { res.redirect(302, "/login"); return; }
+  const sessionToken = createSessionToken();
+  await db.insert(sessionsTable).values({
+    userId: user.id,
+    tokenHash: hashSessionToken(sessionToken),
+    ...sessionMeta(req),
+    expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+  });
+  setSessionCookie(res, sessionToken, false);
+  res.redirect(302, "/dashboard");
+});
+
 router.post("/auth/google/unlink", requireAllowedOrigin, loginAddressLimiter, async (req, res) => {
   const viewer = await authenticatedUserForRequest(req);
   if (!viewer) { res.status(401).json({ error: "Authentication required." }); return; }

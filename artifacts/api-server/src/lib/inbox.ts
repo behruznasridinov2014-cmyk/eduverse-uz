@@ -34,10 +34,10 @@ export function sessionMeta(req: { headers: Record<string, unknown>; ip?: string
 /* Notification settings                                                        */
 /* -------------------------------------------------------------------------- */
 
-export const NOTIFY_KINDS = ["grades", "homework", "messages", "announcements", "lessons", "telegram", "push", "newDevice"] as const;
+export const NOTIFY_KINDS = ["grades", "homework", "messages", "announcements", "lessons", "telegram", "push", "newDevice", "digest"] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 export type NotifyPrefs = Record<NotifyKind, boolean>;
-export const DEFAULT_PREFS: NotifyPrefs = { grades: true, homework: true, messages: true, announcements: true, lessons: true, telegram: true, push: false, newDevice: true };
+export const DEFAULT_PREFS: NotifyPrefs = { grades: true, homework: true, messages: true, announcements: true, lessons: true, telegram: true, push: false, newDevice: true, digest: true };
 
 export function mergePrefs(value: unknown): NotifyPrefs {
   const out = { ...DEFAULT_PREFS };

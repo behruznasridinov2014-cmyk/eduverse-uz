@@ -178,7 +178,15 @@ router.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS)
   const viewer = viewerOf(res);
   if (!(await isManager(viewer, schoolId))) { res.status(403).json({ error: "Only the school administration sees this." }); return; }
   const period = PERIOD_DAYS[String(req.query.period ?? "month")] ? String(req.query.period ?? "month") : "month";
-  const days = PERIOD_DAYS[period]!;
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(await schoolAnalytics(schoolId, period));
+});
+
+export type SchoolAnalytics = Awaited<ReturnType<typeof schoolAnalytics>>;
+
+/** The numbers of the director's analytics page (also used by the weekly report in Telegram). */
+export async function schoolAnalytics(schoolId: string, period: string) {
+  const days = PERIOD_DAYS[period] ?? 30;
   const now = Date.now();
   const from = dayText(now - days * DAY);
   const prevFrom = dayText(now - 2 * days * DAY);
@@ -259,8 +267,7 @@ router.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS)
 
   const attention = await pupilsNeedingAttention(classIds, days);
   const attentionClasses = perClass.filter((item) => (item.attendancePercent !== null && item.attendancePercent < 85) || (item.average !== null && item.average < 6) || (item.average !== null && item.averagePrev !== null && item.averagePrev - item.average >= 1));
-  res.setHeader("Cache-Control", "private, no-store");
-  res.json({
+  return {
     period, from, to: today, days,
     totals: {
       students: members.filter((row) => row.role === "student" && row.status === "active").length,
@@ -283,8 +290,8 @@ router.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS)
     emptyJournals: empty.slice(0, 60),
     attention: attention.slice(0, 40),
     attentionClasses: attentionClasses.map((item) => item.id),
-  });
-});
+  };
+}
 
 /* -------------------------------------------------------------------------- */
 /* 2. The teacher's day                                                         */
@@ -727,6 +734,46 @@ router.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...M
     await pushNotice([teacherId], "lessons", `Вы заменяете урок · ${klass.name}`, `${what}${room ? `, каб. ${room}` : ""}${note}`, "/schedule", { telegram: true });
   }
   res.json({ change: row });
+});
+
+/**
+ * "A teacher is ill": all lessons of this teacher on the day, and for each lesson the teachers
+ * of the school who are free then (no own lesson and no other substitution at that time).
+ */
+router.get("/schools/:schoolId/teacher-absence", requireAuthenticatedRole(...MANAGERS), async (req, res) => {
+  const schoolId = String(req.params.schoolId ?? "");
+  const teacherId = String(req.query.teacherId ?? "");
+  const date = String(req.query.date ?? "");
+  if (!isValidUuid(schoolId) || !isValidUuid(teacherId) || !DATE_RE.test(date)) { res.status(400).json({ error: "Choose the teacher and the day." }); return; }
+  const viewer = viewerOf(res);
+  if (!(await isManager(viewer, schoolId))) { res.status(403).json({ error: "Only the school administration changes the timetable." }); return; }
+  const weekday = (() => { const day = new Date(`${date}T12:00:00Z`).getUTCDay(); return day === 0 ? 7 : day; })();
+  const [slots, teachers, changes] = await Promise.all([
+    db.select({ classId: timetableSlotsTable.classId, className: classesTable.name, period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, teacherId: timetableSlotsTable.teacherId, room: timetableSlotsTable.room })
+      .from(timetableSlotsTable).innerJoin(classesTable, eq(classesTable.id, timetableSlotsTable.classId))
+      .where(and(eq(timetableSlotsTable.schoolId, schoolId), eq(timetableSlotsTable.weekday, weekday))),
+    db.select({ id: usersTable.id, name: usersTable.username, subjects: usersTable.subjects }).from(schoolMembersTable)
+      .innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId))
+      .where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.role, "teacher"), eq(usersTable.status, "active")))
+      .orderBy(asc(usersTable.username)),
+    db.select({ classId: timetableChangesTable.classId, period: timetableChangesTable.period, kind: timetableChangesTable.kind, teacherId: timetableChangesTable.teacherId })
+      .from(timetableChangesTable).where(and(eq(timetableChangesTable.schoolId, schoolId), eq(timetableChangesTable.date, date))),
+  ]);
+  const changeOf = (classId: string, period: number) => changes.find((row) => row.classId === classId && row.period === period) ?? null;
+  const busy = (id: string, period: number) =>
+    slots.some((slot) => slot.teacherId === id && slot.period === period && changeOf(slot.classId, period)?.kind !== "cancelled" && !(changeOf(slot.classId, period)?.kind === "substitute" && changeOf(slot.classId, period)?.teacherId !== id))
+    || changes.some((row) => row.kind === "substitute" && row.teacherId === id && row.period === period);
+  const lessons = slots.filter((slot) => slot.teacherId === teacherId).sort((a, b) => a.period - b.period).map((slot) => {
+    const change = changeOf(slot.classId, slot.period);
+    const subject = slot.subject.toLowerCase();
+    const free = teachers.filter((item) => item.id !== teacherId && !busy(item.id, slot.period)).map((item) => ({
+      id: item.id, name: item.name,
+      sameSubject: Array.isArray(item.subjects) && (item.subjects as unknown[]).some((value) => typeof value === "string" && value.toLowerCase() === subject),
+    })).sort((a, b) => Number(b.sameSubject) - Number(a.sameSubject) || a.name.localeCompare(b.name));
+    return { classId: slot.classId, className: slot.className, period: slot.period, subject: slot.subject, room: slot.room, change: change ? { kind: change.kind, teacherId: change.teacherId } : null, free };
+  });
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ date, teacherId, weekday, lessons });
 });
 
 router.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthenticatedRole(...MANAGERS), writeLimiter, async (req, res) => {

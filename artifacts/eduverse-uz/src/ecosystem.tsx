@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { customFetch, type User } from '@workspace/api-client-react';
 import {
   AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Ban, BookOpenCheck, CalendarClock, CalendarCheck2, CheckCircle2, ClipboardCheck, Download,
-  GraduationCap, MessageCircle, Minus, NotebookPen, Plus, Printer, Receipt, RefreshCw, School, Search, Send, UserRoundCheck, Users, Wallet, X,
+  GraduationCap, MessageCircle, Minus, NotebookPen, Plus, Printer, Receipt, RefreshCw, School, Search, Send, UserRoundCheck, UserX, Users, Wallet, X,
 } from 'lucide-react';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
@@ -162,6 +162,29 @@ function ShortList<T>({ items, row, title, language, limit = 5 }: { items: T[]; 
   );
 }
 
+/** The weekly report comes by itself on Friday evening; this sends it now (Telegram and e-mail). */
+function WeeklyReportButton({ schoolId, language }: { schoolId: string; language: Language }) {
+  const [state, setState] = useState<'' | 'busy' | 'sent' | 'none' | 'error'>('');
+  async function send() {
+    setState('busy');
+    try {
+      const r = await customFetch<{ telegram: number; email: number }>(`/api/schools/${schoolId}/weekly-report/send`, { method: 'POST' });
+      setState(r.telegram + r.email > 0 ? 'sent' : 'none');
+    } catch { setState('error'); }
+  }
+  const note = state === 'sent' ? t(language, 'Yuborildi ✓', 'Отправлено ✓', 'Sent ✓')
+    : state === 'none' ? t(language, 'Profilda Telegramni ulang', 'Подключите Telegram в профиле', 'Connect Telegram in your profile')
+    : state === 'error' ? t(language, 'Yuborilmadi, keyinroq urinib ko‘ring', 'Не отправилось, попробуйте позже', 'Not sent, try later') : '';
+  return (
+    <>
+      <button type="button" className="btn small" disabled={state === 'busy'} onClick={() => void send()} title={t(language, 'Haftalik hisobot juma kuni kechqurun o‘zi keladi', 'Отчёт за неделю сам приходит в пятницу вечером', 'The weekly report comes by itself on Friday evening')}>
+        <Send size={14} /> {t(language, 'Hisobot Telegramga', 'Отчёт в Telegram', 'Report to Telegram')}
+      </button>
+      {note && <span className="muted" role="status">{note}</span>}
+    </>
+  );
+}
+
 export function SchoolAnalyticsPage({ schoolId, language }: { schoolId: string; language: Language }) {
   const [period, setPeriod] = useState<'week' | 'month' | 'quarter'>('month');
   const { data, error, reload } = useLoad<Analytics>(`/api/schools/${schoolId}/analytics?period=${period}`);
@@ -197,6 +220,7 @@ export function SchoolAnalyticsPage({ schoolId, language }: { schoolId: string; 
           <button type="button" className="btn small" onClick={reload} aria-label={t(language, 'Yangilash', 'Обновить', 'Refresh')}><RefreshCw size={14} /></button>
           <button type="button" className="btn small" disabled={!fresh} onClick={exportCsv}><Download size={14} /> Excel</button>
           <button type="button" className="btn small" disabled={!fresh} onClick={() => window.print()}><Printer size={14} /> PDF</button>
+          <WeeklyReportButton schoolId={schoolId} language={language} />
         </div>
       </div>
       {error ? <ErrorNote error={error} language={language} /> : !fresh ? <LoadingBlock language={language} /> : <>
@@ -863,6 +887,76 @@ type Timetable = {
 };
 type Change = { id: string; classId: string; className: string; date: string; period: number; kind: string; teacherId: string | null; teacherName: string | null; room: string | null; note: string };
 
+type Absence = { date: string; teacherId: string; lessons: Array<{ classId: string; className: string; period: number; subject: string; room: string | null; change: { kind: string; teacherId: string | null } | null; free: Array<{ id: string; name: string; sameSubject: boolean }> }> };
+
+/** "A teacher is ill": every lesson of the day at once, a free teacher (same subject first) for each, one press. */
+function TeacherAbsence({ schoolId, language, teachers, bells, onSaved }: { schoolId: string; language: Language; teachers: Array<{ id: string; name: string }>; bells: Array<{ start: string }>; onSaved: () => void }) {
+  const [teacherId, setTeacherId] = useState('');
+  const [date, setDate] = useState(todayText());
+  const data = useLoad<Absence>(teacherId ? `/api/schools/${schoolId}/teacher-absence?teacherId=${teacherId}&date=${date}` : null, [teacherId, date]);
+  const [pick, setPick] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const fresh = data.data && data.data.teacherId === teacherId && data.data.date === date ? data.data : null;
+  const lessons = fresh?.lessons ?? [];
+  // Suggest the first free teacher (same subject first) for each lesson not yet changed.
+  useEffect(() => {
+    const next: Record<number, string> = {};
+    for (const lesson of lessons) next[lesson.period] = lesson.change?.kind === 'substitute' && lesson.change.teacherId ? lesson.change.teacherId : lesson.free[0]?.id ?? 'cancel';
+    setPick(next); setMessage(''); setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
+  async function saveAll() {
+    setBusy(true); setError(null); setMessage('');
+    try {
+      for (const lesson of lessons) {
+        const choice = pick[lesson.period] ?? 'cancel';
+        await customFetch(`/api/schools/${schoolId}/timetable-changes`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classId: lesson.classId, date, period: lesson.period, kind: choice === 'cancel' ? 'cancelled' : 'substitute', teacherId: choice === 'cancel' ? null : choice, room: null, note: t(language, 'O‘qituvchi kasal', 'Учитель заболел', 'The teacher is ill') }),
+        });
+      }
+      setMessage(t(language, `${lessons.length} ta dars almashtirildi. O‘qituvchilar, o‘quvchilar va ota-onalar xabar oldi.`, `Заменено уроков: ${lessons.length}. Учителя, ученики и родители получили уведомление.`, `${lessons.length} lessons changed. Teachers, pupils and parents were notified.`));
+      onSaved(); data.reload();
+    } catch (requestError) { setError(requestError); } finally { setBusy(false); }
+  }
+  return (
+    <Section icon={<UserX size={16} />} title={t(language, 'O‘qituvchi kasal', 'Учитель заболел', 'A teacher is ill')} className="eco-absence">
+      <p className="muted">{t(language, 'O‘qituvchi va kunni tanlang: uning hamma darslari va bo‘sh o‘qituvchilar chiqadi.', 'Выберите учителя и день: появятся все его уроки и свободные учителя.', 'Pick the teacher and the day: all their lessons and the free teachers appear.')}</p>
+      <div className="eco-form eco-absence-pick">
+        <label>{t(language, 'O‘qituvchi', 'Учитель', 'Teacher')}
+          <Select className="input" value={teacherId} onChange={(event) => setTeacherId(event.target.value)}>
+            <option value="">—</option>
+            {teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select>
+        </label>
+        <label>{t(language, 'Kun', 'День', 'Day')}<DateField className="input" type="date" min={todayText()} value={date} onChange={(event) => setDate(event.target.value)} /></label>
+      </div>
+      {teacherId && (data.error ? <ErrorNote error={data.error} language={language} /> : !fresh ? <LoadingBlock language={language} kind="inline" /> : lessons.length === 0 ? (
+        <p className="muted">{t(language, 'Bu kuni darsi yo‘q.', 'В этот день у него нет уроков.', 'No lessons that day.')}</p>
+      ) : (
+        <>
+          <ul className="eco-list eco-absence-list">
+            {lessons.map((lesson) => (
+              <li key={`${lesson.classId}-${lesson.period}`}>
+                <span><b>{lesson.period}. {bells[lesson.period - 1]?.start ?? ''} · {lesson.className}</b><br /><span className="muted">{subj(lesson.subject, language)}{lesson.room ? ` · ${lesson.room}` : ''}</span></span>
+                <Select className="input" value={pick[lesson.period] ?? 'cancel'} onChange={(event) => setPick({ ...pick, [lesson.period]: event.target.value })} aria-label={t(language, 'Kim almashtiradi', 'Кто заменяет', 'Substitute')}>
+                  {lesson.free.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sameSubject ? ` · ${t(language, 'shu fan', 'тот же предмет', 'same subject')}` : ''}</option>)}
+                  <option value="cancel">{t(language, 'Dars bo‘lmaydi', 'Урок отменить', 'Cancel the lesson')}</option>
+                </Select>
+              </li>
+            ))}
+          </ul>
+          {error ? <ErrorNote error={error} language={language} /> : null}
+          {message && <div className="notice" role="status">{message}</div>}
+          <button type="button" className="btn primary" disabled={busy} onClick={() => void saveAll()}><CheckCircle2 size={15} /> {t(language, 'Hammasini saqlash va xabar berish', 'Сохранить все и уведомить', 'Save all and notify')}</button>
+        </>
+      ))}
+    </Section>
+  );
+}
+
 export function TimetableChangesPage({ schoolId, language }: { schoolId: string; language: Language }) {
   const timetable = useLoad<Timetable>(`/api/schools/${schoolId}/timetable`);
   const changes = useLoad<{ changes: Change[] }>(`/api/schools/${schoolId}/timetable-changes`);
@@ -905,6 +999,7 @@ export function TimetableChangesPage({ schoolId, language }: { schoolId: string;
         <div className="notice">{t(language, 'Avval dars jadvalini kiriting.', 'Сначала заполните расписание уроков.', 'Fill in the timetable first.')}</div>
       ) : (
         <div className="eco-grid">
+          <TeacherAbsence schoolId={schoolId} language={language} teachers={tt.teachers} bells={tt.bells} onSaved={changes.reload} />
           <Section icon={<CalendarClock size={16} />} title={t(language, 'Yangi o‘zgarish', 'Новое изменение', 'New change')}>
             <form className="eco-form" onSubmit={save}>
               <label>{t(language, 'Kun', 'День', 'Day')}<DateField className="input" type="date" min={todayText()} value={date} onChange={(event) => { setDate(event.target.value); setPeriod(0); }} /></label>
