@@ -37,7 +37,7 @@
 
   /* Lists inside a panel: rows with separators instead of boxes in a box */
   .content .myday-list { padding: 4px 12px; }
-  .content .panel, .content .eco-section { padding: 14px; }
+  .content .panel, .content .eco-section { padding: 16px; }
 
   /* "My notes": a small button while closed, a card only when open */
   .content .ls-notes:not([open]) { display: inline-flex; justify-self: start; width: auto; padding: 0 14px; min-height: 40px; align-items: center; border-radius: 999px; background: var(--surface); }
@@ -92,3 +92,8 @@
 .home-guide-text small{color:var(--text-2);font-size:13px;line-height:1.35}
 .home-guide-go{color:var(--text-3)}
 @media (max-width:760px){.home-guide-steps{grid-template-columns:1fr}.content .home-guide{padding:14px}}
+
+/* Medium spacing everywhere (owner, 1 Dec): one gap between blocks, not too tight and not too loose. */
+.content .page-stack, .content .cabinet-pane { gap: 16px; }
+.content .panel > h2:first-child, .content .panel > h3:first-child { margin-top: 0; }
+@media (max-width: 640px) { .content .page-stack, .content .cabinet-pane { gap: 14px; } }

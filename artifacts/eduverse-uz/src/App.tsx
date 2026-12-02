@@ -64,6 +64,8 @@ const PdfViewer = lazy(() => import("./pdf-viewer").then((m) => ({ default: m.Pd
 const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default: m.LessonRoomPage })));
 const ChemLabPage = lazy(() => import('./chem-lab').then((m) => ({ default: m.ChemLabPage })));
 const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.TrainerPage })));
+const HomeroomPanel = lazy(() => import('./homeroom').then((m) => ({ default: m.HomeroomPanel })));
+const ClassSetup = lazy(() => import('./class-setup').then((m) => ({ default: m.ClassSetup })));
 const SchoolSetupWizard = lazy(() => import('./setup-wizard').then((m) => ({ default: m.SchoolSetupWizard })));
 const LabPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LabPage })));
 const LessonDayPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LessonDayPage })));
@@ -537,7 +539,7 @@ function TeacherPage({school,user,language,onOpen}:{school:SchoolData;user:User;
    ?(school.status==='loading'?<LoadingBlock language={language}/>:<div className="notice"><Info/><span>{school.status==='unavailable'?text('No connection. Try again in a minute.','Нет связи. Попробуйте через минуту.','Aloqa yo‘q. Bir daqiqadan so‘ng urinib ko‘ring.'):text('No class is linked to your account yet.','К вашему аккаунту ещё не привязан класс.','Hisobingizga hali sinf biriktirilmagan.')}</span></div>)
    :<div className={`page-stack cabinet-pane ${swipe.slideClass}`} key={tab} {...swipe.handlers} style={swipe.style}>
     {tab==='journal'&&<ClassJournal school={school} language={language}/>}
-    {tab==='class'&&<><ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/></>}
+    {tab==='class'&&<><Suspense fallback={null}><HomeroomPanel language={language}/></Suspense><ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/></>}
    </div>}
  </>;
 }
@@ -557,12 +559,13 @@ type SchoolTab='overview'|'enroll'|'people'|'classes'|'calendar';
 function SchoolPage({school,user,language}:{school:SchoolData;user:User;language:Lang}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  // Always opens on the overview (the owner asked); the tab is not remembered between visits.
- const [savedTab,setTab]=useState<SchoolTab>(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('tab')==='add'?'enroll':'overview');
+ const [savedTab,setTab]=useState<SchoolTab>(()=>{const asked=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('tab'):null;return asked==='add'?'enroll':asked==='classes'?'classes':'overview'});
+ // Classes come right after the overview: create a class → class teacher → pupils → subject teachers.
  const tabs:Array<[SchoolTab,string,ReactNode]>=[
   ['overview',text('Overview','Обзор','Umumiy'),<LayoutDashboard size={20}/>],
+  ['classes',text('Classes','Классы','Sinflar'),<IconClasses size={20}/>],
   ['enroll',text('Add people','Добавить','Qo‘shish'),<Plus size={20}/>],
   ['people',text('People','Люди школы','Odamlar'),<Users size={20}/>],
-  ['classes',text('Classes','Классы','Sinflar'),<IconClasses size={20}/>],
   ['calendar',text('Calendar','Календарь','Taqvim'),<CalendarCheck2 size={20}/>],
  ];
  const tab:SchoolTab=tabs.some(([key])=>key===savedTab)?savedTab:'overview';
@@ -576,7 +579,8 @@ function SchoolPage({school,user,language}:{school:SchoolData;user:User;language
      {tab==='overview'&&<DirectorDashboard schoolId={schoolId} language={language}/>}
      {tab==='enroll'&&<><EnrollRequestPanel schoolId={schoolId} language={language} onSent={()=>setRevision(v=>v+1)}/><MyRequestsPanel schoolId={schoolId} language={language} revision={revision}/></>}
      {tab==='people'&&<SchoolPeoplePanel schoolId={schoolId} language={language} mode="request" onChanged={()=>setRevision(v=>v+1)}/>}
-     {tab==='classes'&&<ServerSchoolOverview school={school} user={user} language={language}/>}
+     {tab==='classes'&&<><Suspense fallback={<LoadingBlock language={language}/>}><ClassSetup schoolId={schoolId} language={language}/></Suspense>
+      <details className="panel admin-more class-more"><summary><b>{text('School list and passwords','Список школы и пароли','Maktab ro‘yxati va parollar')}</b></summary><ServerSchoolOverview school={school} user={user} language={language}/></details></>}
      {tab==='calendar'&&<SchoolCalendarPanel schoolId={schoolId} language={language}/>}
     </div>
    :school.status==='loading'?<LoadingBlock language={language}/>
