@@ -121,3 +121,11 @@
 .school-book-reader{display:grid;gap:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
 .school-book-reader-head b{display:flex;align-items:center;gap:8px}
 .school-book-loading{display:grid;justify-items:center;gap:8px;padding:20px}
+/* Lesson topic written by the teacher (no textbook on the platform) */
+.lesson-topic-text{display:grid;gap:10px}
+.lesson-topic-text .eyebrow{display:flex;align-items:center;gap:6px}
+.lesson-topic-form{display:flex;gap:8px;flex-wrap:wrap}
+.lesson-topic-form .input{flex:1 1 260px}
+.lesson-topic-show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lesson-topic-show h2{margin:0;font-size:1.3rem;flex:1 1 auto}
+.lesson-topic-text>p{margin:0}

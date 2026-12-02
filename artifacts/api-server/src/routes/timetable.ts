@@ -4,6 +4,7 @@ import {
   classMembersTable,
   classesTable,
   db,
+  lessonDayTopicsTable,
   parentLinksTable,
   schoolBellsTable,
   schoolMembersTable,
@@ -96,6 +97,7 @@ async function canEdit(viewer: Viewer, schoolId: string) {
 }
 
 const editLimiter = createRateLimiter(120, 10 * 60 * 1000, "Too many changes. Try again later.", "timetable");
+const dayTopicLimiter = createRateLimiter(300, 10 * 60 * 1000, "Too many changes. Try again later.", "day-topic");
 
 async function loadTimetable(schoolId: string) {
   const [slots, classes, teachers, bells] = await Promise.all([
@@ -297,6 +299,11 @@ export function lessonReader(where: SQL, substituteFor?: string) {
       : [];
     const missing = [...new Set([...slots.map((slot) => slot.teacherId), ...changes.map((change) => change.teacherId)].filter((id): id is string => Boolean(id) && !teacherNames.has(id!)))];
     if (missing.length) for (const row of await db.select({ id: usersTable.id, name: usersTable.username }).from(usersTable).where(inArray(usersTable.id, missing))) teacherNames.set(row.id, row.name);
+    // The topic the teacher wrote for this lesson (subjects without a textbook on the platform).
+    const written = slots.length
+      ? await db.select({ classId: lessonDayTopicsTable.classId, period: lessonDayTopicsTable.period, title: lessonDayTopicsTable.title })
+        .from(lessonDayTopicsTable).where(and(eq(lessonDayTopicsTable.date, date), inArray(lessonDayTopicsTable.classId, [...new Set(slots.map((slot) => slot.classId))])))
+      : [];
     const out = [];
     for (const slot of slots) {
       if (!bellCache.has(slot.schoolId)) bellCache.set(slot.schoolId, await bellsOf(slot.schoolId));
@@ -310,6 +317,7 @@ export function lessonReader(where: SQL, substituteFor?: string) {
         teacherId: substitute ?? slot.teacherId, teacherName: (substitute ?? slot.teacherId) ? teacherNames.get((substitute ?? slot.teacherId)!) ?? "" : "",
         start: bell.start, end: bell.end, startsAt: atTashkent(date, bell.start), endsAt: atTashkent(date, bell.end),
         change: change ? { kind: change.kind, note: change.note, originalTeacherName: substitute && slot.teacherId ? teacherNames.get(slot.teacherId) ?? "" : null } : null,
+        topicText: written.find((item) => item.classId === slot.classId && item.period === slot.period)?.title ?? null,
       });
     }
     out.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.className.localeCompare(b.className));
@@ -369,6 +377,47 @@ router.get("/me/today", requireAuthenticatedRole(...everyRole), async (_req, res
   }
   if (viewer.role === "teacher") await remindTrainer(viewer.id, now.date, lessons);
   res.json({ ...base, lessons, next, prev, demo });
+});
+
+/**
+ * The teacher writes the topic of one lesson (as in the class journal): the teacher of that lesson
+ * (or the substitute of the day), the director or the deputy. An empty title removes it.
+ */
+router.put("/classes/:classId/day-topic", requireAuthenticatedRole("teacher", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), dayTopicLimiter, async (req, res) => {
+  const classId = String(req.params.classId);
+  const body = typeof req.body === "object" && req.body !== null ? req.body as Record<string, unknown> : {};
+  const date = typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : "";
+  const period = Number(body.period);
+  const title = typeof body.title === "string" ? body.title.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  if (!isValidUuid(classId) || !date || !Number.isInteger(period) || period < 1 || period > 12) { res.status(400).json({ error: "Invalid lesson." }); return; }
+  const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
+  if (!klass) { res.status(404).json({ error: "Class not found." }); return; }
+  const weekday = (() => { const day = new Date(`${date}T12:00:00Z`).getUTCDay(); return day === 0 ? 7 : day; })();
+  const [slot] = await db.select({ subject: timetableSlotsTable.subject, teacherId: timetableSlotsTable.teacherId }).from(timetableSlotsTable)
+    .where(and(eq(timetableSlotsTable.classId, classId), eq(timetableSlotsTable.weekday, weekday), eq(timetableSlotsTable.period, period))).limit(1);
+  if (!slot) { res.status(404).json({ error: "There is no such lesson in the timetable." }); return; }
+  const viewer = viewerOf(res);
+  let allowed = isGlobalAdminRole(viewer.role) || slot.teacherId === viewer.id;
+  if (!allowed) {
+    const [member] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable)
+      .where(and(eq(schoolMembersTable.schoolId, klass.schoolId), eq(schoolMembersTable.userId, viewer.id))).limit(1);
+    allowed = member?.role === "school_director" || member?.role === "school_admin";
+  }
+  if (!allowed) {
+    const [sub] = await db.select({ id: timetableChangesTable.id }).from(timetableChangesTable)
+      .where(and(eq(timetableChangesTable.classId, classId), eq(timetableChangesTable.date, date), eq(timetableChangesTable.period, period), eq(timetableChangesTable.kind, "substitute"), eq(timetableChangesTable.teacherId, viewer.id))).limit(1);
+    allowed = Boolean(sub);
+  }
+  if (!allowed) { res.status(403).json({ error: "Only the teacher of this lesson writes its topic." }); return; }
+  if (!title) {
+    await db.delete(lessonDayTopicsTable).where(and(eq(lessonDayTopicsTable.classId, classId), eq(lessonDayTopicsTable.date, date), eq(lessonDayTopicsTable.period, period)));
+    res.json({ topicText: null });
+    return;
+  }
+  const values = { schoolId: klass.schoolId, classId, date, period, subject: slot.subject, title, setBy: viewer.id, updatedAt: new Date() };
+  await db.insert(lessonDayTopicsTable).values(values)
+    .onConflictDoUpdate({ target: [lessonDayTopicsTable.classId, lessonDayTopicsTable.date, lessonDayTopicsTable.period], set: { title, subject: slot.subject, setBy: viewer.id, updatedAt: values.updatedAt } });
+  res.json({ topicText: title });
 });
 
 /** The viewer's week (Monday to Saturday) of lessons. ?offset=1 is next week, -1 the week before. */
