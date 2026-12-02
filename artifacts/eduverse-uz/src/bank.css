@@ -1,0 +1,48 @@
+/* The lesson bank (/bank) */
+.bank { display: grid; gap: 16px; min-width: 0; }
+.bank-hero h2 { margin: 0 0 6px; font-size: 20px; }
+.bank-hero p { margin: 0; max-width: 680px; }
+.bank-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bank-stats span { padding: 6px 12px; border-radius: 999px; background: var(--ev-primary-soft); color: var(--text-2); font-size: 13px; }
+.bank-stats b { color: var(--text); font-size: 15px; }
+.bank-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.bank-search { position: relative; flex: 1 1 220px; max-width: 360px; display: block; }
+.bank-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
+.bank-search .input { width: 100%; padding-left: 36px; }
+.bank-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.bank-card { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px 16px; border-radius: var(--ev-r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; transition: transform .2s var(--ease), border-color .2s var(--ease); }
+.bank-card:hover, .bank-card:focus-visible { transform: translateY(-2px); border-color: var(--ev-primary-line); }
+.bank-card > b { font-size: 15px; line-height: 1.3; }
+.bank-card-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12px; }
+.bank-chapter { font-size: 12px; line-height: 1.35; }
+.bank-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
+.bank-badges span { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 3px 8px; border-radius: 999px; background: var(--surface-3); }
+.bank-card.subj-physics { border-left: 3px solid var(--tone-blue); }
+.bank-card.subj-chemistry { border-left: 3px solid var(--tone-green); }
+.bank-card.subj-biology { border-left: 3px solid var(--tone-pink); }
+.bank-card.subj-math { border-left: 3px solid var(--tone-orange); }
+.bank-topic-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.bank-title { margin: 8px 0 4px; font-size: 20px; }
+.bank-hint { margin: 10px 0 0; font-size: 13px; }
+.bank-questions { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.bank-questions p { margin: 0; }
+.bank-choices { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.bank-choices li { padding: 4px 8px; border-radius: 8px; }
+.bank-choices li.right { background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.bank-test h3 { margin: 18px 0 10px; font-size: 15px; }
+.bank-yn { white-space: nowrap; margin-left: 6px; color: var(--text-2); font-weight: 600; }
+.bank-answer { margin-top: 4px !important; padding: 6px 10px; border-radius: 8px; background: var(--surface-3); color: var(--text-2); font-size: 14px; }
+.bank-give { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.bank .print-only { display: none; }
+@media (max-width: 560px) {
+  .bank-search { max-width: none; }
+  .bank-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  .content > .bank.bank-topic { display: block !important; }
+  .bank .no-print { display: none !important; }
+  .bank .print-only { display: block !important; margin: 0 0 12px; }
+  .bank-test { display: block !important; break-inside: auto; }
+  .bank-questions li { break-inside: avoid; }
+  .bank, .bank * { color: #000 !important; }
+}

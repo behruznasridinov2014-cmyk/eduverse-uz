@@ -9,6 +9,7 @@ import './readable.css';
 import './nav-motion.css';
 import './layout.css';
 import { HomeGuide } from './home-guide';
+import { SchoolLeadsPanel } from './school-leads';
 import { useDismiss } from './ui/dismiss';
 import { useClosable } from './motion';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -67,6 +68,8 @@ const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.Tra
 const SchoolSetupWizard = lazy(() => import('./setup-wizard').then((m) => ({ default: m.SchoolSetupWizard })));
 const LabPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LabPage })));
 const LessonDayPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LessonDayPage })));
+const ForSchoolsPage = lazy(() => import('./for-schools').then((m) => ({ default: m.ForSchoolsPage })));
+const LessonBankPage = lazy(() => import('./bank').then((m) => ({ default: m.LessonBankPage })));
 const LessonPreviewPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LessonPreviewPage })));
 const TodayCoursePage = lazy(() => import('./today-pages').then((m) => ({ default: m.TodayCoursePage })));
 
@@ -74,9 +77,9 @@ type Lang = 'Uzbek' | 'Русский' | 'English';
 type Book = { id:string; title:string; subject:string; language:string; author:string; year:string; chapters:string[]; tone:string; pdf?:string; pdfUrl?:string };
 type QuizDraft = { id:number; title:string; type:string; prompt:string; choices?:string[]; correct?:string; explanation?:string; source?:'teacher'|'ai-preview'; published?:boolean };
 const NAV_LABELS:Record<Lang,Record<string,string>>={
-  Uzbek:{Support:'Yordam va chat','My grades':'Mening baholarim',Trainer:'Trenajyor',Schedule:'Jadval','Check homework':'Uy vazifalari',Classes:'Sinflar',Overview:'Umumiy ko‘rinish','Textbook library':'Darsliklar kutubxonasi',Practice:'Mashq', 'Lesson room':'Onlayn dars','Interactive board':'Interaktiv doska','Homework scan':'Uy vazifasi','Teacher workspace':'O‘qituvchi kabineti','Family view':'Oila kabineti','School insights':'Maktab',Administration:'Boshqaruv','Topics & 3D':'Dars mavzusi','Attendance':'Davomat',Homework:'Uy vazifalari','Chemistry lab':'3D studiya','My day':'Mening kunim',Messages:'Xabarlar',Analytics:'Tahlil',Finance:'To‘lovlar',Changes:'O‘zgarishlar'},
-  Русский:{Support:'Поддержка и чат','My grades':'Мои оценки',Trainer:'Тренажёр дня',Schedule:'Расписание','Check homework':'Домашние задания',Classes:'Классы',Overview:'Обзор','Textbook library':'Библиотека учебников',Practice:'Практика','Lesson room':'Онлайн-урок','Interactive board':'Интерактивная доска','Homework scan':'Домашние задания','Teacher workspace':'Кабинет учителя','Family view':'Кабинет семьи','School insights':'Школа',Administration:'Управление','Topics & 3D':'Тема урока','Attendance':'Давомат',Homework:'Домашние задания','Chemistry lab':'3D-студия','My day':'Мой день',Messages:'Сообщения',Analytics:'Аналитика',Finance:'Оплаты',Changes:'Замены'},
-  English:{Support:'Support & chat','My grades':'My grades',Trainer:'Trainer',Schedule:'Timetable','Check homework':'Homework',Overview:'Overview',Classes:'Classes','Topics & 3D':'Lesson topic','Lesson room':'Online lesson','Attendance':'Attendance',Homework:'Homework','Chemistry lab':'3D studio','Textbook library':'Textbooks','Interactive board':'Interactive board','Teacher workspace':'Teacher workspace','Family view':'Family','School insights':'School',Administration:'Administration','My day':'My day',Messages:'Messages',Analytics:'Analytics',Finance:'Payments',Changes:'Changes'}
+  Uzbek:{'Lesson bank':'Tayyor darslar banki',Support:'Yordam va chat','My grades':'Mening baholarim',Trainer:'Trenajyor',Schedule:'Jadval','Check homework':'Uy vazifalari',Classes:'Sinflar',Overview:'Umumiy ko‘rinish','Textbook library':'Darsliklar kutubxonasi',Practice:'Mashq', 'Lesson room':'Onlayn dars','Interactive board':'Interaktiv doska','Homework scan':'Uy vazifasi','Teacher workspace':'O‘qituvchi kabineti','Family view':'Oila kabineti','School insights':'Maktab',Administration:'Boshqaruv','Topics & 3D':'Dars mavzusi','Attendance':'Davomat',Homework:'Uy vazifalari','Chemistry lab':'3D studiya','My day':'Mening kunim',Messages:'Xabarlar',Analytics:'Tahlil',Finance:'To‘lovlar',Changes:'O‘zgarishlar'},
+  Русский:{'Lesson bank':'Банк уроков',Support:'Поддержка и чат','My grades':'Мои оценки',Trainer:'Тренажёр дня',Schedule:'Расписание','Check homework':'Домашние задания',Classes:'Классы',Overview:'Обзор','Textbook library':'Библиотека учебников',Practice:'Практика','Lesson room':'Онлайн-урок','Interactive board':'Интерактивная доска','Homework scan':'Домашние задания','Teacher workspace':'Кабинет учителя','Family view':'Кабинет семьи','School insights':'Школа',Administration:'Управление','Topics & 3D':'Тема урока','Attendance':'Давомат',Homework:'Домашние задания','Chemistry lab':'3D-студия','My day':'Мой день',Messages:'Сообщения',Analytics:'Аналитика',Finance:'Оплаты',Changes:'Замены'},
+  English:{'Lesson bank':'Lesson bank',Support:'Support & chat','My grades':'My grades',Trainer:'Trainer',Schedule:'Timetable','Check homework':'Homework',Overview:'Overview',Classes:'Classes','Topics & 3D':'Lesson topic','Lesson room':'Online lesson','Attendance':'Attendance',Homework:'Homework','Chemistry lab':'3D studio','Textbook library':'Textbooks','Interactive board':'Interactive board','Teacher workspace':'Teacher workspace','Family view':'Family','School insights':'School',Administration:'Administration','My day':'My day',Messages:'Messages',Analytics:'Analytics',Finance:'Payments',Changes:'Changes'}
 };
 const BOOKS:Book[]=[
   {id:'matematika-7-daftar',title:'Математика 7 класс — тетрадь',subject:'Mathematics',language:'Russian',author:'Идаум',year:'2026',chapters:['Полный тетрадь ученика'],tone:'',pdf:'/books/matematika-7-daftar.pdf'},
@@ -95,7 +98,7 @@ function App(){
   const [lang,setLang]=useSavedState<Lang>('language','Uzbek');
   const auth=useAuth();
   const plan=usePlan(auth.user?.id);
-  const proLocked=(path:string)=>Boolean(plan&&!plan.pro&&['/course','/lab','/lesson','/topics','/trainer'].some(p=>path===p||path.startsWith(p+'/')));
+  const proLocked=(path:string)=>Boolean(plan&&!plan.pro&&['/course','/lab','/lesson','/topics','/trainer','/bank'].some(p=>path===p||path.startsWith(p+'/')));
   const hasLocalSession=auth.status==='authenticated'||auth.status==='offline';
   useLocaleDom(lang,location);
   useEffect(()=>{localStorage.removeItem('eduverse:role')},[]);
@@ -136,6 +139,7 @@ function App(){
   const routeMatch=location.match(/^\/read\/([^/]+)/);const book=routeMatch?BOOKS.find(b=>b.id===routeMatch[1]):undefined;
   const lessonRoomMatch=location.match(/^\/lesson(?:\/([^/]+))?/);const lessonTopicId=lessonRoomMatch?.[1];
   const progressValue=(bookId:string)=>progress[bookId]??1;
+  if(location==='/for-schools')return <Suspense fallback={<AuthLoadingPage language={lang} onLanguageChange={setLang}/>}><ForSchoolsPage language={lang} onLanguageChange={setLang} signedIn={hasLocalSession} onOpen={navigate}/></Suspense>;
   if(location==='/'&&auth.status==='loading')return <AuthLoadingPage language={lang} onLanguageChange={setLang}/>;
   if(location==='/'&&!hasLocalSession)return <LoginPage language={lang} onLanguageChange={setLang} onSuccess={()=>navigate('/dashboard')}/>;
   if(location==='/login'||location==='/register'){
@@ -175,6 +179,7 @@ function App(){
     '/analytics':['school_director','school_admin'],
     '/finance':['school_director','school_admin'],
     '/changes':['school_director','school_admin'],
+    '/bank':['teacher','school_director','school_admin','education_admin','ministry_admin','platform_superadmin'],
     '/support':['student','teacher','parent','school_director','school_admin','education_admin','ministry_admin','platform_superadmin'],
   };
   const protectedRoute=Object.entries(protectedRoutes).find(([path])=>location===path||location.startsWith(path+'/'));
@@ -245,6 +250,7 @@ function App(){
         :location==='/workspace'&&auth.user?<TeacherDayPage language={lang} onOpen={navigate}/>
         :location==='/messages'&&auth.user?<MessagesPage user={auth.user} language={lang}/>
         :(location==='/analytics'||location==='/finance'||location==='/changes')&&auth.user?<SchoolToolPage school={school} language={lang} page={location.slice(1) as 'analytics'|'finance'|'changes'}/>
+        :location==='/bank'&&auth.user?<LessonBankPage user={auth.user} school={school} language={lang}/>
         :location==='/check'&&auth.user?<CheckHomeworkPage school={school} language={lang}/>
         :location==='/schedule'&&auth.user?<SchedulePage user={auth.user} school={school} language={lang} onOpen={navigate}/>
         :location==='/homework/scan'?<Redirect to="/classes"/>
@@ -296,13 +302,14 @@ const NAV_ITEMS:NavItem[]=[
   {label:'Analytics',href:'/analytics',icon:BarChart3,tone:'violet'},
   {label:'Finance',href:'/finance',icon:Wallet,tone:'gold'},
   {label:'Changes',href:'/changes',icon:CalendarClock,tone:'pink'},
+  {label:'Lesson bank',href:'/bank',icon:Library,tone:'violet'},
 ];
 const ROLE_NAV:Record<User['role'],string[]>={
   student:['Overview','Schedule','Lesson room','Trainer','Chemistry lab','Homework','My grades','Textbook library'],
-  teacher:['Overview','My day','Schedule','Check homework','Messages','Teacher workspace','Textbook library'],
+  teacher:['Overview','My day','Schedule','Check homework','Messages','Teacher workspace','Lesson bank','Textbook library'],
   parent:['Overview','Schedule','Family view','Messages','Textbook library'],
-  school_director:['Overview','Analytics','Schedule','Changes','School insights','Classes','Attendance','Finance'],
-  school_admin:['Overview','Analytics','Schedule','Changes','School insights','Classes','Attendance','Finance'],
+  school_director:['Overview','Analytics','Schedule','Changes','School insights','Classes','Attendance','Finance','Lesson bank'],
+  school_admin:['Overview','Analytics','Schedule','Changes','School insights','Classes','Attendance','Finance','Lesson bank'],
   education_admin:['Overview','Administration'],
   ministry_admin:['Overview','Administration'],
   platform_superadmin:['Overview','Administration'],
@@ -583,17 +590,20 @@ function SchoolPage({school,user,language}:{school:SchoolData;user:User;language
    :<div className="notice" style={{marginTop:16}}><Info/><span>{school.status==='unavailable'?text('School records cannot be reached right now.','Данные школы сейчас недоступны.','Maktab ma’lumotlari hozir mavjud emas.'):text('This account is not linked to a school yet. Ask the platform administrator to add you.','Аккаунт ещё не привязан к школе. Попросите администратора платформы добавить вас.','Hisob hali maktabga biriktirilmagan. Platforma administratoridan so‘rang.')}</span></div>}</>;
 }
 
-type AdminTab='overview'|'schools'|'create'|'requests';
+type AdminTab='overview'|'schools'|'create'|'requests'|'leads';
 function AdminPage({role,language}:{role:User['role'];language:Lang}){
  const [setup,setSetup]=useState<{id:string;name:string}|null>(null);
  const [schoolsRevision,setSchoolsRevision]=useState(0);
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  const [savedTab,setTab]=useSavedState<AdminTab>('admin-tab','overview');
+ // A request from /for-schools opens this list straight from the bell (/admin?tab=leads).
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get('tab')==='leads')setTab('leads')},[]);// eslint-disable-line react-hooks/exhaustive-deps
  const tabs:Array<[AdminTab,string,ReactNode]>=[
   ['overview',text('Overview','Обзор','Umumiy'),<LayoutDashboard size={20}/>],
   ['schools',text('Schools','Школы','Maktablar'),<School size={20}/>],
   ['create',text('New school','Создать школу','Yangi maktab'),<Plus size={20}/>],
   ['requests',text('Requests','Заявки','Arizalar'),<ClipboardCheck size={20}/>],
+  ['leads',text('New schools','Новые школы','Yangi maktablar'),<Send size={20}/>],
  ];
  const tab:AdminTab=tabs.some(([key])=>key===savedTab)?savedTab:'overview';
  const swipe=useSwipeTabs<AdminTab>(tabs.map(([key])=>key),tab,setTab);
@@ -606,6 +616,7 @@ function AdminPage({role,language}:{role:User['role'];language:Lang}){
   <div className={`page-stack cabinet-pane ${swipe.slideClass}`} key={tab} {...swipe.handlers} style={swipe.style}>
    {tab==='overview'&&<PlansOverview language={language} onOpenSchool={openSchool}/>}
    {tab==='requests'&&<OwnerRequestsPanel language={language}/>}
+   {tab==='leads'&&<SchoolLeadsPanel language={language}/>}
    {tab==='create'&&<ServerAdminSchoolsPanel key={`create-${schoolsRevision}`} language={language} part="create" onCreated={school=>{setSchoolsRevision(v=>v+1);openSchool(school)}}/>}
    {tab==='schools'&&!setup&&<ServerAdminSchoolsPanel key={schoolsRevision} language={language} part="list" onSelect={openSchool}/>}
    {tab==='schools'&&setup&&<div className="admin-school-setup">

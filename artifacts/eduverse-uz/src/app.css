@@ -1165,3 +1165,7 @@ html[data-theme="night"] .journal-pick-label { color: #b8c0cc !important; }
 .billing-history li { display: grid; grid-template-columns: 90px 1fr auto auto; gap: 8px; align-items: center; font-size: 14px; }
 @media (max-width: 480px) { .billing-kpis { grid-template-columns: 1fr 1fr; } .billing-kpis > div:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 button.attendance-person{border:0;background:none;padding:4px 6px;margin:-4px -6px;border-radius:10px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+
+/* The link on the sign-in page */
+.auth-for-schools { display: block; margin-top: 18px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ev-primary-hover); text-decoration: none; }
+.auth-for-schools:hover { text-decoration: underline; }
