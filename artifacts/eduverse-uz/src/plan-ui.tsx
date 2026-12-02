@@ -21,18 +21,91 @@ export function usePlan(userId: string | null | undefined): Plan | null {
   return plan;
 }
 
-/** Shown instead of a paid section on the free plan. */
-export function ProLock({ language }: { language: Language }) {
+/**
+ * Shown instead of a paid section when the school has not switched it on.
+ * Only the school (the director) pays for EDUVERSE: teachers, pupils and parents are never asked to pay,
+ * they only learn that the school has not switched the section on yet.
+ */
+export function ProLock({ language, role, onOpen }: { language: Language; role?: string; onOpen?: (path: string) => void }) {
+  const manager = role === 'school_director' || role === 'school_admin';
   return (
     <section className="panel pro-lock">
       <span className="pro-lock-icon"><Lock size={22} /></span>
-      <h2>{t(language, 'EDUVERSE Pro bo‘limi', 'Раздел тарифа EDUVERSE Pro', 'EDUVERSE Pro section')}</h2>
-      <p className="muted">{t(language,
-        'Jurnal, davomat, uy vazifalari va baholar bepul. 3D mavzular, 3D studiya, onlayn darslar va trenajyor — Pro tarifida.',
-        'Журнал, давомат, домашние задания и оценки — бесплатно. 3D-темы по учебнику, 3D-студия, онлайн-уроки и тренажёр — в тарифе Pro.',
-        'Journal, attendance, homework and grades are free. 3D topics, the 3D studio, online lessons and the trainer are in Pro.')}</p>
-      <p className="muted">{t(language, 'Maktab ma’muriyati EDUVERSE bilan bog‘lansin: bir chorak bepul sinov mumkin.', 'Пусть администрация школы свяжется с EDUVERSE: возможен бесплатный пилот на четверть.', 'Ask the school to contact EDUVERSE: a free one-quarter pilot is possible.')}</p>
+      <h2>{t(language, 'Bu bo‘lim maktabingizda hali yoqilmagan', 'Этот раздел в вашей школе пока не включён', 'This section is not on in your school yet')}</h2>
+      {manager ? (
+        <>
+          <p className="muted">{t(language,
+            'Jurnal, davomat, uy vazifalari va baholar bepul. 3D mavzular, 3D studiya, onlayn darslar va trenajyor — maktab to‘lovi bilan. O‘qituvchi va o‘quvchilar hech narsa to‘lamaydi.',
+            'Журнал, посещаемость, домашние задания и оценки — бесплатно. 3D-темы, 3D-студия, онлайн-уроки и тренажёр включаются оплатой школы. Учителя и ученики ничего не платят.',
+            'Journal, attendance, homework and grades are free. 3D topics, the 3D studio, online lessons and the trainer come with the school’s payment. Teachers and pupils pay nothing.')}</p>
+          <p className="muted">{t(language, 'EDUVERSE bilan bog‘laning: bir chorak bepul sinov mumkin.', 'Свяжитесь с EDUVERSE: возможен бесплатный пилот на четверть.', 'Contact EDUVERSE: a free one-quarter pilot is possible.')}</p>
+          {onOpen && <button type="button" className="btn primary" onClick={() => onOpen('/finance')}><Wallet size={15} /> {t(language, 'To‘lov', 'Оплата школы', 'School payment')}</button>}
+        </>
+      ) : (
+        <p className="muted">{t(language,
+          'Sizga hech narsa to‘lash shart emas — bo‘limni maktab rahbariyati yoqadi. Jurnal, davomat va uy vazifalari ishlayveradi.',
+          'Вам ничего платить не нужно — раздел включает администрация школы. Журнал, посещаемость и домашние задания работают как обычно.',
+          'You do not need to pay anything — the school turns this section on. The journal, attendance and homework work as usual.')}</p>
+      )}
     </section>
+  );
+}
+
+type MyBillReminder =
+  | { stage: 'soon'; amount: number; currency: string; dueDate: string; daysToDue: number }
+  | { stage: 'overdue'; amount: number; currency: string; monthsOwed: number; dueDate: string; daysLate: number };
+type MyBillInfo = { reminder?: MyBillReminder | null; plan?: string; planUntil?: string | null; planDaysLeft?: number | null };
+
+/**
+ * The director's (and deputy's) reminder at the top of every page: the payment deadline is near,
+ * or it has passed and the school owes. A pilot that is about to end is told too.
+ * Can be hidden for today; teachers, pupils and parents never see it.
+ */
+export function PaymentBanner({ schoolId, language, onOpen }: { schoolId: string; language: Language; onOpen: (path: string) => void }) {
+  const [info, setInfo] = useState<MyBillInfo | null>(null);
+  const today = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+  const hideKey = `eduverse:pay-banner:${schoolId}`;
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(hideKey) === today; } catch { return false; } });
+  useEffect(() => {
+    void customFetch<MyBillInfo>(`/api/schools/${schoolId}/my-bill`, { method: 'GET' }).then(setInfo).catch(() => setInfo(null));
+  }, [schoolId]);
+  if (!info || hidden) return null;
+  const date = (value: string) => value.slice(0, 10).split('-').reverse().join('.');
+  const reminder = info.reminder;
+  const pilotEnds = !reminder && info.plan !== 'free' && info.planUntil && info.planDaysLeft !== null && info.planDaysLeft !== undefined && info.planDaysLeft <= 7 && info.planDaysLeft >= 0;
+  if (!reminder && !pilotEnds) return null;
+  const late = reminder?.stage === 'overdue';
+  let title = '';
+  let line = '';
+  if (reminder?.stage === 'overdue') {
+    title = t(language, 'To‘lov muddati o‘tdi', 'Срок оплаты прошёл', 'The payment is overdue');
+    line = t(language,
+      `Muddat: ${date(reminder.dueDate)}. Qarz: ${money(reminder.amount, reminder.currency)} (${reminder.monthsOwed} oy).`,
+      `Срок был ${date(reminder.dueDate)}. Долг: ${money(reminder.amount, reminder.currency)} (${reminder.monthsOwed} мес.).`,
+      `Due ${date(reminder.dueDate)}. Owed: ${money(reminder.amount, reminder.currency)} (${reminder.monthsOwed} mo).`);
+  } else if (reminder?.stage === 'soon') {
+    title = reminder.daysToDue === 0
+      ? t(language, 'Bugun to‘lov kuni', 'Сегодня срок оплаты', 'Payment is due today')
+      : t(language, `To‘lovgacha ${reminder.daysToDue} kun`, `До срока оплаты ${reminder.daysToDue} дн.`, `${reminder.daysToDue} days to the payment`);
+    line = t(language,
+      `Muddat: ${date(reminder.dueDate)} · ${money(reminder.amount, reminder.currency)}`,
+      `Срок: ${date(reminder.dueDate)} · ${money(reminder.amount, reminder.currency)}`,
+      `Due ${date(reminder.dueDate)} · ${money(reminder.amount, reminder.currency)}`);
+  } else if (pilotEnds && info.planUntil) {
+    title = t(language, 'Sinov muddati tugayapti', 'Пилот скоро закончится', 'The pilot ends soon');
+    line = t(language,
+      `${date(info.planUntil)} gacha. Keyin 3D va onlayn darslar yopiladi, jurnal ishlayveradi.`,
+      `До ${date(info.planUntil)}. Потом 3D и онлайн-уроки закроются, журнал останется.`,
+      `Until ${date(info.planUntil)}. Then 3D and online lessons close; the journal stays.`);
+  }
+  const hide = () => { try { localStorage.setItem(hideKey, today); } catch { /* private mode */ } setHidden(true); };
+  return (
+    <div className={`account-banner pay-banner ${late ? 'is-late' : ''}`} role="status">
+      <AlarmClock size={18} />
+      <div><b>{title}</b><span>{line}</span></div>
+      <button type="button" className="btn small primary" onClick={() => onOpen('/finance')}>{t(language, 'Batafsil', 'Подробнее', 'Details')}</button>
+      <button type="button" className="btn small" onClick={hide} aria-label={t(language, 'Bugun yashirish', 'Скрыть на сегодня', 'Hide for today')}>×</button>
+    </div>
   );
 }
 
@@ -260,7 +333,7 @@ export function SchoolBillingPanel({ schoolId, language }: { schoolId: string; l
             <label>{t(language, 'Oyiga summa', 'Сумма в месяц', 'Sum per month')}<input className="input" inputMode="numeric" value={fee} onChange={(event) => setFee(digits(event.target.value))} placeholder={currency === 'USD' ? '1500' : '1 500 000'} /></label>
             <label>{t(language, 'Valyuta', 'Валюта', 'Currency')}<Select className="input" value={currency} onChange={(event) => setCurrency(event.target.value)}><option value="UZS">{t(language, 'so‘m', 'сум', 'sum')}</option><option value="USD">$</option></Select></label>
             <label>{t(language, 'Qaysi oydan', 'С какого месяца', 'From month')}<DateField className="input" type="month" value={start} onChange={(event) => setStart(event.target.value)} /></label>
-            <label>{t(language, 'To‘lov kuni', 'День оплаты', 'Payment day')}<Select className="input" value={day} onChange={(event) => setDay(event.target.value)}>{Array.from({ length: 28 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</Select></label>
+            <label>{t(language, 'To‘lov muddati (oy kuni)', 'Срок оплаты (число месяца)', 'Deadline (day of month)')}<Select className="input" value={day} onChange={(event) => setDay(event.target.value)}>{Array.from({ length: 28 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</Select></label>
           </div>
           <div className="billing-row">
             <label>{t(language, 'Kimga qo‘ng‘iroq qilish', 'Кому звонить', 'Who to call')}<input className="input" value={contact} maxLength={80} onChange={(event) => setContact(event.target.value)} placeholder={t(language, 'Direktor', 'Директор', 'Director')} /></label>

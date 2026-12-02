@@ -3,7 +3,7 @@ import { Select } from './ui/select';
 import { customFetch } from '@workspace/api-client-react';
 import { CalendarDays, Camera, Check, FileImage, ClipboardList, History, Inbox, Pencil, Printer, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
 import type { Language } from './school-data';
-import { classOf, parseSchoolList } from './school-list';
+import { classOf, parseSchoolList, SCHOOL_LIST_SAMPLE } from './school-list';
 import { readListFile } from './ui/office-text';
 import { printLogins } from './ui/print-logins';
 import { friendlyError } from './errors';
@@ -422,7 +422,6 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
   async function send() {
     const rows = rowsToSend();
     if (!rows.length) return;
-    if (mode === 'many' && !window.confirm(t(language, `${parsedMany.rows.length} ta hisob yaratilsinmi?`, `Создать аккаунтов: ${parsedMany.rows.length}?`, `Create ${parsedMany.rows.length} accounts?`))) return;
     setBusy(true); setError(''); setMessage(''); setCreated([]); setNewTeacher(false);
     try {
       // A long list goes in parts of 100 (pupils first, parents after, so they find their children).
@@ -485,6 +484,7 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
               <FileImage size={15} /> {t(language, 'Fayldan (Excel, Word)', 'Из файла (Excel, Word)', 'From a file (Excel, Word)')}
               <input type="file" accept=".xlsx,.docx,.csv,.txt,.tsv" hidden onChange={(event) => { void loadManyFile(event.target.files?.[0]); event.target.value = ''; }} />
             </label>
+            <button type="button" className="btn" onClick={() => { setMany(SCHOOL_LIST_SAMPLE); setManyFile(''); }}><ClipboardList size={15} /> {t(language, 'Namuna', 'Пример', 'Sample')}</button>
             {manyFile && <span className="tag">{manyFile}</span>}
           </div>
           <label className="add-field"><small>{t(language, 'Sinf (agar ro‘yxatda sinf yozilmagan bo‘lsa)', 'Класс (если в списке класс не написан)', 'Class (if the list has none)')}</small>{classField}</label>

@@ -42719,6 +42719,8 @@ var init_school = __esm({
       /** Who to call about the payment, and the phone. */
       billingContact: text("billing_contact"),
       billingPhone: text("billing_phone"),
+      /** The last payment reminder sent to the director ("soon:2026-12-05", "overdue:2026-W49"), so it is sent once. */
+      billingRemindedKey: text("billing_reminded_key"),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [index("schools_region_idx").on(table.region)]);
@@ -56817,6 +56819,7 @@ var import_express10 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
 init_notify();
+init_logger2();
 var router10 = (0, import_express10.Router)();
 var viewerOf5 = (res) => res.locals.authenticatedUser;
 var OWNER_ROLES = ["education_admin", "ministry_admin", "platform_superadmin"];
@@ -57184,6 +57187,7 @@ router10.get("/admin/audit", requireAuthenticatedRole(...OWNER_ROLES), async (re
 router10.get("/me/plan", requireAuthenticatedRole("student", "teacher", "parent", ...SCHOOL_STAFF), async (_req, res) => {
   const viewer = viewerOf5(res);
   const plan = await userPlan(viewer.id, viewer.role);
+  if (!isGlobalAdminRole(viewer.role)) await remindDirectorsToPay(viewer.id);
   res.setHeader("Cache-Control", "private, no-store");
   res.json(plan);
 });
@@ -57334,8 +57338,80 @@ router10.get("/schools/:schoolId/my-bill", requireAuthenticatedRole("school_dire
     return;
   }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ monthlyFee: billing.monthlyFee, currency: billing.currency, debt: billing.debt, monthsOwed: billing.monthsOwed, nextDue: billing.monthlyFee > 0 ? billing.nextDue : null, daysToDue: billing.daysToDue });
+  const [school2] = await db.select({ plan: schoolsTable.plan, planUntil: schoolsTable.planUntil }).from(schoolsTable).where(eq(schoolsTable.id, schoolId)).limit(1);
+  const planUntil = school2?.planUntil ? school2.planUntil.toISOString() : null;
+  const planDaysLeft = school2?.planUntil ? Math.ceil((school2.planUntil.getTime() - Date.now()) / 864e5) : null;
+  res.json({
+    monthlyFee: billing.monthlyFee,
+    currency: billing.currency,
+    debt: billing.debt,
+    monthsOwed: billing.monthsOwed,
+    nextDue: billing.monthlyFee > 0 ? billing.nextDue : null,
+    daysToDue: billing.daysToDue,
+    reminder: paymentReminder(billing),
+    plan: school2?.plan ?? "free",
+    planUntil,
+    planDaysLeft
+  });
 });
+var REMIND_DAYS_BEFORE = 5;
+function paymentReminder(billing, today2 = tashkentToday()) {
+  if (!(billing.monthlyFee > 0)) return null;
+  if (billing.debt > 0) {
+    const first = billing.months.find((row) => row.paid < row.due);
+    const day2 = String(Math.min(28, Math.max(1, billing.billingDay || 1))).padStart(2, "0");
+    const dueDate = first ? `${first.month}-${day2}` : today2;
+    const daysLate = Math.max(0, Math.round((Date.parse(`${today2}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / 864e5));
+    return { stage: "overdue", amount: billing.debt, currency: billing.currency, monthsOwed: billing.monthsOwed, dueDate, daysLate };
+  }
+  if (billing.daysToDue <= REMIND_DAYS_BEFORE) {
+    const month = billing.nextDue.slice(0, 7);
+    const paidAhead = billing.payments.filter((row) => row.month === month).reduce((total, row) => total + row.amount, 0);
+    if (paidAhead >= billing.monthlyFee) return null;
+    return { stage: "soon", amount: billing.monthlyFee - paidAhead, currency: billing.currency, dueDate: billing.nextDue, daysToDue: billing.daysToDue };
+  }
+  return null;
+}
+function isoWeek(day2) {
+  const date2 = /* @__PURE__ */ new Date(`${day2}T00:00:00Z`);
+  const weekday = date2.getUTCDay() || 7;
+  date2.setUTCDate(date2.getUTCDate() + 4 - weekday);
+  const yearStart = Date.UTC(date2.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((date2.getTime() - yearStart) / 864e5 + 1) / 7);
+  return `${date2.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+var moneyText = (value, currency) => `${value.toLocaleString("ru-RU").replace(/[\u00a0\u202f,]/g, " ")} ${currency === "USD" ? "$" : "\u0441\u0443\u043C"}`;
+async function remindDirectorsToPay(viewerId) {
+  try {
+    const mine = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(eq(schoolMembersTable.userId, viewerId));
+    if (mine.length === 0) return;
+    const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, monthlyFee: schoolsTable.monthlyFee, isDemo: schoolsTable.isDemo, key: schoolsTable.billingRemindedKey }).from(schoolsTable).where(inArray(schoolsTable.id, mine.map((row) => row.schoolId)));
+    const today2 = tashkentToday();
+    for (const school2 of schools) {
+      if (!(school2.monthlyFee > 0) || school2.isDemo) continue;
+      const billing = await loadBilling(school2.id);
+      const reminder = billing ? paymentReminder(billing, today2) : null;
+      if (!reminder) continue;
+      const key = reminder.stage === "soon" ? `soon:${reminder.dueDate}` : `overdue:${isoWeek(today2)}`;
+      if (school2.key === key) continue;
+      await db.update(schoolsTable).set({ billingRemindedKey: key }).where(eq(schoolsTable.id, school2.id));
+      const directors = await db.select({ id: usersTable.id, email: usersTable.email, googleEmail: usersTable.googleEmail }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(and(eq(schoolMembersTable.schoolId, school2.id), eq(schoolMembersTable.role, "school_director")));
+      if (directors.length === 0) continue;
+      const sum = moneyText(reminder.amount, reminder.currency);
+      const date2 = reminder.dueDate.split("-").reverse().join(".");
+      const title = reminder.stage === "soon" ? `To\u2018lov muddati: ${date2} \xB7 \u0421\u0440\u043E\u043A \u043E\u043F\u043B\u0430\u0442\u044B EDUVERSE: ${date2}` : `To\u2018lov kechikdi \xB7 \u041E\u043F\u043B\u0430\u0442\u0430 EDUVERSE \u043F\u0440\u043E\u0441\u0440\u043E\u0447\u0435\u043D\u0430`;
+      const body = reminder.stage === "soon" ? `${school2.name}: ${sum}. ${reminder.daysToDue === 0 ? "Bugun / \u0421\u0435\u0433\u043E\u0434\u043D\u044F" : `${reminder.daysToDue} kun qoldi / \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${reminder.daysToDue} \u0434\u043D.`}` : `${school2.name}: ${sum} (${reminder.monthsOwed} oy / \u043C\u0435\u0441.). Muddat ${date2} edi / \u0421\u0440\u043E\u043A \u0431\u044B\u043B ${date2}.`;
+      await pushNotice(directors.map((row) => row.id), "announcements", title, body, "/finance", { telegram: true });
+      if (mailConfigured()) {
+        const html = `<div style="font-family:sans-serif;font-size:16px;line-height:1.5"><p><b>${escapeHtml(title)}</b></p><p>${escapeHtml(body)}</p><p style="color:#666;font-size:14px">EDUVERSE \u2014 eduverse-uz1.vercel.app/finance</p></div>`;
+        const addresses = [...new Set(directors.map((row) => (row.email || row.googleEmail || "").trim()).filter((mail) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)))];
+        await Promise.all(addresses.map((address) => sendMail(address, title, html)));
+      }
+    }
+  } catch (error) {
+    logger.error({ err: error }, "payment reminder failed");
+  }
+}
 router10.put("/admin/schools/:schoolId/billing", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
   const schoolId = String(req.params.schoolId);
   if (!isValidUuid(schoolId)) {

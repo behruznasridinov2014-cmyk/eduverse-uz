@@ -22,23 +22,30 @@
 .ev-select-chevron { flex: none; color: var(--text-3); transition: transform .35s var(--ease-spring, var(--ease)); }
 .ev-select.is-open .ev-select-chevron { transform: rotate(180deg); color: var(--ev-primary); }
 .ev-select-list {
-  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; min-width: 100%; max-height: 300px; overflow: auto;
-  margin: 0; padding: 6px; list-style: none; border-radius: 14px;
-  background: rgba(255, 252, 246, 0.96); border: 1px solid rgba(184, 149, 90, 0.28);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: 0 24px 48px -20px rgba(80, 60, 30, 0.35);
-  transform-origin: top center; animation: ev-pop .32s var(--ease-spring, var(--ease)) both;
+  position: fixed; z-index: 2100; box-sizing: border-box; max-height: 320px; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  margin: 0; padding: 4px; list-style: none; border-radius: 14px;
+  background: var(--surface-solid, #fffcf6); border: 1px solid rgba(184, 149, 90, 0.28);
+  box-shadow: 0 24px 48px -20px rgba(80, 60, 30, 0.35), 0 2px 6px rgba(80, 60, 30, 0.08);
+  transform-origin: top center; animation: ev-pop .26s var(--ease-spring, var(--ease)) both;
+  scrollbar-width: thin;
 }
+/* Text in the list starts exactly under the text of the field (4px list + 10px row = 14px),
+   and the check mark sits where the arrow of the field is (4px + 8px = 12px). */
 .ev-select-option {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 9px 12px; border-radius: 10px; cursor: pointer; font-size: 14px; color: var(--text);
-  white-space: nowrap; transition: background .18s var(--ease);
+  min-height: 38px; padding: 8px 8px 8px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; line-height: 1.3; color: var(--text);
+  transition: background .18s var(--ease);
 }
+.ev-select-option + .ev-select-option { margin-top: 2px; }
+.ev-select-label { min-width: 0; overflow-wrap: anywhere; }
+.ev-select-option svg { flex: none; }
+.ev-select-option.is-selected { background: rgba(184, 149, 90, 0.10); }
 .ev-select-option.is-active { background: var(--ev-primary-soft); }
 .ev-select-option.is-selected { font-weight: 600; color: #7A5C26; }
 .ev-select-option.is-selected svg { color: var(--ev-primary); }
 .ev-select-option.is-disabled { opacity: .45; cursor: not-allowed; }
-.ev-select-empty { padding: 9px 12px; color: var(--text-3); }
+.ev-select-empty { padding: 9px 10px; color: var(--text-3); }
 @keyframes ev-pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 
 html[data-theme="night"] .ev-select-trigger { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: var(--text); }
@@ -88,19 +95,17 @@ html[data-theme="night"] .ev-icon-btn { color: #EDC08C; background: rgba(227, 17
 .panel > .control + .control, .panel > .control + .row, .panel > .control + .ev-addrow { margin-top: 14px; }
 .panel > .row:last-child { margin-top: 16px; }
 .panel h2 + .control, .panel h2 + .muted { margin-top: 6px; }
-.ev-select-group { padding: 10px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); cursor: default; }
+.ev-select-group { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); cursor: default; }
 
 /* compact dropdowns in toolbars and on the sign-in page */
 .ev-select.top-select, .auth-language .ev-select { width: auto; min-width: 130px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
 .ev-select.top-select .ev-select-trigger, .auth-language .ev-select-trigger { min-height: var(--control-h-sm, 34px); font-size: 13px; }
-.auth-language .ev-select-list { left: auto; right: 0; }
 .attendance-toolbar .ev-select, .filters .ev-select { width: 100%; }
 
 /* An open list stays above the cards below it (the cards are animated layers of their own). */
 .filters { position: relative; z-index: 40; }
 .filters:has(.ev-select.is-open), .control:has(.ev-select.is-open), .people-filters:has(.ev-select.is-open), .section-head:has(.ev-select.is-open) { position: relative; z-index: 80; }
 .ev-select.is-open { z-index: 81; }
-.ev-select-list { background: var(--surface-solid, #fffcf6); }
 
 /* ---- Loading animation (ui/loading.tsx) ---- */
 .ev-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 34px 16px; min-height: 160px; color: var(--text-3); animation: ev-fade-in .4s ease both; }
@@ -132,7 +137,7 @@ html[data-theme="night"] .ev-icon-btn { color: #EDC08C; background: rgba(227, 17
   .studio-tab { min-height: 42px; }
   .nav-item { min-height: 48px; }
   .ev-select-trigger, .control input, .control textarea, input.input { min-height: 44px; font-size: 16px; }
-  .ev-select-option { padding: 12px 14px; }
+  .ev-select-option { min-height: 44px; padding: 10px 8px 10px 10px; font-size: 16px; }
   .grade-pick { min-width: 42px; min-height: 42px; }
 }
 
@@ -140,3 +145,14 @@ html[data-theme="night"] .ev-icon-btn { color: #EDC08C; background: rgba(227, 17
    .input or .select passed to it gave a second frame around the real one. */
 .ev-select, .ev-select:hover, .ev-select:focus-within { border: 0 !important; background: none !important; box-shadow: none !important; outline: none !important; padding: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; height: auto !important; min-height: 0 !important; }
 .ev-select > .ev-select-trigger { width: 100%; }
+
+/* ---- Payment reminder for the director (plan-ui.tsx PaymentBanner) ---- */
+.pay-banner { align-items: center; }
+.pay-banner.is-late { background: rgba(255, 232, 226, 0.92); border-color: rgba(192, 57, 43, 0.35); }
+.pay-banner.is-late > svg { color: var(--danger, #c0392b); }
+html[data-theme="night"] .pay-banner.is-late { background: rgba(192, 57, 43, 0.16); border-color: rgba(231, 76, 60, 0.4); }
+@media (max-width: 720px) {
+  .pay-banner { flex-wrap: wrap; }
+  .pay-banner div { flex: 1 1 calc(100% - 40px); }
+  .pay-banner div span { display: block !important; }
+}

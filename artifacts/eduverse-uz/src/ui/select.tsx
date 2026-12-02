@@ -1,4 +1,5 @@
-import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { useDismiss } from './dismiss';
 
@@ -78,7 +79,37 @@ export function Select({ value, onChange, options, children, placeholder, id, cl
   const autoId = useId();
   const listId = `${id ?? autoId}-list`;
 
-  useDismiss(open, () => setOpen(false), [rootRef]);
+  const [place, setPlace] = useState<CSSProperties>({});
+  useDismiss(open, () => setOpen(false), [rootRef, listRef]);
+
+  // The list floats above the whole page (fixed, in a portal): no card or panel can cut it off,
+  // it opens upward when there is no room below, and it is never taller than the free space.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const trigger = buttonRef.current?.getBoundingClientRect();
+      if (!trigger) return;
+      const gap = 6;
+      const edge = 8;
+      const viewH = window.innerHeight;
+      const viewW = window.innerWidth;
+      const natural = Math.min(320, listRef.current?.scrollHeight ?? 320);
+      const below = viewH - trigger.bottom - gap - edge;
+      const above = trigger.top - gap - edge;
+      const up = below < Math.min(natural, 180) && above > below;
+      const maxHeight = Math.max(120, Math.min(320, up ? above : below));
+      const width = Math.min(Math.max(trigger.width, listRef.current?.offsetWidth ?? 0), viewW - edge * 2);
+      const left = Math.max(edge, Math.min(viewW - width - edge, trigger.left));
+      setPlace(up
+        ? { left, minWidth: Math.min(trigger.width, viewW - edge * 2), maxWidth: viewW - edge * 2, bottom: viewH - trigger.top + gap, maxHeight, transformOrigin: 'bottom center' }
+        : { left, minWidth: Math.min(trigger.width, viewW - edge * 2), maxWidth: viewW - edge * 2, top: trigger.bottom + gap, maxHeight });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+  }, [open, items.length]);
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => { if (open) setActive(selectedIndex >= 0 ? selectedIndex : Math.max(0, items.findIndex((item) => !item.disabled))); }, [open, selectedIndex, items]);
   useEffect(() => {
     if (!open) return;
@@ -145,8 +176,8 @@ export function Select({ value, onChange, options, children, placeholder, id, cl
         <span className={`ev-select-value ${selected ? '' : 'is-placeholder'}`}>{selected ? selected.label : placeholder ?? '—'}</span>
         <ChevronDown size={16} className="ev-select-chevron" aria-hidden="true" />
       </button>
-      {open && (
-        <ul ref={listRef} id={listId} className="ev-select-list" role="listbox" tabIndex={-1} aria-label={rest['aria-label']}>
+      {open && createPortal((
+        <ul ref={listRef} id={listId} className="ev-select-list" style={place} role="listbox" tabIndex={-1} aria-label={rest['aria-label']}>
           {items.map((item, index) => (
             <li
               key={`${item.value}-${index}`}
@@ -160,13 +191,13 @@ export function Select({ value, onChange, options, children, placeholder, id, cl
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(index)}
             >
-              <span>{item.label}</span>
+              <span className="ev-select-label">{item.label}</span>
               {item.value === current && <Check size={15} aria-hidden="true" />}
             </li>
           ))}
           {items.length === 0 && <li className="ev-select-empty">—</li>}
         </ul>
-      )}
+      ), document.body)}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { Bell, Camera, ClipboardList, Download, FileSpreadsheet, KeyRound, Print
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
-import { parseSchoolList, type ListRole, type ListRow } from './school-list';
+import { parseSchoolList, SCHOOL_LIST_SAMPLE as SAMPLE, type ListRole, type ListRow } from './school-list';
 import { readListFile } from './ui/office-text';
 import { printLogins } from './ui/print-logins';
 
@@ -25,19 +25,7 @@ export function parseTable(text: string): { rows: Row[]; errors: number[] } {
   return parseSchoolList(text);
 }
 
-const SAMPLE = `Директор: Рахимова Нигора Алишеровна
-Завуч: Каримов Акмал Тохирович
 
-Учителя:
-Ибрагимова Шахноза Равшановна — математика, физика
-Ахмедов Фаррух Бахромович — биология
-
-7-А
-Каримова Азиза Рустамовна  +998 90 123 45 67  Каримов Рустам
-Юсупов Бекзод Алиевич
-
-7-Б
-Турсунов Жасур Бахтиёрович`;
 
 const ROLE_ORDER: Role[] = ['school_director', 'school_admin', 'teacher', 'student', 'parent'];
 
@@ -80,7 +68,6 @@ export function SchoolImport({ schoolId, schoolName, language }: { schoolId: str
 
   async function run() {
     const total = parsed.rows.length;
-    if (!window.confirm(t(language, `${total} ta hisob yaratilsinmi?`, `Создать аккаунтов: ${total}?`, `Create ${total} accounts?`))) return;
     setBusy(true);
     setError('');
     setResult([]);

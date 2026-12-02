@@ -45,6 +45,8 @@ export const schoolsTable = pgTable("schools", {
   /** Who to call about the payment, and the phone. */
   billingContact: text("billing_contact"),
   billingPhone: text("billing_phone"),
+  /** The last payment reminder sent to the director ("soon:2026-12-05", "overdue:2026-W49"), so it is sent once. */
+  billingRemindedKey: text("billing_reminded_key"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("schools_region_idx").on(table.region)]);
