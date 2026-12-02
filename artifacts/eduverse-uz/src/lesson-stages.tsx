@@ -10,7 +10,7 @@ import type { Language, SchoolData } from './school-data';
 import type { CourseBook, CourseTopic } from './course-data';
 import { CourseScene3D, TopicBookPages } from './course';
 import {
-  FLOW, STAGES, checkShortAnswer, findTheMistake, glossary, localHelp, matchingPairs, orderingSteps, sentences, stepOf, topicQuestions, trueFalse, tx,
+  FLOW, TEACHER_FLOW, STAGES, checkShortAnswer, findTheMistake, glossary, localHelp, matchingPairs, orderingSteps, sentences, topicQuestions, trueFalse, tx,
   type Choice,
 } from './lesson-engine';
 import { PhotoPicker } from './homework';
@@ -19,7 +19,7 @@ import { LoadingBlock } from './ui/loading';
 import { Modal } from './ui/modal';
 import { LessonBuilder, ClassProgressPanel, BoardControls, OnlineAndAsks, StudentBoard, useLive, type LessonContent, type LiveHook, type LiveState } from './lesson-teacher';
 import { Protected } from './ui/protect';
-import { Explain3D, RememberCard, TeachPlan } from './lesson-roles';
+import { Explain3D, ListenToTeacher, PupilTopicCard, RememberCard, TeacherExplain } from './lesson-roles';
 
 /*
  * The lesson of a textbook topic on the platform (one main button per screen).
@@ -83,7 +83,9 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   const progress = useLessonProgress(topic.key, classId, isStudent || isTeacher);
   const { content, author, reload } = useLessonContent(topic.key, classId);
   const live = useLive(classId, isStudent || isTeacher);
-  const [stage, setStage] = useState(FLOW[0]!.n);
+  // The teacher explains first (presentation for the class); the pupil starts at the 3D.
+  const flow = isTeacher ? TEACHER_FLOW : FLOW;
+  const [stage, setStage] = useState(flow[0]!.n);
   const [view, setView] = useState<'lesson' | 'builder' | 'class'>('lesson');
   const [follow, setFollow] = useState(true);
   const [helperOpen, setHelperOpen] = useState(false);
@@ -91,34 +93,38 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   const [helperSeed, setHelperSeed] = useState<{ action: string; question?: string } | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const liveHere = live.state && live.state.topicKey === topic.key ? live.state : null;
-  const at = Math.max(0, FLOW.findIndex((item) => item.n === stage));
-  const nextStage = FLOW[at + 1];
-  const prevStage = FLOW[at - 1];
+  const at = Math.max(0, flow.findIndex((item) => item.n === stage));
+  const nextStage = flow[at + 1];
+  const prevStage = flow[at - 1];
 
   // A teacher who comes back to a lesson already running with the class continues where the class is.
   const resumed = useRef(false);
   useEffect(() => {
     if (!isTeacher || resumed.current || !liveHere) return;
     resumed.current = true;
-    if (FLOW.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage);
+    if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage);
   }, [isTeacher, liveHere]);
   // The pupil follows the stage the teacher shows on the board (can be switched off).
-  useEffect(() => { if (isStudent && follow && liveHere && liveHere.stage !== stage && FLOW.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }, [isStudent, follow, liveHere?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isStudent && follow && liveHere && liveHere.stage !== stage && flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }, [isStudent, follow, liveHere?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (next: number) => {
-    const target = FLOW.some((item) => item.n === next) ? next : FLOW[0]!.n;
+    const target = flow.some((item) => item.n === next) ? next : flow[0]!.n;
     setStage(target);
     if (isStudent && liveHere) setFollow(target === liveHere.stage);
     window.setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
   // For the pupil the first step is "understand", for the teacher "explain".
-  const titleOf = (n: number) => (isStudent && n === 2 ? t(language, 'Tushunish', 'Понять', 'Understand') : tx(language, STAGES[n - 1]!.title));
+  const titleOf = (n: number) => isTeacher
+    ? (n === 2 ? t(language, 'Tushuntirish', 'Объяснить', 'Explain') : n === 3 ? t(language, '3D sinfga', '3D классу', '3D for the class') : n === 5 ? t(language, 'Sinf testi', 'Тест классу', 'Class test') : tx(language, STAGES[n - 1]!.title))
+    : (n === 3 ? t(language, '3D ni ko‘ring', 'Посмотри 3D', 'Look at the 3D') : n === 5 ? t(language, 'Test', 'Тест', 'Test') : tx(language, STAGES[n - 1]!.title));
+  // With the class on the board, the teacher is on a step the pupil does not have (explaining): the pupil listens.
+  const listening = Boolean(isStudent && follow && liveHere && !flow.some((item) => item.n === liveHere.stage));
   const minuteOf = (n: number) => content?.minutes?.[n - 1] || STAGES[n - 1]!.minutes;
   const mistakes = useMemo(() => Object.values(progress.stages).flatMap((item) => (item.answers ?? []).filter((answer) => !answer.ok && answer.q).map((answer) => answer.q!)).slice(0, 8), [progress.stages]);
   const ask = (action: string, question?: string) => { setHelperSeed({ action, question }); setHelperOpen(true); setAskOpen(false); };
   const props = { topic, book, language, save: progress.save, result: (n: number) => progress.stages[n], next: () => { if (nextStage && !locked(nextStage.n)) go(nextStage.n); }, ask, content };
   const canAskTeacher = isStudent && Boolean(classId);
   // While the teacher runs the lesson with the class, a pupil cannot run ahead of the teacher.
-  const locked = (n: number) => Boolean(isStudent && liveHere && FLOW.findIndex((item) => item.n === n) > FLOW.findIndex((item) => item.n === liveHere.stage));
+  const locked = (n: number) => Boolean(isStudent && liveHere && flow.findIndex((item) => item.n === n) > flow.findIndex((item) => item.n === liveHere.stage));
 
   return (
     <div className="ls" ref={top}>
@@ -132,12 +138,13 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
       {view === 'builder' && isTeacher && <Modal wide title={t(language, 'Darsni tayyorlash', 'Подготовить урок', 'Prepare the lesson')} onClose={() => setView('lesson')}><LessonBuilder topic={topic} language={language} initial={content} onSaved={reload} /></Modal>}
       {view === 'class' && isTeacher && classId && <Modal wide title={t(language, 'Sinf natijalari', 'Результаты класса', 'Class results')} onClose={() => setView('lesson')}><ClassProgressPanel classId={classId} topic={topic} language={language} /></Modal>}
       {<>
-        <nav className="ls-steps" aria-label={t(language, 'Dars bosqichlari', 'Этапы урока', 'Lesson stages')}>
-          {FLOW.map((item) => {
+        {isStudent && <PupilTopicCard topic={topic} language={language} />}
+        <nav className="ls-steps" style={{ gridTemplateColumns: `repeat(${flow.length}, minmax(0, 1fr))` }} aria-label={t(language, 'Dars bosqichlari', 'Этапы урока', 'Lesson stages')}>
+          {flow.map((item) => {
             const result = progress.stages[item.n];
             return (
               <button key={item.n} type="button" className={`ls-step ${stage === item.n ? 'on' : ''} ${result?.done ? 'done' : ''} ${liveHere?.stage === item.n ? 'live' : ''}`} onClick={() => go(item.n)} disabled={locked(item.n)} aria-current={stage === item.n ? 'step' : undefined} title={`${titleOf(item.n)} · ${minuteOf(item.n)} ${t(language, 'daq', 'мин', 'min')}`}>
-                <span className="ls-step-dot">{result?.done ? <CheckCircle2 size={14} /> : stepOf(item.n)}</span>
+                <span className="ls-step-dot">{result?.done ? <CheckCircle2 size={14} /> : flow.findIndex((entry) => entry.n === item.n) + 1}</span>
                 <span className="ls-step-name">{titleOf(item.n)}</span>
               </button>
             );
@@ -145,27 +152,20 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
         </nav>
         {progress.saveError && <p className="ls-save-error">{t(language, 'Saqlanmadi — internetni tekshiring', 'Не сохранилось — проверьте интернет', 'Not saved — check the internet')}</p>}
         {isTeacher && classId && <BoardControls classId={classId} topic={topic} stage={stage} language={language} live={live} content={content} />}
-        {isStudent && liveHere && <StudentBoard classId={classId!} state={liveHere} language={language} follow={follow} onFollow={() => { setFollow(true); if (FLOW.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }} onAnswered={live.refresh} />}
-        {!progress.loaded ? <LoadingBlock language={language} /> : (
+        {isStudent && liveHere && <StudentBoard classId={classId!} state={liveHere} language={language} follow={follow} onFollow={() => { setFollow(true); if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }} onAnswered={live.refresh} />}
+        {listening ? <ListenToTeacher topic={topic} language={language} /> : !progress.loaded ? <LoadingBlock language={language} /> : (
           <section className={`ls-stage ls-stage-${stage}`} key={stage}>
             <header className="ls-stage-head">
               <h2>{titleOf(stage)}</h2>
               {canAskTeacher && <button type="button" className="btn small ls-ask-inline" onClick={() => { setAskOpen((value) => !value); setHelperOpen(false); }} aria-expanded={askOpen}><Hand size={15} /> {t(language, 'Savol', 'Вопрос', 'Ask')}</button>}
             </header>
-            {stage === 2 && isTeacher && <TeachPlan topic={topic} language={language} />}
-            {/* The pupil goes one way: understand → check → remember, then 3D. No second copy of the text. */}
-            {stage === 2 && !isStudent && <BookStage {...props} />}
+            {stage === 2 && isTeacher && <TeacherExplain topic={topic} language={language} bookText={<BookStage {...props} />} />}
             {stage === 2 && isStudent && <RememberCard topic={topic} language={language} inLesson onLearned={() => { if (!progress.stages[2]?.done) void progress.save(2, { score: 1, total: 1, done: true, answers: [] }); }} />}
-            {stage === 3 && isTeacher && (
-              <details className="ls-teach-tip">
-                <summary className="btn small"><Lightbulb size={14} /> {t(language, '3D bilan qanday tushuntirish', 'Как объяснить на 3D', 'How to explain with 3D')}</summary>
-                <Explain3D topic={topic} language={language} />
-                <TeachPlan topic={topic} language={language} />
-              </details>
-            )}
             {stage === 3 && <VisualStage {...props} canSwitch={isTeacher} />}
+            {stage === 3 && isTeacher && <Explain3D topic={topic} language={language} />}
             {stage === 4 && <PracticeStage {...props} />}
-            {stage === 5 && <TestStage {...props} goTo={go} />}
+            {stage === 5 && isTeacher && classId ? <TeacherTest classId={classId} topic={topic} language={language}><TestStage {...props} goTo={go} /></TeacherTest>
+              : stage === 5 && <TestStage {...props} goTo={go} />}
             {stage === 6 && <AchievementsStage {...props} stages={progress.stages} autoNext={!(isStudent && liveHere && follow)} />}
             {stage === 7 && <ResultsStage {...props} user={user} school={school} classId={classId} isTeacher={isTeacher} stages={progress.stages} onOpen={onOpen} live={live} onFinished={onFinished} />}
             <footer className="ls-stage-nav">
@@ -183,6 +183,23 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
       </button>}
       {askOpen && canAskTeacher && <AskTeacher classId={classId!} topic={topic} language={language} onClose={() => setAskOpen(false)} onHelper={() => { setHelperSeed(null); setHelperOpen(true); setAskOpen(false); }} />}
       {helperOpen && <LessonHelper topic={topic} language={language} stageName={tx(language, STAGES[stage - 1]!.title)} mistakes={mistakes} seed={helperSeed} onClose={() => setHelperOpen(false)} askTeacher={user.role === 'student' && classId ? async (text: string) => { await customFetch(`/api/classes/${classId}/live/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topicKey: topic.key, text }) }); } : undefined} />}
+    </div>
+  );
+}
+
+/**
+ * Teacher, step "Test": the pupils solve the test on their own devices; the teacher sees
+ * who has finished and the marks. The questions themselves are behind one button.
+ */
+function TeacherTest({ classId, topic, language, children }: { classId: string; topic: CourseTopic; language: Language; children: ReactNode }) {
+  return (
+    <div className="teach-test">
+      <p className="notice"><Target size={15} /> <span>{t(language,
+        'O‘quvchilar testni o‘z telefoni yoki kompyuterida yechadi. Bu yerda kim yechgani va natijalar ko‘rinadi.',
+        'Ученики решают тест на своих телефонах или компьютерах. Здесь видно, кто уже решил, и результаты.',
+        'Pupils do the test on their own phones or computers. Here you see who has finished and the results.')}</span></p>
+      <ClassProgressPanel classId={classId} topic={topic} language={language} />
+      <details className="ls-more-box"><summary className="btn small">{t(language, 'Test savollarini ko‘rish', 'Посмотреть вопросы теста', 'See the test questions')}</summary>{children}</details>
     </div>
   );
 }

@@ -18,15 +18,16 @@ const GUIDES: Record<string, Guide> = {
     need: ['Sizdan: har darsda davomat, mavzuni tushuntirish va uy vazifasini tekshirish.', 'От вас: на каждом уроке давомат, объяснение темы и проверка домашки.', 'From you: attendance each lesson, explain the topic, check homework.'],
     steps: [
       step('/attendance', ['Davomatni belgilang', 'Отметьте давомат', 'Mark attendance'], ['Kim keldi, kim kechikdi — bir bosishda.', 'Кто пришёл, кто опоздал — в одно касание.', 'Who came and who is late, in one tap.']),
-      step('/course', ['Bugungi mavzuni oching', 'Откройте тему урока', 'Open today’s topic'], ['Tushuntirish, 3D va savollar tayyor. «Ekranda ko‘rsatish» — doskaga.', 'Объяснение, 3D и вопросы готовы. «Показать на экране» — на доску.', 'Explanation, 3D and questions are ready. «Show on screen» for the board.']),
+      step('/course', ['Darsni oching', 'Откройте урок', 'Open the lesson'], ['Tushuntiring (ekranda ko‘rsatish), keyin 3D, sinf testi va uy vazifasi.', 'Объясните тему (показ на экране), потом 3D классу, тест и домашка.', 'Explain (show on the screen), then 3D, class test and homework.']),
       step('/check', ['Uy vazifasini tekshiring', 'Проверьте домашку', 'Check homework'], ['Baho qo‘ying — o‘quvchi va ota-ona darhol ko‘radi.', 'Поставьте оценку — ученик и родитель увидят сразу.', 'Give a mark; the pupil and parent see it at once.']),
       step('/messages', ['Ota-onalarga yozing', 'Напишите родителям', 'Write to parents'], ['Savol bo‘lsa, shu yerda yozishasiz.', 'Если есть вопрос — переписка здесь.', 'Questions go here.']),
+      step('/teacher', ['Sinf rahbarimisiz? Ota-onalarni ulang', 'Классный руководитель? Подключите родителей', 'Class teacher? Connect the parents'], ['«Mening sinfim» → ota-onani qo‘shing va login bering.', '«Мой класс» → добавьте родителей и выдайте логины.', '«My class» → add parents and give them logins.']),
     ],
   },
   student: {
-    need: ['Sizdan: mavzuni tushunish, mustahkamlash va vazifalarni bajarish.', 'От тебя: понять тему, закрепить и сделать задания.', 'From you: understand the topic, practise it, do the tasks.'],
+    need: ['Sizdan: o‘qituvchini tinglash, 3D ni ko‘rish, testni yechish va uy vazifasini bajarish.', 'От тебя: слушать учителя, смотреть 3D, решать тест и делать домашку.', 'From you: listen to the teacher, look at the 3D, do the test and the homework.'],
     steps: [
-      step('/course', ['Bugungi darsni oching', 'Открой урок', 'Open today’s lesson'], ['Tushun → Tekshir → Eslab qol → 3D → Test. Ketma-ket boring.', 'Понять → Проверить → Запомнить → 3D → Тест. По порядку.', 'Understand → Check → Remember → 3D → Test, in order.']),
+      step('/course', ['Bugungi darsni oching', 'Открой урок', 'Open today’s lesson'], ['Yuqorida dars mavzusi. O‘qituvchini tinglang, keyin 3D → Test → Uy vazifasi.', 'Сверху тема урока. Слушай учителя, потом 3D → Тест → Домашка.', 'The lesson topic is on top. Listen to the teacher, then 3D → Test → Homework.']),
       step('/classes', ['Uy vazifasini topshiring', 'Сдай домашку', 'Hand in homework'], ['Javobni yozing yoki daftarni suratga oling.', 'Напиши ответ или сфотографируй тетрадь.', 'Type the answer or take a photo of the notebook.']),
       step('/trainer', ['Trenajyorda mashq qiling', 'Потренируйся', 'Practise'], ['Qisqa testlar — mavzu esda qoladi.', 'Короткие тесты — тема запомнится.', 'Short tests help you remember.']),
       step('/grades', ['Baholaringizni ko‘ring', 'Посмотри оценки', 'See your marks'], ['Har bir fan bo‘yicha o‘rtacha baho.', 'Средняя оценка по каждому предмету.', 'Average mark for every subject.']),
@@ -42,10 +43,10 @@ const GUIDES: Record<string, Guide> = {
     ],
   },
   school_director: {
-    need: ['Sizdan: odamlarni qo‘shish, loginlarni tarqatish va jadvalni to‘ldirish. Qolganini o‘qituvchilar qiladi.', 'От вас: добавить людей, раздать логины и заполнить расписание. Остальное делают учителя.', 'From you: add people, hand out logins, fill in the timetable. Teachers do the rest.'],
+    need: ['Sizdan: sinflarni yaratish, loginlarni tarqatish va jadvalni to‘ldirish. Qolganini o‘qituvchilar qiladi.', 'От вас: создать классы, раздать логины и заполнить расписание. Остальное делают учителя.', 'From you: create the classes, hand out logins, fill in the timetable. Teachers do the rest.'],
     steps: [
-      step('/school?tab=add', ['Odamlarni qo‘shing', 'Добавьте людей', 'Add people'], ['«Qo‘shish» → «Ro‘yxat»: Excel, Word yoki nusxa. Sinf qatori — «7-A».', '«Добавить» → «Списком»: Excel, Word или вставка. Строка класса — «7-А».', '«Add» → «A list»: Excel, Word or paste. A class line looks like «7-A».']),
-      step('/school?tab=add', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Qo‘shgandan keyin «Loginlarni chop etish» — har biriga qog‘ozcha.', 'После добавления «Распечатать логины» — каждому листочек.', 'After adding, «Print logins» gives each person a slip.']),
+      step('/school?tab=classes', ['Sinflarni yarating', 'Создайте классы', 'Create the classes'], ['Sinf va til → sinf rahbari → o‘quvchilar → fan o‘qituvchilari. Yordamchi qadam-baqadam olib boradi.', 'Класс и язык → кл. руководитель → ученики → учителя по предметам. Мастер ведёт по шагам.', 'Class and language → class teacher → pupils → subject teachers, step by step.']),
+      step('/school?tab=classes', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Oxirgi qadamda «Loginlarni chop etish» — har biriga qog‘ozcha.', 'На последнем шаге «Распечатать логины» — каждому листочек.', 'On the last step, «Print logins» gives each person a slip.']),
       step('/schedule', ['Dars jadvalini to‘ldiring', 'Заполните расписание', 'Fill in the timetable'], ['O‘qituvchilar darslarini shu yerdan ko‘radi.', 'Учителя видят свои уроки отсюда.', 'Teachers see their lessons from here.']),
       step('/analytics', ['Natijalarni kuzating', 'Следите за результатами', 'Follow the results'], ['Davomat va baholar sinflar bo‘yicha.', 'Давомат и оценки по классам.', 'Attendance and marks by class.']),
     ],

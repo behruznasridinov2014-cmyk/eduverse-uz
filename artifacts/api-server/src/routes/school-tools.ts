@@ -45,7 +45,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /* -------------------------------------------------------------------------- */
 
 const SCRYPT_CONFIG = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
-function hashPassword(password: string): Promise<string> {
+export function hashPassword(password: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const salt = randomBytes(16);
     scryptCallback(password, salt, 64, SCRYPT_CONFIG, (error, key) => {
@@ -54,7 +54,7 @@ function hashPassword(password: string): Promise<string> {
     });
   });
 }
-function readablePassword(): string {
+export function readablePassword(): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   const bytes = randomBytes(10);
   let out = "";

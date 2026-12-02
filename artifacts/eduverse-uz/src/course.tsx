@@ -1,3 +1,4 @@
+import { LessonTopicText } from './lesson-topic-text';
 import './scenes.css';
 import { DateField } from './ui/date-field';
 import { Select } from './ui/select';
@@ -333,7 +334,8 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
   useEffect(() => { if (book && !book.topics.some((item) => item.key === topicKey)) setTopicKey(book.topics[0]?.key ?? ''); }, [book, topicKey]);
 
   if (lesson && !lessonBook) {
-    return <Empty text={t(language, 'Bu fan uchun EDUVERSE’da hali darslik yo‘q.', 'Для этого предмета в EDUVERSE пока нет учебника.', 'There is no textbook for this subject in EDUVERSE yet.')} />;
+    // No textbook for this subject here: the teacher writes the lesson topic, the pupil sees it.
+    return <>{lessonActions && <div className="ls-toolbar">{lessonActions}</div>}<LessonTopicText lesson={lesson} user={user} language={language} onOpen={onOpen} /></>;
   }
   if (isStudent && !lesson && school.status === 'ready' && !studentGrade) {
     return <Empty text={t(language, 'Sizni hali sinfga qo‘shishmagan. Maktab ma’muriyatiga murojaat qiling.', 'Вас ещё не добавили в класс. Обратитесь к администрации школы.', 'You are not in a class yet. Contact the school administration.')} />;

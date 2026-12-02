@@ -34,8 +34,14 @@ export const STAGES: Array<{ n: number; key: string; title: Txt; goal: Txt; minu
   { n: 6, key: 'challenge', title: ['Yutuqlar', 'Достижения', 'Achievements'], goal: ['Natijangiz', 'Ваш результат', 'Your result'], minutes: 1, hidden: true },
   { n: 7, key: 'homework', title: ['Uy vazifasi', 'Домашка', 'Homework'], goal: ['Dars tugadi', 'Урок окончен', 'Lesson over'], minutes: 1 },
 ];
-/** The stages in the order they are shown. */
+/** The stages in the order a pupil sees them: 3D → test → homework. */
 export const FLOW = STAGES.filter((item) => !item.hidden);
+/**
+ * The teacher's lesson starts with "explain": the teacher tells the topic to the class
+ * (presentation on the screen, what to say), then shows the 3D, runs the test and gives homework.
+ * The pupil does not have this step: while the teacher explains, the pupil listens.
+ */
+export const TEACHER_FLOW = STAGES.filter((item) => !item.hidden || item.n === 2);
 /** Position of a stage on screen (1…6), for "step 2 of 6". */
 export const stepOf = (n: number) => Math.max(1, FLOW.findIndex((item) => item.n === n) + 1);
 
