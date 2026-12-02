@@ -21,6 +21,8 @@ export type TodayLesson = {
   subject: string; room: string | null; teacherName: string;
   start: string; end: string; startsAt: string; endsAt: string;
   change?: { kind: 'substitute' | 'cancelled' | 'room'; note: string; originalTeacherName: string | null } | null;
+  /** The topic the teacher wrote (subjects without a textbook on the platform). */
+  topicText?: string | null;
 };
 export type NextDay = { date: string; weekday: number; lessons: TodayLesson[] };
 export type TodayResponse = { date: string; weekday: number; now: string; lessons: TodayLesson[]; next?: NextDay[]; prev?: NextDay | null };
@@ -287,6 +289,7 @@ export function TodayLessons({ language, onOpen, role }: { language: Language; o
                 {lesson.change && <LessonChangeTag change={lesson.change} language={language} />}
                 {!(isStudent || isFamily) && <span className="today-subject">{lessonSubjectName(lesson.subject, language)}</span>}
                 {open && topic && !isFamily && <span className="today-topic"><b>§{topic.code}</b> {topic.title}</span>}
+                {!topic && lesson.topicText && <span className="today-topic">{lesson.topicText}</span>}
                 <span className="today-card-foot">
                   <span className={`today-left is-${status}`}>{status === 'done' ? t(language, 'Dars tugadi', 'Урок закончился', 'Lesson over') : timeText(lesson, now, language)}</span>
                   {isFamily && lesson.teacherName && <span className="muted today-teacher"><UserRound size={13} /> {lesson.teacherName}</span>}
@@ -426,7 +429,7 @@ export function LessonDayHeader({ lesson, topic, status, now, language, compact 
       <header className={`lesson-day-head compact is-${status}`}>
         <div>
           <span className="eyebrow">{lesson.className} · {lessonSubjectName(lesson.subject, language)} · {lesson.start}–{lesson.end}</span>
-          <h1>{topic?.title ?? `${lesson.className} · ${lessonSubjectName(lesson.subject, language)}`}</h1>
+          <h1>{topic?.title ?? lesson.topicText ?? `${lesson.className} · ${lessonSubjectName(lesson.subject, language)}`}</h1>
         </div>
         <span className={`today-status is-${status}`}>{status === 'current' && <i className="today-pulse" aria-hidden="true" />}{timeText(lesson, now, language)}</span>
       </header>
@@ -437,7 +440,7 @@ export function LessonDayHeader({ lesson, topic, status, now, language, compact 
       <div>
         <span className="eyebrow">{t(language, `${lesson.period}-dars`, `${lesson.period}-й урок`, `Period ${lesson.period}`)} · {lesson.start}–{lesson.end}{lesson.room ? ` · ${t(language, 'xona', 'каб.', 'room')} ${lesson.room}` : ''}</span>
         <h1>{t(language, `${lesson.className} sinf`, `${lesson.className} класс`, `Class ${lesson.className}`)} · {lessonSubjectName(lesson.subject, language)}</h1>
-        {topic && <p className="lesson-day-topic"><Sparkles size={15} /> {topic.title}</p>}
+        {(topic || lesson.topicText) && <p className="lesson-day-topic"><Sparkles size={15} /> {topic?.title ?? lesson.topicText}</p>}
       </div>
       <div className="lesson-day-status">
         <span className={`today-status is-${status}`}>{status === 'current' && <i className="today-pulse" aria-hidden="true" />}{statusLabel(status, language)}</span>

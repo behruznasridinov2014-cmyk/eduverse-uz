@@ -37,7 +37,7 @@
 
   /* Lists inside a panel: rows with separators instead of boxes in a box */
   .content .myday-list { padding: 4px 12px; }
-  .content .panel, .content .eco-section { padding: 14px; }
+  .content .panel, .content .eco-section { padding: 16px; }
 
   /* "My notes": a small button while closed, a card only when open */
   .content .ls-notes:not([open]) { display: inline-flex; justify-self: start; width: auto; padding: 0 14px; min-height: 40px; align-items: center; border-radius: 999px; background: var(--surface); }
@@ -115,3 +115,43 @@
 /* «My class» list: numbers readable in the night theme too (were fixed grey). */
 .content .mc-meta { color: var(--text-2); }
 .content .mc-num { color: var(--text-3); }
+/* Medium spacing everywhere (owner, 1 Dec): one gap between blocks, not too tight and not too loose. */
+.content .page-stack, .content .cabinet-pane { gap: 16px; }
+.content .panel > h2:first-child, .content .panel > h3:first-child { margin-top: 0; }
+@media (max-width: 640px) { .content .page-stack, .content .cabinet-pane { gap: 14px; } }
+/* «Подключение школы»: the one path with real ticks */
+.school-path-static{width:100%;height:100%;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.school-path-static.done .home-guide-num{background:#2E8B57}
+.school-path-steps li.is-next>button,.school-path-steps li.is-next>.school-path-static{border-color:var(--ev-primary);box-shadow:0 0 0 2px var(--ev-primary-soft)}
+.school-path-who{text-transform:uppercase;letter-spacing:.04em;font-size:11px!important;color:var(--text-3)!important}
+.school-path-count{font-weight:500;color:var(--text-2)}
+/* School textbooks */
+.school-books{display:grid;gap:12px;margin-bottom:18px}
+.school-book-add{display:grid;gap:12px}
+.school-book-add h3{margin:0;display:flex;align-items:center;gap:8px}
+.school-book-mode{display:flex;gap:8px;flex-wrap:wrap}
+.school-book-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.school-book-form label{display:grid;gap:4px;font-size:14px}
+.school-book-form label span{color:var(--text-2)}
+.school-book-form label.wide{grid-column:1/-1}
+.school-book-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.school-book-card{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.school-book-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ev-primary-soft);color:var(--ev-primary)}
+.school-book-text{display:grid;gap:3px;min-width:0}
+.school-book-text b{overflow-wrap:anywhere}
+.school-book-actions{display:flex;gap:6px}
+.school-book-reader{display:grid;gap:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
+.school-book-reader-head b{display:flex;align-items:center;gap:8px}
+.school-book-loading{display:grid;justify-items:center;gap:8px;padding:20px}
+/* Lesson topic written by the teacher (no textbook on the platform) */
+.lesson-topic-text{display:grid;gap:10px}
+.lesson-topic-text .eyebrow{display:flex;align-items:center;gap:6px}
+.lesson-topic-form{display:flex;gap:8px;flex-wrap:wrap}
+.lesson-topic-form .input{flex:1 1 260px}
+.lesson-topic-show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lesson-topic-show h2{margin:0;font-size:1.3rem;flex:1 1 auto}
+.lesson-topic-text>p{margin:0}
+@media (max-width: 760px) {
+  /* Six tabs on the school page: slightly smaller words so «Календарь» fits whole. */
+  .content .cabinet-glass-tabs:has(.glass-tab:nth-child(6)) .glass-tab { font-size: 10px; padding-left: 0; padding-right: 0; letter-spacing: -0.03em; }
+}

@@ -81,3 +81,20 @@ export const timetableChangesTable = pgTable("timetable_changes", {
   uniqueIndex("timetable_changes_class_date_period_unique").on(table.classId, table.date, table.period),
   index("timetable_changes_school_date_idx").on(table.schoolId, table.date),
 ]);
+
+/**
+ * «Тема урока» written by the teacher for one lesson of the timetable (class, date, period),
+ * as in a paper or electronic class journal. Used for subjects without a textbook on the platform;
+ * pupils and parents see it on the lesson card.
+ */
+export const lessonDayTopicsTable = pgTable("lesson_day_topics", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  schoolId: uuid("school_id").notNull().references(() => schoolsTable.id, { onDelete: "cascade" }),
+  classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  period: integer("period").notNull(),
+  subject: text("subject").notNull().default(""),
+  title: text("title").notNull(),
+  setBy: uuid("set_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("lesson_day_topics_class_date_period_unique").on(table.classId, table.date, table.period)]);

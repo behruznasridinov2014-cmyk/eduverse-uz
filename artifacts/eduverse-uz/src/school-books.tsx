@@ -1,0 +1,211 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { customFetch } from '@workspace/api-client-react';
+import { BookOpen, ExternalLink, FileUp, Link2, Plus, Trash2, X } from 'lucide-react';
+import type { Language } from './school-data';
+import { Select } from './ui/select';
+import { TEACHER_SUBJECTS } from './ui/config';
+import { friendlyError } from './errors';
+import { LoadingBlock } from './ui/loading';
+
+const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
+
+/*
+ * The school's own textbooks. The director or deputy adds a book: a PDF file (sent in small parts)
+ * or a link. Teachers, pupils and parents of the school read it in «Textbooks».
+ */
+
+const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
+
+type SchoolBook = { id: string; title: string; subject: string; grade: number | null; language: string; kind: 'link' | 'file'; url: string | null; size: number; parts: number; status: string };
+const PART = 2.5 * 1024 * 1024;
+const MAX = 40 * 1024 * 1024;
+const LANGS: Array<[string, [string, string, string]]> = [['uz', ['O‘zbekcha', 'Узбекский', 'Uzbek']], ['ru', ['Ruscha', 'Русский', 'Russian']], ['en', ['Inglizcha', 'Английский', 'English']]];
+
+function toBase64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+function fromBase64(data: string): Uint8Array {
+  const text = atob(data);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i);
+  return out;
+}
+
+export function useSchoolBooks(schoolId: string | undefined) {
+  const [books, setBooks] = useState<SchoolBook[] | null>(null);
+  const [canManage, setCanManage] = useState(false);
+  const load = useCallback(async () => {
+    if (!schoolId) { setBooks([]); return; }
+    try {
+      const data = await customFetch<{ books: SchoolBook[]; canManage: boolean }>(`/api/schools/${schoolId}/books`, { method: 'GET' });
+      setBooks(data.books); setCanManage(data.canManage);
+    } catch { setBooks([]); }
+  }, [schoolId]);
+  useEffect(() => { void load(); }, [load]);
+  return { books, canManage, reload: load };
+}
+
+/** Opens a school book: a file is put together from its parts and shown in the reader; a link opens in a new tab. */
+function BookReader({ schoolId, book, language, onClose }: { schoolId: string; book: SchoolBook; language: Language; onClose: () => void }) {
+  const [data, setData] = useState<Uint8Array | null>(null);
+  const [got, setGot] = useState(0);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const chunks: Uint8Array[] = [];
+        for (let i = 0; i < book.parts; i += 1) {
+          const part = await customFetch<{ data: string }>(`/api/schools/${schoolId}/books/${book.id}/parts/${i}`, { method: 'GET' });
+          chunks.push(fromBase64(part.data));
+          if (!alive) return;
+          setGot(i + 1);
+        }
+        const all = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+        let at = 0;
+        for (const chunk of chunks) { all.set(chunk, at); at += chunk.length; }
+        if (alive) setData(all);
+      } catch (requestError) {
+        if (alive) setError(friendlyError(requestError, language));
+      }
+    })();
+    return () => { alive = false; };
+  }, [schoolId, book.id, book.parts, language]);
+  return (
+    <section className="school-book-reader">
+      <div className="row-between school-book-reader-head">
+        <b><BookOpen size={16} /> {book.title}</b>
+        <button type="button" className="btn small" onClick={onClose}><X size={14} /> {t(language, 'Yopish', 'Закрыть', 'Close')}</button>
+      </div>
+      {error ? <div className="notice" role="alert">{error}</div>
+        : data ? <Suspense fallback={<LoadingBlock language={language} />}><PdfViewer url={`/school-books/${book.id}.pdf`} title={book.title} language={language} data={data} /></Suspense>
+        : <div className="school-book-loading"><LoadingBlock language={language} kind="inline" /><span className="muted">{t(language, `Kitob yuklanmoqda… ${got}/${book.parts}`, `Книга загружается… ${got} из ${book.parts}`, `Loading the book… ${got}/${book.parts}`)}</span></div>}
+    </section>
+  );
+}
+
+function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: Language; onAdded: () => void }) {
+  const [mode, setMode] = useState<'file' | 'link'>('file');
+  const [title, setTitle] = useState('');
+  const [subject, setSubject] = useState('');
+  const [grade, setGrade] = useState('');
+  const [lang, setLang] = useState('uz');
+  const [url, setUrl] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  async function save() {
+    setError('');
+    if (title.trim().length < 2) { setError(t(language, 'Kitob nomini yozing.', 'Напишите название книги.', 'Write the name of the book.')); return; }
+    if (mode === 'file' && !file) { setError(t(language, 'PDF faylni tanlang.', 'Выберите PDF-файл.', 'Choose a PDF file.')); return; }
+    if (mode === 'file' && file && file.size > MAX) { setError(t(language, 'Fayl 40 MB dan katta. Havola orqali qo‘shing.', 'Файл больше 40 МБ. Добавьте его ссылкой.', 'The file is over 40 MB. Add it as a link.')); return; }
+    setBusy(true);
+    try {
+      const base = { title: title.trim(), subject, grade: grade ? Number(grade) : null, language: lang };
+      if (mode === 'link') {
+        await customFetch(`/api/schools/${schoolId}/books`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, kind: 'link', url: url.trim() }) });
+      } else {
+        const bytes = new Uint8Array(await file!.arrayBuffer());
+        const created = await customFetch<{ id: string; parts: number }>(`/api/schools/${schoolId}/books`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, kind: 'file', size: bytes.length }) });
+        for (let i = 0; i < created.parts; i += 1) {
+          setProgress(t(language, `Yuborilmoqda ${i + 1}/${created.parts}`, `Отправляется ${i + 1} из ${created.parts}`, `Sending ${i + 1}/${created.parts}`));
+          await customFetch(`/api/schools/${schoolId}/books/${created.id}/parts/${i}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: toBase64(bytes.subarray(i * PART, (i + 1) * PART)) }) });
+        }
+      }
+      setTitle(''); setUrl(''); setFile(null); if (input.current) input.current.value = '';
+      onAdded();
+    } catch (requestError) {
+      setError(friendlyError(requestError, language));
+      onAdded();
+    } finally {
+      setBusy(false); setProgress('');
+    }
+  }
+  return (
+    <section className="panel school-book-add">
+      <h3><Plus size={16} /> {t(language, 'Darslik qo‘shish', 'Добавить учебник', 'Add a textbook')}</h3>
+      <div className="school-book-mode" role="group">
+        <button type="button" className={`btn small ${mode === 'file' ? 'primary' : ''}`} onClick={() => setMode('file')}><FileUp size={14} /> {t(language, 'PDF fayl', 'PDF-файл', 'PDF file')}</button>
+        <button type="button" className={`btn small ${mode === 'link' ? 'primary' : ''}`} onClick={() => setMode('link')}><Link2 size={14} /> {t(language, 'Havola', 'Ссылка', 'Link')}</button>
+      </div>
+      <div className="school-book-form">
+        <label><span>{t(language, 'Nomi', 'Название', 'Title')}</span><input className="input" value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder={t(language, 'Ona tili 5-sinf', 'Родной язык 5 класс', 'Native language grade 5')} /></label>
+        <label><span>{t(language, 'Fan', 'Предмет', 'Subject')}</span>
+          <Select className="input" value={subject} onChange={(event) => setSubject(event.target.value)}>
+            <option value="">{t(language, '— tanlang —', '— выберите —', '— choose —')}</option>
+            {TEACHER_SUBJECTS.map((item) => <option key={item[1]} value={item[1]}>{t(language, item[0], item[1], item[2])}</option>)}
+          </Select>
+        </label>
+        <label><span>{t(language, 'Sinf', 'Класс', 'Grade')}</span>
+          <Select className="input" value={grade} onChange={(event) => setGrade(event.target.value)}>
+            <option value="">{t(language, 'Hammaga', 'Для всех', 'For everyone')}</option>
+            {Array.from({ length: 11 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{t(language, `${g}-sinf`, `${g} класс`, `Grade ${g}`)}</option>)}
+          </Select>
+        </label>
+        <label><span>{t(language, 'Tili', 'Язык', 'Language')}</span>
+          <Select className="input" value={lang} onChange={(event) => setLang(event.target.value)}>
+            {LANGS.map(([value, name]) => <option key={value} value={value}>{t(language, ...name)}</option>)}
+          </Select>
+        </label>
+        {mode === 'file'
+          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><input ref={input} className="input" type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+          : <label className="wide"><span>{t(language, 'Havola (Google Disk va boshqalar)', 'Ссылка (Google Диск и др.)', 'Link (Google Drive etc.)')}</span><input className="input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></label>}
+      </div>
+      {error && <div className="notice" role="alert">{error}</div>}
+      <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}><Plus size={15} /> {t(language, 'Qo‘shish', 'Добавить', 'Add')}</button>
+        {progress && <span className="muted">{progress}</span>}
+      </div>
+    </section>
+  );
+}
+
+const subjectName = (language: Language, value: string) => {
+  const item = TEACHER_SUBJECTS.find((entry) => entry[1] === value);
+  return item ? t(language, item[0], item[1], item[2]) : value;
+};
+
+/** The list of the school's books. `manage`: the director's tab with the add form and delete buttons. */
+export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: string | undefined; language: Language; manage?: boolean }) {
+  const { books, canManage, reload } = useSchoolBooks(schoolId);
+  const [open, setOpen] = useState<SchoolBook | null>(null);
+  if (!schoolId || books === null) return manage ? <LoadingBlock language={language} /> : null;
+  const editable = manage && canManage;
+  if (!editable && books.length === 0) return null;
+  async function remove(book: SchoolBook) {
+    if (!window.confirm(t(language, `«${book.title}» o‘chirilsinmi?`, `Удалить «${book.title}»?`, `Delete “${book.title}”?`))) return;
+    await customFetch(`/api/schools/${schoolId}/books/${book.id}`, { method: 'DELETE' }).catch(() => {});
+    void reload();
+  }
+  return (
+    <section className="school-books">
+      {editable && <AddBook schoolId={schoolId} language={language} onAdded={() => void reload()} />}
+      <h2 className="home-section-title">{t(language, 'Maktab darsliklari', 'Учебники школы', 'School textbooks')} <span className="tag">{books.filter((book) => book.status === 'ready').length}</span></h2>
+      {open && <BookReader schoolId={schoolId} book={open} language={language} onClose={() => setOpen(null)} />}
+      {books.length === 0
+        ? <p className="muted">{t(language, 'Hali kitob yo‘q. Yuqorida qo‘shing — o‘qituvchilar, o‘quvchilar va ota-onalar «Darsliklar» bo‘limida ko‘radi.', 'Книг пока нет. Добавьте выше — учителя, ученики и родители увидят их в «Учебниках».', 'No books yet. Add one above: teachers, pupils and parents see them in «Textbooks».')}</p>
+        : <div className="school-book-list">
+          {books.map((book) => (
+            <article key={book.id} className="school-book-card">
+              <span className="school-book-icon"><BookOpen size={20} /></span>
+              <div className="school-book-text">
+                <b>{book.title}</b>
+                <small className="muted">{[book.subject && subjectName(language, book.subject), book.grade ? t(language, `${book.grade}-sinf`, `${book.grade} класс`, `Grade ${book.grade}`) : t(language, 'hammaga', 'для всех', 'everyone'), LANGS.find(([value]) => value === book.language)?.[1][language === 'Русский' ? 1 : language === 'English' ? 2 : 0], book.kind === 'file' ? `${(book.size / 1048576).toFixed(1)} MB` : t(language, 'havola', 'ссылка', 'link')].filter(Boolean).join(' · ')}</small>
+                {book.status !== 'ready' && <small className="tag gold">{t(language, 'Yuborilmagan — o‘chirib, qayta qo‘shing', 'Не догрузилась — удалите и добавьте снова', 'Not fully sent: delete and add again')}</small>}
+              </div>
+              <div className="school-book-actions">
+                {book.status === 'ready' && (book.kind === 'link'
+                  ? <a className="btn small primary" href={book.url ?? '#'} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {t(language, 'Ochish', 'Открыть', 'Open')}</a>
+                  : <button type="button" className="btn small primary" onClick={() => setOpen(book)}><BookOpen size={14} /> {t(language, 'Ochish', 'Открыть', 'Open')}</button>)}
+                {editable && <button type="button" className="btn small" onClick={() => void remove(book)} aria-label={t(language, 'O‘chirish', 'Удалить', 'Delete')}><Trash2 size={14} /></button>}
+              </div>
+            </article>
+          ))}
+        </div>}
+    </section>
+  );
+}
