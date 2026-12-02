@@ -66,6 +66,7 @@ const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default
 const ChemLabPage = lazy(() => import('./chem-lab').then((m) => ({ default: m.ChemLabPage })));
 const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.TrainerPage })));
 const HomeroomPanel = lazy(() => import('./homeroom').then((m) => ({ default: m.HomeroomPanel })));
+const SchoolBooks = lazy(() => import('./school-books').then((m) => ({ default: m.SchoolBooks })));
 const ClassSetup = lazy(() => import('./class-setup').then((m) => ({ default: m.ClassSetup })));
 const SchoolSetupWizard = lazy(() => import('./setup-wizard').then((m) => ({ default: m.SchoolSetupWizard })));
 const LabPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LabPage })));
@@ -251,7 +252,7 @@ function App(){
         :location==='/check'&&auth.user?<CheckHomeworkPage school={school} language={lang}/>
         :location==='/schedule'&&auth.user?<SchedulePage user={auth.user} school={school} language={lang} onOpen={navigate}/>
         :location==='/homework/scan'?<Redirect to="/classes"/>
-        :location==='/library'?<LibraryPage ui={lang} progress={progress} saved={saved} onOpen={id=>{try{localStorage.removeItem(`eduverse:pdf-range:/books/${id}.pdf`)}catch{/* private mode */}navigate('/read/'+id)}}/>
+        :location==='/library'?<LibraryPage schoolId={membership?.schoolId} ui={lang} progress={progress} saved={saved} onOpen={id=>{try{localStorage.removeItem(`eduverse:pdf-range:/books/${id}.pdf`)}catch{/* private mode */}navigate('/read/'+id)}}/>
         :book?<ReaderPage language={lang} book={book} page={progressValue(book.id)} setPage={p=>setProgress({...progress,[book.id]:p})} saved={saved} setSaved={setSaved} note={notes[book.id]??''} setNote={v=>setNotes({...notes,[book.id]:v})} />
         :location==='/board'?<Redirect to="/lesson"/>
         :location==='/lab'&&auth.user?<LabPage user={auth.user} language={lang}><ChemLabPage language={lang} user={auth.user}/></LabPage>
@@ -442,11 +443,13 @@ function RoleOverviewPage({user,school,language,onOpen}:{user:User;school:School
 function PageHeading({eyebrow,title,subtitle,children}:{eyebrow:string;title:string;subtitle:string;children?:ReactNode}){return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1>{subtitle&&<p className="page-subtitle">{subtitle}</p>}</div>{children&&<div className="row">{children}</div>}</div>}
 function Panel({children,className='',style}:{children:ReactNode;className?:string;style?:CSSProperties}){return <section className={`panel ${className}`} style={style}>{children}</section>}
 function Metric({label,value,note,icon:Icon}:{label:string;value:string;note:string;icon:typeof Home}){return <Panel><div className="metric"><div><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-note">{note}</div></div><div className="metric-icon"><Icon/></div></div></Panel>}
-function LibraryPage({ui,progress,saved,onOpen}:{ui:Lang;progress:Record<string,number>;saved:string[];onOpen:(id:string)=>void}){
+function LibraryPage({schoolId,ui,progress,saved,onOpen}:{schoolId?:string;ui:Lang;progress:Record<string,number>;saved:string[];onOpen:(id:string)=>void}){
  const [search,setSearch]=useState('');const [subject,setSubject]=useState('All subjects');const [language,setLanguage]=useState('All languages');const [year,setYear]=useState('Any year');const [author,setAuthor]=useState('All authors');const [importOpen,setImportOpen]=useState(false);const [selectedFile,setSelectedFile]=useState('');const [importDraft,setImportDraft]=useState({title:'',subject:'',language:'Uzbek',year:'2024–25'});const [imported,setImported]=useSavedState('authorized-file-metadata',{title:'',subject:'',language:'',year:'',file:''});
  const LIB:Record<string,[string,string]>={'All subjects':['Все предметы','Barcha fanlar'],'All languages':['Все языки','Barcha tillar'],'All authors':['Все авторы','Barcha mualliflar'],'Any year':['Любой год','Istalgan yil'],Mathematics:['Математика','Matematika'],Physics:['Физика','Fizika'],Biology:['Биология','Biologiya'],Chemistry:['Химия','Kimyo'],Uzbek:['Узбекский','O‘zbekcha'],Russian:['Русский','Ruscha'],English:['Английский','Inglizcha']};const lib=(v:string)=>ui==='Русский'?(LIB[v]?.[0]??v):ui==='Uzbek'?(LIB[v]?.[1]??v):v;
  const subjects=['All subjects',...Array.from(new Set(BOOKS.map(b=>b.subject)))];const authors=['All authors',...Array.from(new Set(BOOKS.map(b=>b.author)))];const filtered=BOOKS.filter(b=>(subject==='All subjects'||b.subject===subject)&&(language==='All languages'||b.language===language)&&(year==='Any year'||b.year===year)&&(author==='All authors'||b.author===author)&&`${b.title} ${b.subject} ${b.author}`.toLowerCase().includes(search.toLowerCase()));
  return <><PageHeading eyebrow={ui==='Русский'?'7 класс · школьная библиотека':ui==='Uzbek'?'7-sinf · maktab kutubxonasi':'Grade 7 · school library'} title={ui==='Русский'?'Библиотека учебников':ui==='Uzbek'?'Darsliklar kutubxonasi':'Textbook library'} subtitle={ui==='Русский'?'Учебники и рабочие тетради 7 класса.':ui==='Uzbek'?'7-sinf darsliklari va daftarlari.':'Grade 7 textbooks and workbooks.'}/><div className="filters"><div className="control"><label htmlFor="library-search">{ui==='Русский'?'Поиск':ui==='Uzbek'?'Qidiruv':'Search'}</label><input id="library-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={ui==='Русский'?'Например: биология':ui==='Uzbek'?'Masalan: biologiya':'e.g. biology'}/></div><div className="control"><label htmlFor="filter-subject">{ui==='Русский'?'Предмет':ui==='Uzbek'?'Fan':'Subject'}</label><Select id="filter-subject" value={subject} onChange={e=>setSubject(e.target.value)}>{subjects.map(s=><option key={s} value={s}>{lib(s)}</option>)}</Select></div><div className="control"><label htmlFor="filter-language">{ui==='Русский'?'Язык':ui==='Uzbek'?'Til':'Language'}</label><Select id="filter-language" value={language} onChange={e=>setLanguage(e.target.value)}>{['All languages','Uzbek','Russian','English'].map(v=><option key={v} value={v}>{lib(v)}</option>)}</Select></div><div className="control"><label htmlFor="filter-author">{ui==='Русский'?'Автор':ui==='Uzbek'?'Muallif':'Author'}</label><Select id="filter-author" value={author} onChange={e=>setAuthor(e.target.value)}>{authors.map(a=><option key={a} value={a}>{lib(a)}</option>)}</Select></div><div className="control"><label htmlFor="filter-year">{ui==='Русский'?'Год':ui==='Uzbek'?'Yil':'Year'}</label><Select id="filter-year" value={year} onChange={e=>setYear(e.target.value)}><option value="Any year">{lib('Any year')}</option><option value="2026">2026</option></Select></div></div>
+ <Suspense fallback={null}><SchoolBooks schoolId={schoolId} language={ui}/></Suspense>
+ {schoolId&&<h2 className="home-section-title">{ui==='Русский'?'Учебники EDUVERSE':ui==='Uzbek'?'EDUVERSE darsliklari':'EDUVERSE textbooks'}</h2>}
  <div className="row-between" style={{marginBottom:12}}><span className="muted">{filtered.length} {ui==='Русский'?'учебников':ui==='Uzbek'?'ta darslik':'books'}</span><span className="muted"><Bookmark size={13}/> {saved.length} {ui==='Русский'?'закладок':ui==='Uzbek'?'ta xatcho‘p':'bookmarks'}</span></div>
  
  {filtered.length?<div className="grid grid-3">{filtered.map(b=><Panel key={b.id} className="book-card"><button type="button" className={`book-cover ${b.tone}`} onClick={()=>onOpen(b.id)} aria-label={b.title}>{b.pdf?<img src={`/books/covers/${b.id}.jpg`} alt={b.title} loading="lazy"/>:<span className="cover-title">{b.title}</span>}</button><div className="book-info"><span className="tag blue">{lib(b.subject)}</span><h3 className="book-title">{b.title}</h3><p>{lib(b.language)} · {b.author} · {b.year}</p><div className="progress-track"><div className="progress-fill" style={{width:`${Math.min(100,(progress[b.id]??0)*2)}%`}}/></div><div className="row-between" style={{marginTop:12}}><span className="muted">{progress[b.id]?`${ui==='Русский'?'Стр.':ui==='Uzbek'?'Bet':'Page'} ${progress[b.id]}`:''}</span><button className="btn small primary" onClick={()=>onOpen(b.id)}>{ui==='Русский'?'Открыть':ui==='Uzbek'?'Ochish':'Open'}</button></div></div></Panel>)}</div>:<Panel><div className="stack" style={{textAlign:'center',padding:25}}><Search size={24} color="#73828d"/><h3>{ui==='Uzbek'?'Hech narsa topilmadi':ui==='English'?'Nothing found':'Ничего не найдено'}</h3><span className="muted">{ui==='Uzbek'?'Filtrlarni o‘zgartiring.':ui==='English'?'Change the filters.':'Измените фильтры или поищите другой предмет.'}</span><button className="btn" onClick={()=>{setSearch('');setSubject('All subjects');setLanguage('All languages')}}>{ui==='Русский'?'Сбросить фильтры':ui==='Uzbek'?'Filtrlarni tozalash':'Clear filters'}</button></div></Panel>}
@@ -558,11 +561,11 @@ function SchoolToolPage({school,language,page}:{school:SchoolData;language:Lang;
  if(!schoolId)return <div className="empty-state"><span className="empty-icon"><School/></span><h2>{language==='Uzbek'?'Maktab topilmadi':language==='Русский'?'Школа не найдена':'No school found'}</h2></div>;
  return page==='analytics'?<SchoolAnalyticsPage schoolId={schoolId} language={language}/>:page==='finance'?<FinancePage schoolId={schoolId} language={language}/>:<TimetableChangesPage schoolId={schoolId} language={language}/>;
 }
-type SchoolTab='overview'|'enroll'|'people'|'classes'|'calendar';
+type SchoolTab='overview'|'enroll'|'people'|'classes'|'books'|'calendar';
 function SchoolPage({school,user,language}:{school:SchoolData;user:User;language:Lang}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  // Always opens on the overview (the owner asked); the tab is not remembered between visits.
- const [savedTab,setTab]=useState<SchoolTab>(()=>{const asked=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('tab'):null;return asked==='add'?'enroll':asked==='classes'?'classes':asked==='people'?'people':'overview'});
+ const [savedTab,setTab]=useState<SchoolTab>(()=>{const asked=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('tab'):null;return asked==='add'?'enroll':asked==='classes'?'classes':asked==='people'?'people':asked==='books'?'books':'overview'});
  const [,go]=useLocation();
  const openPath=(target:PathTarget)=>{if(target==='schedule'){go('/schedule');return}setTab(target==='add'?'enroll':target)};
  // Classes come right after the overview: create a class → class teacher → pupils → subject teachers.
@@ -571,6 +574,7 @@ function SchoolPage({school,user,language}:{school:SchoolData;user:User;language
   ['classes',text('Classes','Классы','Sinflar'),<IconClasses size={20}/>],
   ['enroll',text('Add people','Добавить','Qo‘shish'),<Plus size={20}/>],
   ['people',text('People','Люди школы','Odamlar'),<Users size={20}/>],
+  ['books',text('Textbooks','Учебники','Darsliklar'),<BookOpen size={20}/>],
   ['calendar',text('Calendar','Календарь','Taqvim'),<CalendarCheck2 size={20}/>],
  ];
  const tab:SchoolTab=tabs.some(([key])=>key===savedTab)?savedTab:'overview';
@@ -586,6 +590,7 @@ function SchoolPage({school,user,language}:{school:SchoolData;user:User;language
      {tab==='people'&&<SchoolPeoplePanel schoolId={schoolId} language={language} mode="request" onChanged={()=>setRevision(v=>v+1)}/>}
      {tab==='classes'&&<><Suspense fallback={<LoadingBlock language={language}/>}><ClassSetup schoolId={schoolId} language={language}/></Suspense>
       <details className="panel admin-more class-more"><summary><b>{text('School list and passwords','Список школы и пароли','Maktab ro‘yxati va parollar')}</b></summary><ServerSchoolOverview school={school} user={user} language={language}/></details></>}
+     {tab==='books'&&<Suspense fallback={<LoadingBlock language={language}/>}><SchoolBooks schoolId={schoolId} language={language} manage/></Suspense>}
      {tab==='calendar'&&<SchoolCalendarPanel schoolId={schoolId} language={language}/>}
     </div>
    :school.status==='loading'?<LoadingBlock language={language}/>

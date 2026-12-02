@@ -59,7 +59,8 @@ function paintStroke(context: CanvasRenderingContext2D, stroke: Stroke, width: n
 }
 
 /** In-app PDF reader: renders pages to a canvas, so it works under a strict CSP and frame policy. */
-export function PdfViewer({ url, title, language = 'English', range }: { url: string; title: string; language?: string; range?: { from: number; to: number } | null }) {
+/** `data`: the PDF already in memory (a school's own book); `url` then only names it for page and notes memory. */
+export function PdfViewer({ url, title, language = 'English', range, data }: { url: string; title: string; language?: string; range?: { from: number; to: number } | null; data?: Uint8Array }) {
   const text = LABELS[language] ?? LABELS.English;
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -97,7 +98,8 @@ export function PdfViewer({ url, title, language = 'English', range }: { url: st
     setState('loading');
     // Only the pages that are shown are downloaded (the books are saved "optimized for the web"),
     // so a 150-page book opens on the topic page without waiting for the whole file.
-    const loading = pdfjs.getDocument({ url, withCredentials: false, disableAutoFetch: true, disableStream: true, rangeChunkSize: 131072 });
+    // pdf.js takes the bytes over, so it gets a copy (the page can open the book again).
+    const loading = data ? pdfjs.getDocument({ data: data.slice() }) : pdfjs.getDocument({ url, withCredentials: false, disableAutoFetch: true, disableStream: true, rangeChunkSize: 131072 });
     loading.promise
       .then((loaded) => {
         if (cancelled) {
@@ -119,7 +121,7 @@ export function PdfViewer({ url, title, language = 'English', range }: { url: st
       void loading.destroy();
       doc.current = null;
     };
-  }, [url, attempt]);
+  }, [url, attempt, data]);
 
   const draw = useCallback(async () => {
     const pdf = doc.current;
@@ -410,7 +412,7 @@ export function PdfViewer({ url, title, language = 'English', range }: { url: st
             <button type="button" className="btn small" onClick={() => setAttempt((value) => value + 1)}>
               {text.retry}
             </button>{' '}
-            <a className="btn small" href={url} target="_blank" rel="noreferrer">PDF</a>
+            {!data && <a className="btn small" href={url} target="_blank" rel="noreferrer">PDF</a>}
           </div>
         )}
         <div className={`pdfv-sheet ${inkMode ? 'is-inking' : ''}`} hidden={state !== 'ready'}>

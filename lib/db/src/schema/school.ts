@@ -186,3 +186,33 @@ export const personDocumentsTable = pgTable("person_documents", {
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("person_documents_user_idx").on(table.userId)]);
+
+/**
+ * A textbook the school added itself (the director or deputy): a link to a PDF, or a PDF file
+ * kept in parts (each part fits one request). Everybody in the school sees it in «Textbooks».
+ */
+export const schoolBooksTable = pgTable("school_books", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  schoolId: uuid("school_id").notNull().references(() => schoolsTable.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  subject: text("subject").notNull().default(""),
+  grade: integer("grade"),
+  language: text("language").notNull().default("uz"),
+  /** "link" — opens the address; "file" — the PDF is stored in parts below. */
+  kind: text("kind").notNull().default("link"),
+  url: text("url"),
+  size: integer("size").notNull().default(0),
+  parts: integer("parts").notNull().default(0),
+  /** "uploading" until every part arrived, then "ready". */
+  status: text("status").notNull().default("ready"),
+  createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("school_books_school_idx").on(table.schoolId)]);
+
+export const schoolBookPartsTable = pgTable("school_book_parts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  bookId: uuid("book_id").notNull().references(() => schoolBooksTable.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  /** Base64 of up to 2.5 MB of the PDF. */
+  data: text("data").notNull(),
+}, (table) => [uniqueIndex("school_book_parts_book_position_unique").on(table.bookId, table.position)]);
