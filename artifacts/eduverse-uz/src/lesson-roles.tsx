@@ -249,3 +249,84 @@ function RememberBody({ topic }: { topic: CourseTopic }) {
     </>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* Teacher, step "Explain": the teacher tells the topic to the class           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The first step of the teacher's lesson. One big button puts the topic on the class screen
+ * (slides), below it is what to say, in a few short lines, and the words for the board.
+ * The pupils do not see this step: they listen and look at the screen.
+ */
+export function TeacherExplain({ topic, language, bookText }: { topic: CourseTopic; language: Language; bookText?: ReactNode }) {
+  const [showing, setShowing] = useState(false);
+  const slides = useSlides(topic, language);
+  const say = sentences(topic.essence).slice(0, 4);
+  const terms = glossary(topic).slice(0, 4);
+  return (
+    <div className="teach-explain">
+      <section className="role-card teach teach-explain-main">
+        <div className="role-card-head static"><Presentation size={17} /> <b>{t(language, 'Mavzuni sinfga tushuntiring', 'Объясните тему классу', 'Explain the topic to the class')}</b></div>
+        <p className="muted">{t(language,
+          'O‘quvchilar bu bosqichda sizni tinglaydi. Mavzuni ekranga chiqaring — keyin 3D ga o‘ting. «Sinf bilan birga» yoqilgan bo‘lsa, o‘quvchilar 3D va testni siz ochganingizda ko‘radi.',
+          'Ученики на этом шаге слушают вас. Выведите тему на экран — потом переходите к 3D. Если включено «Урок вместе с классом», ученики увидят 3D и тест, когда вы их откроете.',
+          'On this step the pupils listen to you. Put the topic on the screen, then go on to the 3D. With «Together with the class» on, pupils get the 3D and the test when you open them.')}</p>
+        <button type="button" className="btn primary role-play" onClick={() => setShowing(true)}><Play size={16} /> {t(language, `Ekranda ko‘rsatish · ${slides.length} slayd`, `Показать на экране · ${slides.length} слайдов`, `Show on the screen · ${slides.length} slides`)}</button>
+      </section>
+      {(topic.hook || say.length > 0) && (
+        <section className="role-card teach">
+          <div className="role-card-head static"><MessageCircleQuestion size={17} /> <b>{t(language, 'Nima deyish kerak', 'Что сказать классу', 'What to say')}</b></div>
+          <ol className="explain3d-steps">
+            {topic.hook && <li><span className="explain3d-num">?</span><div><b>{t(language, 'Savol bilan boshlang', 'Начните с вопроса', 'Start with a question')}</b><p>{topic.hook}</p></div></li>}
+            {say.map((line, index) => <li key={index}><span className="explain3d-num">{index + 1}</span><div><p>{line}</p></div></li>)}
+          </ol>
+        </section>
+      )}
+      {terms.length > 0 && (
+        <section className="role-card teach">
+          <div className="role-card-head static"><Lightbulb size={17} /> <b>{t(language, 'Doskaga yozing', 'Запишите на доске', 'Write on the board')}</b></div>
+          <dl className="teach-terms">{terms.map((item) => <div key={item.term}><dt>{item.term}</dt><dd>{item.meaning}</dd></div>)}</dl>
+        </section>
+      )}
+      {bookText && <details className="ls-more-box"><summary className="btn small">{t(language, 'Mavzu matni to‘liq', 'Текст темы целиком', 'Full text of the topic')}</summary>{bookText}</details>}
+      {showing && <PresentationView topic={topic} language={language} onClose={() => setShowing(false)} />}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pupil: the topic of the lesson, always on top                               */
+/* -------------------------------------------------------------------------- */
+
+/** "Lesson topic: §… …" and what the pupil does today, in three short steps. */
+export function PupilTopicCard({ topic, language, current }: { topic: CourseTopic; language: Language; current: number }) {
+  const steps: Array<[number, string]> = [
+    [3, t(language, '3D ni ko‘ring', 'Посмотри 3D', 'Look at the 3D')],
+    [5, t(language, 'Testni yeching', 'Реши тест', 'Do the test')],
+    [7, t(language, 'Uy vazifasi', 'Домашка', 'Homework')],
+  ];
+  return (
+    <section className="pupil-topic" aria-label={t(language, 'Dars mavzusi', 'Тема урока', 'Lesson topic')}>
+      <span className="eyebrow">{t(language, 'Dars mavzusi', 'Тема урока', 'Lesson topic')}</span>
+      <h2>{topic.code ? `§${topic.code} ` : ''}{topic.title}</h2>
+      <ol className="pupil-topic-steps">
+        {steps.map(([n, label], index) => <li key={n} className={n === current ? 'on' : ''}><span>{index + 1}</span>{label}</li>)}
+      </ol>
+    </section>
+  );
+}
+
+/** While the teacher explains the topic (with the class on the board), the pupil listens. */
+export function ListenToTeacher({ topic, language }: { topic: CourseTopic; language: Language }) {
+  return (
+    <section className="listen-teacher" role="status">
+      <span className="listen-teacher-icon" aria-hidden="true">👂</span>
+      <h3>{t(language, 'O‘qituvchi mavzuni tushuntirmoqda', 'Учитель объясняет тему', 'The teacher is explaining the topic')}</h3>
+      <p>{t(language,
+        `Tinglang va ekranga qarang: «${topic.title}». 3D va test o‘qituvchi keyingi qadamga o‘tganda ochiladi.`,
+        `Слушайте и смотрите на экран: «${topic.title}». 3D и тест откроются, когда учитель перейдёт дальше.`,
+        `Listen and look at the screen: “${topic.title}”. The 3D and the test open when the teacher moves on.`)}</p>
+    </section>
+  );
+}

@@ -560,3 +560,24 @@ html[data-theme="night"] .role-flash-card.is-flipped { background: rgba(217, 180
 .ls-teach-tip[open] { display: grid; gap: 12px; }
 .ls-teach-tip[open] > summary { justify-self: start; }
 .ls-practice-more[open] { gap: 14px; }
+
+/* Teacher "Explain" step, pupil topic card, "listen to the teacher" */
+.teach-explain { display: grid; gap: 0; }
+.teach-explain-main .role-play { justify-self: start; font-size: 1.05rem; padding: 12px 20px; }
+.teach-terms { display: grid; gap: 8px; margin: 0; }
+.teach-terms div { display: grid; gap: 2px; }
+.teach-terms dt { font-weight: 700; }
+.teach-terms dd { margin: 0; color: var(--text-2, var(--text)); }
+.teach-test { display: grid; gap: 12px; }
+.teach-test .notice { display: flex; gap: 8px; align-items: flex-start; }
+.pupil-topic { display: grid; gap: 6px; padding: 14px 16px; margin-bottom: 12px; border-radius: 18px; border: 1px solid rgba(120, 170, 220, .35); background: var(--surface); }
+.pupil-topic h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+.pupil-topic-steps { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 4px 0 0; padding: 0; }
+.pupil-topic-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--surface-2, rgba(127, 127, 127, .08)); font-size: .9rem; }
+.pupil-topic-steps li span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--line); font-size: .8rem; font-weight: 700; }
+.pupil-topic-steps li.on { background: var(--accent-soft, rgba(60, 130, 220, .14)); font-weight: 600; }
+.pupil-topic-steps li.on span { background: var(--accent, #3b82f6); color: #fff; }
+.listen-teacher { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 28px 18px; border-radius: 18px; border: 1px dashed var(--line); background: var(--surface); }
+.listen-teacher-icon { font-size: 2.2rem; }
+.listen-teacher h3 { margin: 0; }
+.listen-teacher p { margin: 0; max-width: 46ch; color: var(--text-2, var(--text)); }
