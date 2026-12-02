@@ -97,3 +97,9 @@
 .content .page-stack, .content .cabinet-pane { gap: 16px; }
 .content .panel > h2:first-child, .content .panel > h3:first-child { margin-top: 0; }
 @media (max-width: 640px) { .content .page-stack, .content .cabinet-pane { gap: 14px; } }
+/* «Подключение школы»: the one path with real ticks */
+.school-path-static{width:100%;height:100%;display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.school-path-static.done .home-guide-num{background:#2E8B57}
+.school-path-steps li.is-next>button,.school-path-steps li.is-next>.school-path-static{border-color:var(--ev-primary);box-shadow:0 0 0 2px var(--ev-primary-soft)}
+.school-path-who{text-transform:uppercase;letter-spacing:.04em;font-size:11px!important;color:var(--text-3)!important}
+.school-path-count{font-weight:500;color:var(--text-2)}

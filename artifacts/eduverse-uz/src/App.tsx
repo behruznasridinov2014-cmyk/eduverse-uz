@@ -9,6 +9,7 @@ import './readable.css';
 import './nav-motion.css';
 import './layout.css';
 import { HomeGuide } from './home-guide';
+import { SchoolSetupPath, type PathTarget } from './school-path';
 import { useDismiss } from './ui/dismiss';
 import { useClosable } from './motion';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -414,7 +415,9 @@ function RoleOverviewPage({user,school,language,onOpen}:{user:User;school:School
     <p>{getRoleLabel(language,user.role)}{membership?.schoolName?` · ${membership.schoolName}`:''}</p>
    </div>
   </div>
-  <HomeGuide userId={user.id} role={user.role} language={language} onOpen={onOpen}/>
+  {(user.role==='school_director'||user.role==='school_admin')&&membership?.schoolId
+   ?<SchoolSetupPath schoolId={membership.schoolId} language={language} hideWhenDone onOpen={target=>onOpen(target==='schedule'?'/schedule':`/school?tab=${target}`)}/>
+   :<HomeGuide userId={user.id} role={user.role} language={language} onOpen={onOpen}/>}
   <HomeStats role={user.role} schoolId={membership?.schoolId} language={language} onOpen={onOpen}/>
   {['teacher','student','parent','school_director','school_admin'].includes(user.role)&&<TodayLessons language={language} onOpen={onOpen} role={user.role}/>}
   {rest.length>0&&<>
@@ -559,7 +562,9 @@ type SchoolTab='overview'|'enroll'|'people'|'classes'|'calendar';
 function SchoolPage({school,user,language}:{school:SchoolData;user:User;language:Lang}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  // Always opens on the overview (the owner asked); the tab is not remembered between visits.
- const [savedTab,setTab]=useState<SchoolTab>(()=>{const asked=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('tab'):null;return asked==='add'?'enroll':asked==='classes'?'classes':'overview'});
+ const [savedTab,setTab]=useState<SchoolTab>(()=>{const asked=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('tab'):null;return asked==='add'?'enroll':asked==='classes'?'classes':asked==='people'?'people':'overview'});
+ const [,go]=useLocation();
+ const openPath=(target:PathTarget)=>{if(target==='schedule'){go('/schedule');return}setTab(target==='add'?'enroll':target)};
  // Classes come right after the overview: create a class → class teacher → pupils → subject teachers.
  const tabs:Array<[SchoolTab,string,ReactNode]>=[
   ['overview',text('Overview','Обзор','Umumiy'),<LayoutDashboard size={20}/>],
@@ -576,7 +581,7 @@ function SchoolPage({school,user,language}:{school:SchoolData;user:User;language
   <GlassTabs className="cabinet-glass-tabs" ariaLabel={text('School','Школа','Maktab')} activeKey={tab} progress={swipe.progress} onSelect={key=>swipe.select(key as SchoolTab)} items={tabs.map(([key,label,icon])=>({key,label,icon}))}/>
   {school.status==='ready'&&school.hasMembership&&schoolId
    ?<div className={`page-stack cabinet-pane ${swipe.slideClass}`} key={tab} {...swipe.handlers} style={swipe.style}>
-     {tab==='overview'&&<DirectorDashboard schoolId={schoolId} language={language}/>}
+     {tab==='overview'&&<><SchoolSetupPath schoolId={schoolId} language={language} onOpen={openPath}/><DirectorDashboard schoolId={schoolId} language={language}/></>}
      {tab==='enroll'&&<><EnrollRequestPanel schoolId={schoolId} language={language} onSent={()=>setRevision(v=>v+1)}/><MyRequestsPanel schoolId={schoolId} language={language} revision={revision}/></>}
      {tab==='people'&&<SchoolPeoplePanel schoolId={schoolId} language={language} mode="request" onChanged={()=>setRevision(v=>v+1)}/>}
      {tab==='classes'&&<><Suspense fallback={<LoadingBlock language={language}/>}><ClassSetup schoolId={schoolId} language={language}/></Suspense>
@@ -614,6 +619,7 @@ function AdminPage({role,language}:{role:User['role'];language:Lang}){
    {tab==='schools'&&!setup&&<ServerAdminSchoolsPanel key={schoolsRevision} language={language} part="list" onSelect={openSchool}/>}
    {tab==='schools'&&setup&&<div className="admin-school-setup">
      <div className="row-between admin-school-setup-head"><button className="btn small" onClick={closeSchool}><ArrowLeft size={14}/>{text('All schools','Все школы','Barcha maktablar')}</button><b>{setup.name}</b></div>
+     <SchoolSetupPath key={`path-${setup.id}`} schoolId={setup.id} language={language} readOnly/>
      <Suspense fallback={<LoadingBlock language={language}/>}><SchoolSetupWizard key={`wizard-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></Suspense>
      <details className="panel admin-more" open><summary><b>{text('Upload the school list','Загрузить список школы','Maktab ro‘yxatini yuklash')}</b></summary><SchoolImport key={`import-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></details>
      <details className="panel admin-more" open><summary><b>{text('Payment','Оплата','To‘lov')}</b></summary><SchoolBillingPanel key={`billing-${setup.id}`} schoolId={setup.id} language={language}/></details>

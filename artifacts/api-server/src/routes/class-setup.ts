@@ -205,4 +205,33 @@ router.put("/schools/:schoolId/class-setup/classes/:classId/subjects", requireAu
   res.json({ ok: true });
 });
 
+/**
+ * «Подключение школы» — how far the school is on the one path:
+ * EDUVERSE creates the school and the director → the director adds teachers → creates classes
+ * with a class teacher → puts pupils in → gives every subject a teacher → fills the timetable →
+ * class teachers connect the parents. Only numbers, so the card shows what is done and what is next.
+ */
+router.get("/schools/:schoolId/setup-path", requireAuthenticatedRole(...STAFF), async (req, res) => {
+  const schoolId = await staffSchool(req, res);
+  if (!schoolId) return;
+  const result = await db.execute(sql`
+    select
+      (select count(*) from school_members m join users u on u.id = m.user_id where m.school_id = ${schoolId} and m.role = 'teacher' and u.status = 'active')::int as teachers,
+      (select count(*) from school_classes c where c.school_id = ${schoolId})::int as classes,
+      (select count(*) from school_classes c where c.school_id = ${schoolId} and c.homeroom_teacher_id is not null)::int as "withHomeroom",
+      (select count(distinct cm.user_id) from class_members cm join school_classes c on c.id = cm.class_id join users u on u.id = cm.user_id
+         where c.school_id = ${schoolId} and cm.role = 'student' and u.status = 'active')::int as pupils,
+      (select count(distinct cst.class_id) from class_subject_teachers cst where cst.school_id = ${schoolId})::int as "withSubjects",
+      (select count(*) from timetable_slots ts where ts.school_id = ${schoolId})::int as slots,
+      (select count(distinct pl.student_id) from parent_links pl join class_members cm on cm.user_id = pl.student_id and cm.role = 'student'
+         join school_classes c on c.id = cm.class_id where c.school_id = ${schoolId})::int as "pupilsWithParent"
+  `);
+  const row = (result.rows?.[0] ?? {}) as Record<string, number>;
+  const n = (key: string) => Number(row[key] ?? 0);
+  res.json({
+    teachers: n("teachers"), classes: n("classes"), withHomeroom: n("withHomeroom"), pupils: n("pupils"),
+    withSubjects: n("withSubjects"), slots: n("slots"), pupilsWithParent: n("pupilsWithParent"),
+  });
+});
+
 export default router;
