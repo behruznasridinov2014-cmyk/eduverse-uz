@@ -115,14 +115,24 @@ function readCachedUser(): User | null {
   }
 }
 
+/** Pages kept for weak internet (sw.js): they belong to one person, so another person never sees them. */
+const OFFLINE_API_CACHE = 'eduverse-api-v1';
+function dropOfflinePages(): void {
+  try { if (typeof caches !== 'undefined') void caches.delete(OFFLINE_API_CACHE); } catch { /* not available */ }
+}
+
 function cacheUser(user: User): void {
   try {
+    const before = localStorage.getItem(CACHED_USER_KEY);
+    const previousId = before ? (JSON.parse(before) as { user?: { id?: string } }).user?.id : undefined;
+    if (previousId && previousId !== user.id) dropOfflinePages();
     localStorage.setItem(CACHED_USER_KEY, JSON.stringify({ user, cachedAt: Date.now() }));
   } catch {
   }
 }
 
 function clearCachedUser(): void {
+  dropOfflinePages();
   try {
     localStorage.removeItem(CACHED_USER_KEY);
   } catch {

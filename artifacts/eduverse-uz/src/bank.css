@@ -1,5 +1,5 @@
 /* The lesson bank (/bank) */
-.bank { display: grid; gap: 16px; min-width: 0; }
+.bank { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .bank-hero h2 { margin: 0 0 6px; font-size: 20px; }
 .bank-hero p { margin: 0; max-width: 680px; }
 .bank-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -46,3 +46,7 @@
   .bank-questions li { break-inside: avoid; }
   .bank, .bank * { color: #000 !important; }
 }
+.bank, .bank > * { max-width: 100%; }
+.bank-toolbar > :first-child { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.bank-toolbar > :first-child::-webkit-scrollbar { display: none; }
+@media (max-width: 560px) { .bank-toolbar { flex-direction: column; align-items: stretch; } }

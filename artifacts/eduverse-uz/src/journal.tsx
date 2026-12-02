@@ -5,6 +5,8 @@ import type { Language, SchoolData } from './school-data';
 import { Select } from './ui/select';
 import { LoadingBlock } from './ui/loading';
 import { friendlyError } from './errors';
+import { sendOrQueue } from './offline-queue';
+import { useAuth } from './auth-context';
 import { lessonSubjectName } from './today';
 import { MARKS, markBand } from './marks';
 import { Modal } from './ui/modal';
@@ -28,6 +30,7 @@ const MONTHS_SHORT: Record<Language, string[]> = {
 };
 
 export function ClassJournal({ school, language }: { school: SchoolData; language: Language }) {
+  const auth = useAuth();
   const [classId, setClassId] = useState(school.classes[0]?.id ?? '');
   // Until the teacher picks a class, skip classes without lessons of theirs (opens on a class with a timetable).
   const picked = useRef(false);
@@ -78,7 +81,8 @@ export function ClassJournal({ school, language }: { school: SchoolData; languag
     if (!data) return;
     setSaving(true); setError('');
     try {
-      await customFetch(`/api/classes/${classId}/marks`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: data.subject, kind, date, studentId, mark, absent, comment: note.trim() }) });
+      // Weak internet: the mark waits on the device and is sent when the connection is back.
+      const result = await sendOrQueue(auth.user?.id ?? '', `/api/classes/${classId}/marks`, 'PUT', { subject: data.subject, kind, date, studentId, mark, absent, comment: note.trim() });
       setData((current) => {
         if (!current) return current;
         const rest = current.marks.filter((item) => !(item.kind === kind && item.studentId === studentId && item.date === date));
@@ -86,7 +90,7 @@ export function ClassJournal({ school, language }: { school: SchoolData; languag
       });
       const who = data.students.find((item) => item.id === studentId)?.name ?? '';
       const label = kind === 'homework' ? t(language, 'uy vazifasi', 'домашка', 'homework') : t(language, 'dars', 'урок', 'lesson');
-      setSaved(mark === null && !absent ? '' : `✓ ${who} — ${label}: ${absent ? t(language, 'nb', 'нб', 'ab') : mark}`);
+      setSaved(mark === null && !absent ? '' : `${result === 'queued' ? '⏳' : '✓'} ${who} — ${label}: ${absent ? t(language, 'nb', 'нб', 'ab') : mark}${result === 'queued' ? ` (${t(language, 'internet kutilmoqda', 'ждёт интернет', 'waits for internet')})` : ''}`);
       window.setTimeout(() => setSaved(''), 2600);
     } catch (requestError) {
       setError(friendlyError(requestError, language));

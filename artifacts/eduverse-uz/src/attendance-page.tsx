@@ -48,6 +48,7 @@ const subjectLabel = (language: Language, value: string) => {
   return !item ? value : language === 'Русский' ? item.ru : language === 'English' ? item.en : item.uz;
 };
 import { friendlyError } from './errors';
+import { sendOrQueue } from './offline-queue';
 import { LoadingBlock } from './ui/loading';
 import { PupilModal } from './school-panels';
 
@@ -242,9 +243,14 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
     setSaving(true);
     setError('');
     try {
-      await customFetch(`/api/classes/${classId}/attendance`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, subject, records: payload }) });
-      setNotice(`${copy.saved}: ${subjectLabel(language, subject)}`);
+      // Weak internet: kept on the device and sent when the connection is back.
+      const result = await sendOrQueue(user.id, `/api/classes/${classId}/attendance`, 'PUT', { date, subject, records: payload });
       setSavedLesson(true);
+      if (result === 'queued') {
+        setNotice(language === 'Русский' ? 'Нет связи: давомат сохранён на этом устройстве и отправится сам.' : language === 'English' ? 'No connection: attendance is kept on this device and will be sent.' : 'Internet yo‘q: davomat shu qurilmada saqlandi va o‘zi yuboriladi.');
+        return;
+      }
+      setNotice(`${copy.saved}: ${subjectLabel(language, subject)}`);
       await load();
     } catch (requestError) {
       setError(describe(requestError, language));

@@ -10,6 +10,7 @@ import './nav-motion.css';
 import './layout.css';
 import { HomeGuide } from './home-guide';
 import { SchoolLeadsPanel } from './school-leads';
+import { OutboxBanner } from './offline-queue';
 import { useDismiss } from './ui/dismiss';
 import { useClosable } from './motion';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -224,6 +225,7 @@ function App(){
         </div>
       </header>
       <UpdateBanner language={lang}/>
+      {auth.user&&<OutboxBanner userId={auth.user.id} language={lang}/>}
       {auth.user&&<LessonNowBar user={auth.user} language={lang} path={location} onOpen={navigate}/>}
       {openRoom&&userRole==='student'&&!location.startsWith('/lesson')&&<button type="button" className="live-lesson-banner" onClick={()=>navigate('/lesson')}><span className="live-dot" aria-hidden="true"/><b>{lang==='Uzbek'?'O‘qituvchi onlayn darsni ochdi':lang==='Русский'?'Учитель открыл онлайн-урок':'Your teacher opened an online lesson'}</b><span>{lang==='Uzbek'?'Kirish':lang==='Русский'?'Войти':'Join'} →</span></button>}
       {notice?.kind==='switched'&&<div className="account-banner" role="alert">

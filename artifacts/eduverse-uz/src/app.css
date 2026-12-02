@@ -1169,3 +1169,8 @@ button.attendance-person{border:0;background:none;padding:4px 6px;margin:-4px -6
 /* The link on the sign-in page */
 .auth-for-schools { display: block; margin-top: 18px; text-align: center; font-size: 14px; font-weight: 600; color: var(--ev-primary-hover); text-decoration: none; }
 .auth-for-schools:hover { text-decoration: underline; }
+/* Marks waiting for the connection (offline-queue.tsx) */
+.outbox-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 16px 0; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); color: var(--text); font-size: 14px; }
+.outbox-banner > span { flex: 1; min-width: 0; }
+.outbox-banner svg { color: var(--warn); flex: none; }
+.outbox-banner.sent { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
