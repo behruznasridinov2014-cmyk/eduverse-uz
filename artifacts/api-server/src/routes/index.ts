@@ -14,6 +14,7 @@ import journalRouter from "./journal";
 import aiToolsRouter from "./ai-tools";
 import lessonsRouter from "./lessons";
 import ecosystemRouter from "./ecosystem";
+import salesRouter from "./sales";
 import { ensureSchema } from "../lib/schema-sync";
 import { logger } from "../lib/logger";
 
@@ -39,6 +40,7 @@ router.use(journalRouter);
 router.use(aiToolsRouter);
 router.use(lessonsRouter);
 router.use(ecosystemRouter);
+router.use(salesRouter);
 router.use(authRouter);
 router.use(learningRouter);
 router.use(lessonRoomsRouter);

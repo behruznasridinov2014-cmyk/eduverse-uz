@@ -1018,6 +1018,7 @@ export function LoginPage({ language, onLanguageChange, onSuccess }: AuthPagePro
           {(tab === 'code' || (isPhone && !qrCode)) && <ForgotPassword language={language} defaultLogin={login} />}
         </>
       )}
+      <a className="auth-for-schools" href="/for-schools">{language === 'Русский' ? 'Для школ: тарифы, демо и заявка' : language === 'English' ? 'For schools: plans, demo and a request' : 'Maktablar uchun: tariflar, demo va ariza'} →</a>
     </AuthFrame>
   );
 }

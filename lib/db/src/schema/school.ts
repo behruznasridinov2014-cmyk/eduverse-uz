@@ -169,3 +169,21 @@ export const personDocumentsTable = pgTable("person_documents", {
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("person_documents_user_idx").on(table.userId)]);
+
+/** A request from a school that wants EDUVERSE (the public page /for-schools). Seen by the owner. */
+export const schoolLeadsTable = pgTable("school_leads", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  /** The person who wrote: name and role (director, deputy, teacher, parent…). */
+  name: text("name").notNull(),
+  role: text("role"),
+  phone: text("phone").notNull(),
+  schoolName: text("school_name").notNull(),
+  city: text("city"),
+  pupils: integer("pupils"),
+  message: text("message"),
+  /** new → called → pilot → won / lost. */
+  status: text("status").notNull().default("new"),
+  ipHash: text("ip_hash"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("school_leads_created_idx").on(table.createdAt)]);

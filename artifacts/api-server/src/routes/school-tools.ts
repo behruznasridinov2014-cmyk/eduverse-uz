@@ -593,6 +593,7 @@ router.get("/me/security", requireAuthenticatedRole(...everyRole), async (_req, 
 
 router.post("/me/password", requireAuthenticatedRole(...everyRole), passwordLimiter, async (req, res) => {
   const viewer = viewerOf(res);
+  if (process.env.PUBLIC_DEMO === "1") { res.status(403).json({ error: "This is a demo: the password stays the same for every visitor." }); return; }
   const current = isRecord(req.body) && typeof req.body.current === "string" ? req.body.current : "";
   const next = isRecord(req.body) && typeof req.body.next === "string" ? req.body.next : "";
   const weak = passwordProblem(next);

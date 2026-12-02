@@ -268,3 +268,11 @@ tr.is-clickable:hover td, li.is-clickable:hover { background: var(--ev-primary-s
 .my-bill-rows{display:grid;gap:6px;width:100%;margin:8px 0 4px;padding-top:12px;border-top:1px solid var(--line,#eee)}
 .my-bill-rows span{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .eco-hint { margin: -4px 0 10px; font-size: 13px; }
+
+/* "A teacher is ill": the whole day of one teacher */
+.eco-absence { grid-column: 1 / -1; }
+.eco-absence-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.eco-absence-list { margin-top: 14px; margin-bottom: 14px; }
+.eco-absence-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 260px); gap: 12px; align-items: center; }
+@media (max-width: 560px) { .eco-absence-list li { grid-template-columns: 1fr; } }
+.eco-absence > p.muted { margin: 0 0 12px; }
