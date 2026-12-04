@@ -3,6 +3,7 @@ import { customFetch } from '@workspace/api-client-react';
 import { Download, Presentation, Printer, Trash2 } from 'lucide-react';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
+import { askConfirm } from './ui/confirm';
 
 /*
  * The owner's demo school: one button creates a full invented school to show
@@ -27,7 +28,7 @@ export function DemoSchoolPanel({ language, onChanged }: { language: Language; o
   useEffect(() => { load(); }, [load]);
 
   async function create() {
-    if (!window.confirm(t(language, 'Namoyish uchun demo-maktab yaratilsinmi?', 'Создать демо-школу для показа? Все люди в ней выдуманы.', 'Create a demo school?'))) return;
+    if (!await askConfirm(t(language, 'Namoyish uchun demo-maktab yaratilsinmi?', 'Создать демо-школу для показа? Все люди в ней выдуманы.', 'Create a demo school?'))) return;
     setBusy(true); setError('');
     try {
       const response = await customFetch<{ school: { name: string }; created: Created[] }>('/api/admin/demo-school', { method: 'POST' });
@@ -41,7 +42,7 @@ export function DemoSchoolPanel({ language, onChanged }: { language: Language; o
     }
   }
   async function remove(id: string, name: string) {
-    if (!window.confirm(t(language, `${name} va undagi barcha demo-hisoblar o‘chirilsinmi? Qaytarib bo‘lmaydi.`, `Удалить «${name}» и все демо-аккаунты в ней? Это нельзя отменить.`, `Delete ${name} with all its demo accounts? This cannot be undone.`))) return;
+    if (!await askConfirm(t(language, `${name} va undagi barcha demo-hisoblar o‘chirilsinmi? Qaytarib bo‘lmaydi.`, `Удалить «${name}» и все демо-аккаунты в ней? Это нельзя отменить.`, `Delete ${name} with all its demo accounts? This cannot be undone.`))) return;
     setBusy(true); setError('');
     try {
       await customFetch(`/api/admin/demo-school/${id}`, { method: 'DELETE' });

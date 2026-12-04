@@ -16,6 +16,7 @@ import { friendlyError } from './errors';
 import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
 import { useDismiss } from './ui/dismiss';
 import { LoadingBlock } from './ui/loading';
+import { askConfirm } from './ui/confirm';
 
 const tx = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
 const locale = (language: Language) => (language === 'English' ? 'en-GB' : 'ru-RU');
@@ -130,7 +131,7 @@ function SecuritySection({ language }: { language: Language }) {
   const active = sessions.filter((item) => item.active);
   async function revoke(id: string) { await customFetch(`/api/me/sessions/${id}`, { method: 'DELETE' }).catch(() => {}); load(); }
   async function revokeOthers() {
-    if (!window.confirm(tx(language, 'Boshqa barcha qurilmalardan chiqilsinmi?', 'Выйти на всех других устройствах?', 'Sign out on all other devices?'))) return;
+    if (!await askConfirm(tx(language, 'Boshqa barcha qurilmalardan chiqilsinmi?', 'Выйти на всех других устройствах?', 'Sign out on all other devices?'))) return;
     const r = await customFetch<{ revoked: number }>('/api/me/sessions/revoke-others', { method: 'POST' }).catch(() => ({ revoked: 0 }));
     setMessage(tx(language, `${r.revoked} ta qurilmadan chiqildi.`, `Выход выполнен на ${r.revoked} устройствах.`, `Signed out on ${r.revoked} devices.`));
     load();
@@ -201,7 +202,7 @@ function NotificationsSection({ user, language }: { user: User; language: Langua
     setWaiting(true);
   }
   async function disconnectTelegram() {
-    if (!window.confirm(tx(language, 'Telegram uzilsinmi?', 'Отключить Telegram?', 'Disconnect Telegram?'))) return;
+    if (!await askConfirm(tx(language, 'Telegram uzilsinmi?', 'Отключить Telegram?', 'Disconnect Telegram?'))) return;
     await customFetch('/api/me/telegram', { method: 'DELETE' }).catch(() => {});
     void loadTelegram();
   }
@@ -268,23 +269,27 @@ function NotificationsSection({ user, language }: { user: User; language: Langua
   );
 }
 
-export function StatsSection({ language }: { language: Language }) {
+export function StatsSection({ language, onOpen }: { language: Language; onOpen?: (path: string) => void }) {
   const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => { void customFetch<Stats>('/api/me/teaching-stats', { method: 'GET' }).then(setStats).catch(() => {}); }, []);
   if (!stats) return <section className="panel"><LoadingBlock language={language} kind="inline" /></section>;
-  const cards: Array<[string, string | number]> = [
-    [tx(language, 'O‘tkazilgan onlayn darslar', 'Проведено онлайн-уроков', 'Online lessons held'), stats.lessons],
-    [tx(language, 'O‘quvchilar', 'Учеников', 'Students'), stats.students],
-    [tx(language, 'Berilgan vazifalar', 'Выдано заданий', 'Tasks given'), stats.assignments],
-    [tx(language, 'Tekshirilgan uy vazifalari', 'Проверено домашних работ', 'Homework checked'), stats.checked],
-    [tx(language, 'Sinflar o‘rtacha bahosi', 'Средняя оценка классов', 'Average grade'), stats.averageGrade ?? '—'],
-    [tx(language, 'Oxirgi faollik', 'Последняя активность', 'Last activity'), stats.lastActivityAt ? ago(stats.lastActivityAt, language) : '—'],
+  // [label, value, page it opens, shown on the overview too]. The overview already shows pupils and the average at the top.
+  const all: Array<[string, string | number, string | null, boolean]> = [
+    [tx(language, 'O‘tkazilgan onlayn darslar', 'Проведено онлайн-уроков', 'Online lessons held'), stats.lessons, '/workspace', true],
+    [tx(language, 'O‘quvchilar', 'Учеников', 'Students'), stats.students, '/teacher', false],
+    [tx(language, 'Berilgan vazifalar', 'Выдано заданий', 'Tasks given'), stats.assignments, '/check', true],
+    [tx(language, 'Tekshirilgan uy vazifalari', 'Проверено домашних работ', 'Homework checked'), stats.checked, '/check', true],
+    [tx(language, 'Sinflar o‘rtacha bahosi', 'Средняя оценка классов', 'Average grade'), stats.averageGrade ?? '—', '/teacher', false],
+    [tx(language, 'Oxirgi faollik', 'Последняя активность', 'Last activity'), stats.lastActivityAt ? ago(stats.lastActivityAt, language) : '—', null, true],
   ];
+  const cards = onOpen ? all.filter((card) => card[3]) : all;
   // grades are out of 10 in most schools, out of 5 in some
   const gradeTop = stats.classes.some((item) => (item.averageGrade ?? 0) > 5) ? 10 : 5;
   return (
     <>
-      <div className="stat-grid">{cards.map(([label, value]) => <div key={label} className="home-stat stat-card"><b>{value}</b><span>{label}</span></div>)}</div>
+      <div className="stat-grid">{cards.map(([label, value, path]) => onOpen && path
+        ? <button type="button" key={label} className="home-stat stat-card" onClick={() => onOpen(path)}><b>{value}</b><span>{label}</span></button>
+        : <div key={label} className="home-stat stat-card is-static"><b>{value}</b><span>{label}</span></div>)}</div>
       {stats.classes.length > 0 && (
         <section className="panel" style={{ overflow: 'hidden' }}>
           <h2>{tx(language, 'Sinflar bo‘yicha o‘rtacha baho', 'Средняя оценка по классам', 'Average by class')}</h2>

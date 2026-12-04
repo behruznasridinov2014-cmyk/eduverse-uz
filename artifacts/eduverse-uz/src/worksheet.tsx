@@ -9,6 +9,7 @@ import { friendlyError } from './errors';
 import { dayLabel, lessonSubjectName, topicForLesson, upcomingTopics, useLessonCourses, useToday, bookForLesson } from './today';
 import type { CourseTopic } from './course-data';
 import { LensGroup } from './glass-nav';
+import { askConfirm } from './ui/confirm';
 
 /*
  * Worksheet builder: the teacher ticks ready tasks from any textbook topic
@@ -74,7 +75,7 @@ export function WorksheetBuilder({ school, language }: { school: SchoolData; lan
     const classId = targetClass;
     const className = teachClasses.find((item) => item.id === classId)?.name ?? '';
     const name = title.trim() || (slots && slot ? `§${slot.topic.code} ${slot.topic.title}` : `${t(language, 'Uy vazifasi', 'Домашнее задание', 'Homework')} · ${lessonSubjectName(book.subject, language)}`);
-    if (!window.confirm(t(language, `${className} sinfiga ${picked.length} ta topshiriq yuborilsinmi?`, `Отправить классу ${className}: ${picked.length} заданий?`, `Send ${picked.length} tasks to ${className}?`))) return;
+    if (!await askConfirm(t(language, `${className} sinfiga ${picked.length} ta topshiriq yuborilsinmi?`, `Отправить классу ${className}: ${picked.length} заданий?`, `Send ${picked.length} tasks to ${className}?`))) return;
     setBusy(true); setError(''); setMessage('');
     try {
       const description = picked.map((item, index) => `${index + 1}. ${item.q}`).join('\n\n');

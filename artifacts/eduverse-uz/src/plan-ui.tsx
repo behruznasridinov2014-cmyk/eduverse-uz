@@ -6,6 +6,7 @@ import { AlarmClock, BadgeCheck, Lock, School, Users, Wallet } from 'lucide-reac
 import { LoadingBlock } from './ui/loading';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
+import { askConfirm } from './ui/confirm';
 
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
 
@@ -153,7 +154,7 @@ export function SchoolPlanPanel({ schoolId, language }: { schoolId: string; lang
   }
   async function save() {
     setMessage(''); setError('');
-    if (!window.confirm(t(language, 'Tarifni saqlaysizmi?', 'Сохранить тариф школы?', 'Save the plan?'))) return;
+    if (!await askConfirm(t(language, 'Tarifni saqlaysizmi?', 'Сохранить тариф школы?', 'Save the plan?'))) return;
     try {
       await customFetch(`/api/admin/schools/${schoolId}/plan`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, until: until || undefined }) });
       setMessage(t(language, 'Saqlandi.', 'Тариф сохранён.', 'Saved.'));
@@ -360,7 +361,7 @@ export function SchoolBillingPanel({ schoolId, language }: { schoolId: string; l
           {data.payments.length > 0 && (
             <details className="billing-history">
               <summary>{t(language, 'To‘lovlar tarixi', 'История оплат', 'Payment history')} ({data.payments.length})</summary>
-              <ul>{data.payments.map((item) => <li key={item.id}><span>{item.paidOn.split('-').reverse().join('.')}</span><span>{monthText(item.month, language)}</span><b>{money(item.amount, data.currency)}</b><button type="button" className="btn small" disabled={busy} onClick={() => { if (window.confirm(t(language, 'O‘chirilsinmi?', 'Удалить эту запись?', 'Delete this record?'))) void call(`/payments/${item.id}`, 'DELETE'); }}>×</button></li>)}</ul>
+              <ul>{data.payments.map((item) => <li key={item.id}><span>{item.paidOn.split('-').reverse().join('.')}</span><span>{monthText(item.month, language)}</span><b>{money(item.amount, data.currency)}</b><button type="button" className="btn small" disabled={busy} onClick={async () => { if (await askConfirm(t(language, 'O‘chirilsinmi?', 'Удалить эту запись?', 'Delete this record?'))) void call(`/payments/${item.id}`, 'DELETE'); }}>×</button></li>)}</ul>
             </details>
           )}
         </>

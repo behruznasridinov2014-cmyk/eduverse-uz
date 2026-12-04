@@ -93,6 +93,28 @@
 .home-guide-go{color:var(--text-3)}
 @media (max-width:760px){.home-guide-steps{grid-template-columns:1fr}.content .home-guide{padding:14px}}
 
+/* ---------- UI check, 2 Dec: small fixes found by walking every page of every role ---------- */
+/* Chat: the search field kept its height (the list column squeezed it to 22px). */
+.content .eco-threads .eco-search { flex: 0 0 auto; }
+@media (max-width: 760px) {
+  /* Page title in the top bar: two short lines instead of «Домашние зад…». */
+  .topbar-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; font-size: 15px; overflow-wrap: anywhere; }
+  /* «My class» / «Classes»: the whole name is shown, on two lines if needed. */
+  .content .mc-name { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+  /* Analytics tables: column names wrap, so the table fits the phone instead of cutting words. */
+  .content .eco-table th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .content .eco-table th, .content .eco-table td { padding: 8px 6px; }
+}
+/* Schedule: clock icon next to the time, not on a line of its own. */
+.content .schedule-lesson-time { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
+.content .schedule-lesson-time svg { flex: none; }
+@media (max-width: 760px) {
+  /* Tabs inside a page («Создать школу», «Люди школы»): two short lines instead of «Создать шко…». */
+  .content .glass-tabs:not(.tabbar) .glass-tab-label { white-space: normal; text-align: center; line-height: 1.15; }
+}
+/* «My class» list: numbers readable in the night theme too (were fixed grey). */
+.content .mc-meta { color: var(--text-2); }
+.content .mc-num { color: var(--text-3); }
 /* Medium spacing everywhere (owner, 1 Dec): one gap between blocks, not too tight and not too loose. */
 .content .page-stack, .content .cabinet-pane { gap: 16px; }
 .content .panel > h2:first-child, .content .panel > h3:first-child { margin-top: 0; }
@@ -129,3 +151,38 @@
 .lesson-topic-show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lesson-topic-show h2{margin:0;font-size:1.3rem;flex:1 1 auto}
 .lesson-topic-text>p{margin:0}
+@media (max-width: 760px) {
+  /* Six tabs on the school page: slightly smaller words so «Календарь» fits whole. */
+  .content .cabinet-glass-tabs:has(.glass-tab:nth-child(6)) .glass-tab { font-size: 10px; padding-left: 0; padding-right: 0; letter-spacing: -0.03em; }
+}
+
+/* ---------- Role overviews, 4 Dec ---------- */
+/* Five «Where to start» steps (teacher) stay in one row on a computer. */
+.home-guide-steps:not(.school-path-steps) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+/* A number that opens nothing does not pretend to be a button. */
+.home-stat.is-static, .home-stat.is-static:active { cursor: default; transform: none; }
+.home .stat-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+/* Class teacher's «Мой класс» card */
+.content .home-class { display: grid; gap: 12px; padding: 16px; margin-bottom: 16px; }
+.home-class-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.home-class-head h2 { margin: 0; font-size: 17px; }
+.home-class-head p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; }
+.home-class-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-primary-soft); color: var(--ev-primary); }
+.home-class-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.home-class-fact { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; text-align: left; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .2s; }
+.home-class-fact:hover { border-color: var(--ev-primary-line, var(--ev-primary)); }
+.home-class-fact > svg { margin-top: 2px; }
+.home-class-fact.good > svg { color: #2E8B57; }
+.home-class-fact.warn > svg { color: #C9962F; }
+.home-class-fact span { display: grid; gap: 2px; min-width: 0; }
+.home-class-fact b { font-size: 15px; }
+.home-class-fact small { color: var(--text-2); font-size: 13px; line-height: 1.35; }
+@media (max-width: 560px) {
+  .home-class-head { grid-template-columns: auto 1fr; }
+  .home-class-head .btn { grid-column: 1 / -1; justify-content: center; }
+}
+/* «Are you sure?» window (ui/confirm.tsx) */
+.ev-confirm-text { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; margin: 0; font-size: 15px; line-height: 1.45; }
+.ev-confirm-text svg { color: #C9962F; margin-top: 2px; }
+.ev-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; width: 100%; }
+@media (max-width: 760px) { .ev-confirm-actions .btn { flex: 1 1 0; justify-content: center; } }

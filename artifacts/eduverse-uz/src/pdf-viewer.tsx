@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { ChevronLeft, ChevronRight, Eraser, Highlighter, Maximize2, Minimize2, PenLine, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { customFetch } from '@workspace/api-client-react';
+import { askConfirm } from './ui/confirm';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -297,7 +298,7 @@ export function PdfViewer({ url, title, language = 'English', range, data }: { u
     save(next);
   };
   const undo = () => { if (!strokes.length) return; const next = strokes.slice(0, -1); setStrokes(next); save(next); };
-  const clearPage = () => { if (!strokes.length || !window.confirm(text.clearAsk)) return; setStrokes([]); save([]); };
+  const clearPage = async () => { if (!strokes.length || !await askConfirm(text.clearAsk)) return; setStrokes([]); save([]); };
 
   // A topic opens only its own pages, not the whole book.
   const first = range ? Math.min(range.from, pages || range.from) : 1;

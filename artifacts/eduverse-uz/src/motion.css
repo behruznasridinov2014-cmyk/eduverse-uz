@@ -255,7 +255,9 @@ html[data-theme="night"] .tabbar.glass-tabs {
 .school-calendar .calendar-row.holiday{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto minmax(0,1fr) auto}
 .school-calendar .calendar-sub{margin:16px 0 0;font-size:15px}
 @media (max-width:640px){
-  .school-calendar .calendar-row{grid-template-columns:1fr 1fr}
+  .school-calendar .calendar-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .school-calendar .calendar-row.holiday{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+  .school-calendar .calendar-row .ev-date{min-width:0}
   .school-calendar .calendar-row > b,.school-calendar .calendar-row.holiday > input:first-child{grid-column:1 / -1}
   .school-calendar .calendar-row > span{display:none}
 }
