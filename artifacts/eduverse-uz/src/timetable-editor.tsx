@@ -8,6 +8,7 @@ import { friendlyError } from './errors';
 import { lessonSubjectName } from './today';
 import { TEACHER_SUBJECTS } from './ui/config';
 import { LoadingBlock } from './ui/loading';
+import { askConfirm } from './ui/confirm';
 
 /*
  * Weekly timetable of a school, kept by the director or deputy.
@@ -127,7 +128,7 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
     } catch (requestError) { setError(friendlyError(requestError, language)); } finally { setBusy(false); }
   }
   async function fillDemo() {
-    if (slots.length && !window.confirm(t(language, 'Hozirgi jadval namunaga almashtirilsinmi?', 'Заменить текущее расписание примером?', 'Replace the current timetable with an example?'))) return;
+    if (slots.length && !await askConfirm(t(language, 'Hozirgi jadval namunaga almashtirilsinmi?', 'Заменить текущее расписание примером?', 'Replace the current timetable with an example?'))) return;
     setBusy(true); setError(''); setMessage('');
     try {
       apply(await customFetch<Timetable>(`/api/schools/${schoolId}/timetable/demo`, { method: 'POST' }));
@@ -138,8 +139,8 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
   if (!data) return <section className="panel"><h2><CalendarDays size={16} /> {t(language, 'Dars jadvali', 'Расписание уроков', 'Timetable')}</h2>{error ? <div className="notice" role="alert">{error}</div> : <LoadingBlock language={language} kind="inline" />}</section>;
   const empty = slots.length === 0;
   const editable = data.canEdit && (unlocked || empty);
-  function lock() {
-    if (dirty && !window.confirm(t(language, 'Saqlanmagan o‘zgarishlar bekor qilinsinmi?', 'Отменить несохранённые изменения?', 'Discard unsaved changes?'))) return;
+  async function lock() {
+    if (dirty && !await askConfirm(t(language, 'Saqlanmagan o‘zgarishlar bekor qilinsinmi?', 'Отменить несохранённые изменения?', 'Discard unsaved changes?'))) return;
     if (dirty) load();
     setUnlocked(false); setPasteOpen(false);
   }

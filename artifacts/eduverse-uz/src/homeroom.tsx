@@ -7,6 +7,7 @@ import { Select } from './ui/select';
 import { subjectLabel } from './ui/config';
 import { CredentialCard } from './ui/credentials';
 import './class-setup.css';
+import { askConfirm } from './ui/confirm';
 
 /*
  * «Sinf rahbari» — the class teacher's corner on «Мой класс» (shown only to the class teacher):
@@ -98,7 +99,7 @@ function People({ klass, language, reload }: { klass: HomeClass; language: Langu
   }
 
   async function newPassword(userId: string, who: string) {
-    if (!window.confirm(t(language, `${who} uchun yangi bir martalik parol berilsinmi? Eskisi ishlamaydi.`, `Выдать новый одноразовый пароль: ${who}? Старый перестанет работать.`, `Give ${who} a new one-time password? The old one stops working.`))) return;
+    if (!await askConfirm(t(language, `${who} uchun yangi bir martalik parol berilsinmi? Eskisi ishlamaydi.`, `Выдать новый одноразовый пароль: ${who}? Старый перестанет работать.`, `Give ${who} a new one-time password? The old one stops working.`))) return;
     setError(''); setMessage(''); setCard(null);
     try {
       setCard(await customFetch<Card>(`/api/me/homeroom/${klass.id}/reset-password`, { method: 'POST', ...json({ userId }) }));

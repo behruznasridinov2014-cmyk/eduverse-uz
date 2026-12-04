@@ -155,3 +155,34 @@
   /* Six tabs on the school page: slightly smaller words so «Календарь» fits whole. */
   .content .cabinet-glass-tabs:has(.glass-tab:nth-child(6)) .glass-tab { font-size: 10px; padding-left: 0; padding-right: 0; letter-spacing: -0.03em; }
 }
+
+/* ---------- Role overviews, 4 Dec ---------- */
+/* Five «Where to start» steps (teacher) stay in one row on a computer. */
+.home-guide-steps:not(.school-path-steps) { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+/* A number that opens nothing does not pretend to be a button. */
+.home-stat.is-static, .home-stat.is-static:active { cursor: default; transform: none; }
+.home .stat-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+/* Class teacher's «Мой класс» card */
+.content .home-class { display: grid; gap: 12px; padding: 16px; margin-bottom: 16px; }
+.home-class-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.home-class-head h2 { margin: 0; font-size: 17px; }
+.home-class-head p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; }
+.home-class-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-primary-soft); color: var(--ev-primary); }
+.home-class-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.home-class-fact { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; text-align: left; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: border-color .2s; }
+.home-class-fact:hover { border-color: var(--ev-primary-line, var(--ev-primary)); }
+.home-class-fact > svg { margin-top: 2px; }
+.home-class-fact.good > svg { color: #2E8B57; }
+.home-class-fact.warn > svg { color: #C9962F; }
+.home-class-fact span { display: grid; gap: 2px; min-width: 0; }
+.home-class-fact b { font-size: 15px; }
+.home-class-fact small { color: var(--text-2); font-size: 13px; line-height: 1.35; }
+@media (max-width: 560px) {
+  .home-class-head { grid-template-columns: auto 1fr; }
+  .home-class-head .btn { grid-column: 1 / -1; justify-content: center; }
+}
+/* «Are you sure?» window (ui/confirm.tsx) */
+.ev-confirm-text { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; margin: 0; font-size: 15px; line-height: 1.45; }
+.ev-confirm-text svg { color: #C9962F; margin-top: 2px; }
+.ev-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; width: 100%; }
+@media (max-width: 760px) { .ev-confirm-actions .btn { flex: 1 1 0; justify-content: center; } }

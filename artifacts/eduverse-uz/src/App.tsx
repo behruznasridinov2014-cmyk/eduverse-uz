@@ -39,6 +39,7 @@ import { TimetableEditor } from './timetable-editor';
 import { NAV_ICON, IconJournal, IconPlan, IconHomework, IconClasses, IconTopic } from './nav-icons';
 import { GlassTabs, LensGroup, ThemeSwitch, useSwipeTabs, useTheme } from './glass-nav';
 import { NotificationsBell, StatsSection } from './account';
+import { HomeClassCard } from './home-class';
 import { AnnouncementsPanel, AttendanceSummary, GradeJournal } from './extras';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { useSchoolData, type SchoolData } from './school-data';
@@ -60,6 +61,7 @@ import {
   Wifi, X, ZoomIn, ZoomOut,
   Atom, BarChart3, BookMarked, CalendarClock, FlaskConical, ListChecks, MessageCircle, Wallet, CalendarCheck2, LayoutDashboard, MonitorPlay, NotebookPen, PenTool, School, UserRound,
 } from 'lucide-react';
+import { askConfirm } from './ui/confirm';
 const PdfViewer = lazy(() => import("./pdf-viewer").then((m) => ({ default: m.PdfViewer })));
 // Big pages load only when opened, so the first screen (sign-in, overview) appears faster.
 const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default: m.LessonRoomPage })));
@@ -420,6 +422,7 @@ function RoleOverviewPage({user,school,language,onOpen}:{user:User;school:School
    ?<SchoolSetupPath schoolId={membership.schoolId} language={language} hideWhenDone onOpen={target=>onOpen(target==='schedule'?'/schedule':`/school?tab=${target}`)}/>
    :<HomeGuide userId={user.id} role={user.role} language={language} onOpen={onOpen}/>}
   <HomeStats role={user.role} schoolId={membership?.schoolId} language={language} onOpen={onOpen}/>
+  {user.role==='teacher'&&<HomeClassCard language={language} onOpen={onOpen}/>}
   {['teacher','student','parent','school_director','school_admin'].includes(user.role)&&<TodayLessons language={language} onOpen={onOpen} role={user.role}/>}
   {rest.length>0&&<>
    <h2 className="home-section-title">{language==='Uzbek'?'Bo‘limlar':language==='Русский'?'Разделы':'Sections'}</h2>
@@ -435,8 +438,8 @@ function RoleOverviewPage({user,school,language,onOpen}:{user:User;school:School
   {['platform_superadmin','education_admin','ministry_admin'].includes(user.role)&&<PlansOverview language={language} onOpenSchool={()=>onOpen('/admin')}/>}
   {school.status==='ready'&&<AnnouncementsPanel school={school} user={user} language={language}/>}
   {user.role==='student'&&<RepeatToday language={language}/>}
-  {user.role==='student'&&<StudentPulse language={language} onOpen={onOpen}/>}
-  {user.role==='teacher'&&<><h2 className="home-section-title">{language==='Uzbek'?'Mening statistikam':language==='Русский'?'Моя статистика':'My statistics'}</h2><StatsSection language={language}/></>}
+  {user.role==='student'&&<StudentPulse language={language} onOpen={onOpen} assignments={school.assignments}/>}
+  {user.role==='teacher'&&<><h2 className="home-section-title">{language==='Uzbek'?'Mening statistikam':language==='Русский'?'Моя статистика':'My statistics'}</h2><StatsSection language={language} onOpen={onOpen}/></>}
   {school.status==='ready'&&!school.hasMembership&&!['platform_superadmin','education_admin','ministry_admin'].includes(user.role)&&<div className="notice"><Info size={16}/><span>{language==='Uzbek'?'Hisobingiz hali maktabga biriktirilmagan. Maktab administratoriga murojaat qiling.':language==='Русский'?'Аккаунт ещё не привязан к школе. Обратитесь к администратору школы.':'Your account is not linked to a school yet. Contact the school administrator.'}</span></div>}
  </section>
 }
@@ -504,7 +507,7 @@ function BoardPage(){
   function move(e:React.PointerEvent<HTMLCanvasElement>){if(!drawing.current)return;const c=getCanvas(),ctx=c?.getContext('2d');if(!c||!ctx)return;const p=point(e);if((tool==='line'||tool==='shape')&&shapeStart.current&&shapeBase.current){const origin=shapeStart.current;ctx.putImageData(shapeBase.current,0,0);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();if(tool==='line'){ctx.moveTo(origin.x,origin.y);ctx.lineTo(p.x,p.y);ctx.stroke()}else{ctx.strokeRect(origin.x,origin.y,p.x-origin.x,p.y-origin.y)}return}if(!last.current)return;ctx.beginPath();ctx.moveTo(last.current.x,last.current.y);ctx.lineTo(p.x,p.y);ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=tool==='eraser'?'#ffffff':tool==='highlighter'?`${color}65`:color;ctx.lineWidth=tool==='eraser'?width*5:tool==='highlighter'?width*5:width;ctx.stroke();last.current=p}
   function stop(){drawing.current=false;last.current=null;shapeStart.current=null;shapeBase.current=null;const c=getCanvas();if(c)setSaved(c.toDataURL())}
   function restore(stack:string[],setter:(v:string[])=>void,target:string[],targetSet:(v:string[])=>void){const c=getCanvas(),ctx=c?.getContext('2d');if(!c||!ctx||!stack.length)return;targetSet([...target,c.toDataURL()]);const im=new Image();im.onload=()=>{ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0);setSaved(c.toDataURL())};im.src=stack[stack.length-1];setter(stack.slice(0,-1))}
-  function clear(){if(!window.confirm('Clear this board?'))return;snapshot();const c=getCanvas(),ctx=c?.getContext('2d');if(c&&ctx){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);setSaved(c.toDataURL())}}
+  async function clear(){if(!await askConfirm('Clear this board?'))return;snapshot();const c=getCanvas(),ctx=c?.getContext('2d');if(c&&ctx){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);setSaved(c.toDataURL())}}
  function save(){const c=getCanvas();if(c){setSaved(c.toDataURL());window.setTimeout(()=>alert('Board saved on this device.'),10)}}
   const tools:[string,typeof Pen][]=[['pen',Pen],['highlighter',Highlighter],['eraser',Eraser],['text',FileText],['line',Minus],['shape',Shapes]];
   return <><PageHeading eyebrow="Teaching workspace" title="Interactive board" subtitle="Touch and mouse drawing · saved locally on this device"><button className={`btn ${presenting?'subtle':''}`} onClick={()=>setPresenting(!presenting)}><Presentation/> {presenting?'Exit presentation':'Presentation mode'}</button><button className="btn" onClick={()=>{if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}}><Monitor/> Fullscreen</button><button className="btn primary" onClick={save}><Save/> Save board</button></PageHeading>

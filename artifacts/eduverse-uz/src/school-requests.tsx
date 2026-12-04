@@ -12,6 +12,7 @@ import { CredentialList } from './ui/credentials';
 import { compressImage } from './homework';
 import { Modal } from './ui/modal';
 import { LensRow } from './glass-nav';
+import { askConfirm } from './ui/confirm';
 
 /*
  * People of a school:
@@ -175,7 +176,7 @@ export function SchoolPeoplePanel({ schoolId, language, mode, onChanged }: { sch
     const question = mode === 'owner'
       ? t(language, `${person.name}: ${verb}. Tasdiqlaysizmi?`, `${person.name}: ${verb}. Подтверждаете?`, `${person.name}: ${verb}. Confirm?`)
       : t(language, `${person.name}: ${verb}. Tasdiqlaysizmi?`, `${person.name}: ${verb}. Подтверждаете?`, `${person.name}: ${verb}. Confirm?`);
-    if (!window.confirm(question)) return;
+    if (!await askConfirm(question)) return;
     const body: Record<string, unknown> = { kind, reason: reason.trim(), userId: person.id };
     if (kind === 'edit') {
       if (edit.name.trim() && edit.name.trim() !== person.name) body.name = edit.name.trim();
@@ -613,7 +614,7 @@ export function OwnerRequestsPanel({ language }: { language: Language }) {
       const answer = window.prompt(t(language, 'Rad etish sababi (maktab ko‘radi):', 'Причина отказа (школа увидит):', 'Reason (the school will see it):'));
       if (answer === null) return;
       note = answer;
-    } else if (!window.confirm(t(language, `Tasdiqlaysizmi? ${request.schoolName}: ${label(language, KIND_TEXT[request.kind], request.kind)} — ${describeRequest(language, request)}`, `Подтвердить? ${request.schoolName}: ${label(language, KIND_TEXT[request.kind], request.kind)} — ${describeRequest(language, request)}`, `Approve? ${request.schoolName}: ${describeRequest(language, request)}`))) {
+    } else if (!await askConfirm(t(language, `Tasdiqlaysizmi? ${request.schoolName}: ${label(language, KIND_TEXT[request.kind], request.kind)} — ${describeRequest(language, request)}`, `Подтвердить? ${request.schoolName}: ${label(language, KIND_TEXT[request.kind], request.kind)} — ${describeRequest(language, request)}`, `Approve? ${request.schoolName}: ${describeRequest(language, request)}`))) {
       return;
     }
     setBusy(request.id); setError('');

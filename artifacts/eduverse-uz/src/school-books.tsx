@@ -6,6 +6,7 @@ import { Select } from './ui/select';
 import { TEACHER_SUBJECTS } from './ui/config';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
+import { askConfirm } from './ui/confirm';
 
 const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -177,7 +178,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
   const editable = manage && canManage;
   if (!editable && books.length === 0) return null;
   async function remove(book: SchoolBook) {
-    if (!window.confirm(t(language, `«${book.title}» o‘chirilsinmi?`, `Удалить «${book.title}»?`, `Delete “${book.title}”?`))) return;
+    if (!await askConfirm(t(language, `«${book.title}» o‘chirilsinmi?`, `Удалить «${book.title}»?`, `Delete “${book.title}”?`))) return;
     await customFetch(`/api/schools/${schoolId}/books/${book.id}`, { method: 'DELETE' }).catch(() => {});
     void reload();
   }

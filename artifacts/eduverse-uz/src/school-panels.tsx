@@ -65,6 +65,7 @@ import {
   type Language,
   type SchoolData,
 } from './school-data';
+import { askConfirm } from './ui/confirm';
 import { HomeworkAiCheck, PhotoPicker, SignaturePad, SignatureStamp, SubmissionPhotos, honestCode, photoMetaFor } from './homework';
 import { MARKS, markBand, markOf, scoreOf } from './marks';
 import { COURSE, pdfPageOf } from './course-data';
@@ -742,7 +743,7 @@ export function ServerTeachingPanel({
   }
 
   async function removeAssignment(assignment: AssignmentSummary) {
-    if (!window.confirm(t(
+    if (!await askConfirm(t(
       language,
       `Delete “${assignment.title}”? Submissions for it will also be removed.`,
       `Удалить «${assignment.title}»? Работы по нему тоже будут удалены.`,
@@ -1060,7 +1061,7 @@ export function ServerSchoolOverview({
   const [resetError, setResetError] = useState('');
   async function resetPassword(member: SchoolMember) {
     if (!activeSchoolId) return;
-    if (!window.confirm(t(language, `Give ${member.username} a new one-time password? The old one stops working.`, `Выдать новый одноразовый пароль: ${member.username}? Старый перестанет работать.`, `${member.username} uchun yangi bir martalik parol berilsinmi? Eskisi ishlamaydi.`))) return;
+    if (!await askConfirm(t(language, `Give ${member.username} a new one-time password? The old one stops working.`, `Выдать новый одноразовый пароль: ${member.username}? Старый перестанет работать.`, `${member.username} uchun yangi bir martalik parol berilsinmi? Eskisi ishlamaydi.`))) return;
     setResetError('');
     try {
       const result = await customFetch<{ name: string; login: string; password: string }>(`/api/schools/${activeSchoolId}/members/${member.userId}/reset-password`, { method: 'POST' });

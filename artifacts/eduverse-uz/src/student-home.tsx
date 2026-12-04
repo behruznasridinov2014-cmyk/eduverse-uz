@@ -7,6 +7,7 @@ import { Modal } from './ui/modal';
 import { lessonSubjectName, openLessonPreview, type TodayLesson } from './today';
 import { weekTopics, withinDays, type ClassCourse, type Week } from './schedule';
 import type { CourseTopic } from './course-data';
+import { markOf } from './marks';
 
 const t = (language: Language, uz: string, ru: string, en: string) =>
   language === 'Русский' ? ru : language === 'English' ? en : uz;
@@ -20,8 +21,16 @@ const shortDate = (date: string) => date.slice(5).split('-').reverse().join('.')
  * The pupil's overview: the average mark with its trend, attendance, the subjects at a glance
  * (details open in a window) and the topics of the next days to study ahead.
  */
-export function StudentPulse({ language, onOpen }: { language: Language; onOpen: (path: string) => void }) {
-  const [marks, setMarks] = useState<Mark[] | null>(null);
+type Homework = { subject: string; dueAt?: string | null; createdAt: string; mySubmission?: { score?: number | null } | null };
+const NO_HOMEWORK: Homework[] = [];
+
+export function StudentPulse({ language, onOpen, assignments = NO_HOMEWORK }: { language: Language; onOpen: (path: string) => void; assignments?: Homework[] }) {
+  const homework = useMemo<Mark[]>(() => assignments.flatMap((item) => typeof item.mySubmission?.score === 'number'
+    ? [{ subject: item.subject, date: (item.dueAt ?? item.createdAt).slice(0, 10), mark: markOf(item.mySubmission.score), absent: false }] : []), [assignments]);
+  const [journal, setMarks] = useState<Mark[] | null>(null);
+  // Checked homework counts too, as on «Мои оценки»; behaviour marks are not part of the average.
+  const subjectOf = (item: Mark) => lessonSubjectName(item.subject.replace(/^(homework|behavior):/, ''), language);
+  const marks = useMemo(() => (journal ? [...journal.filter((item) => !item.subject.startsWith('behavior:')), ...homework] : null), [journal, homework]);
   const [attendance, setAttendance] = useState<{ total: number; present: number; late: number } | null>(null);
   const [subject, setSubject] = useState<string | null>(null);
   useEffect(() => {
@@ -36,16 +45,16 @@ export function StudentPulse({ language, onOpen }: { language: Language; onOpen:
     const last = avg(inDays(0, 30));
     const before = avg(inDays(30, 60));
     const bySubject = new Map<string, number[]>();
-    for (const item of graded) bySubject.set(item.subject, [...(bySubject.get(item.subject) ?? []), item.mark!]);
+    for (const item of graded) bySubject.set(subjectOf(item), [...(bySubject.get(subjectOf(item)) ?? []), item.mark!]);
     const subjects = [...bySubject.entries()].map(([key, values]) => ({ key, average: avg(values)!, count: values.length })).sort((a, b) => b.average - a.average);
     const absences = marks.filter((item) => item.absent).length;
     const fives = graded.filter((item) => item.mark! >= 9).length;
     return { last: last ?? avg(graded.map((item) => item.mark!)), before, subjects, absences, fives, count: graded.length };
-  }, [marks]);
+  }, [marks]); // eslint-disable-line react-hooks/exhaustive-deps
   const attendancePercent = attendance && attendance.total ? Math.round(((attendance.present + attendance.late) / attendance.total) * 100) : stats ? Math.max(0, 100 - stats.absences * 2) : null;
   const trend = stats?.last != null && stats.before != null ? Math.round((stats.last - stats.before) * 10) / 10 : null;
   const ring = Math.min(100, Math.max(0, ((stats?.last ?? 0) / 10) * 100));
-  const detail = subject ? (marks ?? []).filter((item) => item.subject === subject) : [];
+  const detail = subject ? (marks ?? []).filter((item) => subjectOf(item) === subject).sort((a, b) => b.date.localeCompare(a.date)) : [];
 
   return (
     <section className="pulse" aria-label={t(language, 'Mening o‘qishim', 'Моя учёба', 'My learning')}>
@@ -69,7 +78,7 @@ export function StudentPulse({ language, onOpen }: { language: Language; onOpen:
         <div className="pulse-subjects">
           {stats.subjects.map((item) => (
             <button type="button" key={item.key} className="pulse-subject" onClick={() => setSubject(item.key)}>
-              <span>{lessonSubjectName(item.key, language)}</span>
+              <span>{item.key}</span>
               <i style={{ width: `${Math.min(100, item.average * 10)}%` }} />
               <b>{item.average}</b>
             </button>
@@ -77,7 +86,7 @@ export function StudentPulse({ language, onOpen }: { language: Language; onOpen:
         </div>
       )}
       {subject && (
-        <Modal title={lessonSubjectName(subject, language)} onClose={() => setSubject(null)}>
+        <Modal title={subject} onClose={() => setSubject(null)}>
           <ul className="pulse-marks">
             {detail.slice(0, 30).map((item, index) => (
               <li key={`${item.date}-${index}`}><span className="muted">{shortDate(item.date)}</span><b className={item.absent ? 'is-absent' : ''}>{item.absent ? t(language, 'yo‘q', 'нб', 'abs') : item.mark}</b>{item.comment && <small className="muted">{item.comment}</small>}</li>

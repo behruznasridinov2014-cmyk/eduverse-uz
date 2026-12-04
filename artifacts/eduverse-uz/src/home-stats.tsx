@@ -70,9 +70,9 @@ async function schoolTiles(language: AppLanguage, schoolId: string): Promise<Til
   return [
     { icon: <CalendarCheck2 size={16} />, label: t(language, 'Davomat (hafta)', 'Посещаемость за неделю', 'Attendance (week)'), value: totals.attendancePercent !== null ? `${totals.attendancePercent}%` : '—', tone: totals.attendancePercent === null ? '' : totals.attendancePercent >= 90 ? 'good' : 'warn', path: '/analytics' },
     { icon: <Ban size={16} />, label: t(language, 'Bugun yo‘q', 'Сегодня отсутствуют', 'Absent today'), value: String(totals.absentToday), path: '/attendance' },
-    { icon: <GraduationCap size={16} />, label: t(language, 'O‘rtacha baho', 'Средняя оценка', 'Average mark'), value: totals.average !== null ? totals.average.toFixed(1) : '—', path: '/analytics' },
+    { icon: <GraduationCap size={16} />, label: totals.average !== null ? t(language, 'O‘rtacha baho (jurnal)', 'Средняя оценка в журнале', 'Average mark (journal)') : t(language, 'Jurnalda hali baho yo‘q', 'В журнале пока нет оценок', 'No marks in the journal yet'), value: totals.average !== null ? totals.average.toFixed(1) : '—', path: '/analytics' },
     { icon: <ClipboardCheck size={16} />, label: t(language, 'Tekshirilmagan ishlar', 'Не проверено работ', 'Unchecked work'), value: String(totals.unchecked), tone: totals.unchecked > 20 ? 'warn' : '', path: '/analytics' },
-    { icon: <AlertTriangle size={16} />, label: t(language, 'E’tibor kerak', 'Требуют внимания', 'Need attention'), value: String(totals.needAttention), tone: totals.needAttention ? 'bad' : 'good', path: '/analytics' },
+    { icon: <AlertTriangle size={16} />, label: t(language, 'O‘quvchiga e’tibor kerak', 'Учеников требуют внимания', 'Pupils need attention'), value: String(totals.needAttention), tone: totals.needAttention ? 'bad' : 'good', path: '/analytics' },
   ];
 }
 
