@@ -120,7 +120,7 @@ export function BoardControls({ classId, topic, stage, language, live, content, 
           <MonitorPlay size={16} />
           <span>
             {on
-              ? <>{t(language, 'Sinf ko‘rmoqda', 'Класс видит', 'The class sees')}: <b>{state!.stage === 2 ? t(language, 'sizni tinglaydi', 'слушает вас', 'listening to you') : state!.stage === 3 ? '3D' : state!.stage === 5 ? t(language, 'test', 'тест', 'the test') : state!.stage === 7 ? t(language, 'uy vazifasi', 'домашку', 'homework') : '…'}</b><span className="ls-live-dot">{t(language, 'jonli', 'идёт', 'live')}</span></>
+              ? <><span className="ls-board-now">{t(language, 'Sinf ko‘rmoqda', 'Класс видит', 'The class sees')}: <b>{state!.stage === 2 ? t(language, 'sizni tinglaydi', 'слушает вас', 'listening to you') : state!.stage === 3 ? '3D' : state!.stage === 5 ? t(language, 'test', 'тест', 'the test') : state!.stage === 7 ? t(language, 'uy vazifasi', 'домашку', 'homework') : '…'}</b></span><span className="ls-live-dot">{t(language, 'jonli', 'идёт', 'live')}</span></>
               : t(language, 'Sinf ekranlari o‘chiq', 'Экраны класса выключены', 'The class screens are off')}
           </span>
         </span>

@@ -222,3 +222,12 @@ html[data-theme="night"] .ev-field-hint { color: #F08A98; }
 html[data-theme="night"] .ai-made-label.is-yes { color: #FF9AA8; }
 html[data-theme="night"] .ai-made-label.is-maybe { color: #F3C26B; }
 html[data-theme="night"] .ai-made-label.is-no { color: #7FD9AE; }
+.ev-field-hint { text-transform: none; letter-spacing: normal; }
+.auth-header .auth-home-link { white-space: nowrap; }
+@media (max-width: 480px) {
+  .auth-header .auth-home-link { padding: 7px 10px; font-size: 12px !important; }
+  .auth-header .auth-brand small { display: none; }
+  .auth-header .auth-brand > span:not(.auth-brand-mark) { display: none; }
+  .auth-header .auth-header-actions { gap: 8px; }
+}
+html[data-theme="night"] .ev-file { background: rgba(255, 255, 255, 0.04); border-color: rgba(217, 154, 82, 0.45); }

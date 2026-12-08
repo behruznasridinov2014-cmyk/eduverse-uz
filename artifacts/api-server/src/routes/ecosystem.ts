@@ -430,7 +430,7 @@ router.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("pare
 });
 
 // Voice messages and round video notes, like in Telegram: up to 2 minutes of voice, 1 minute of video.
-const MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime)(;codecs=[\w.,"-]+)?;base64$/;
+const MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime|x-matroska)(;codecs=[\w.,"-]+)?;base64$/;
 const MEDIA_MAX = 3_000_000; // characters of base64 (~2.2 MB)
 
 router.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
@@ -441,7 +441,8 @@ router.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("par
   const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
   const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
   const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
-  const comma = media.indexOf(",");
+  const marker = media.indexOf(";base64,");
+  const comma = marker > 0 ? marker + 7 : -1;
   const head = comma > 0 ? media.slice(0, comma) : "";
   if (kind !== "text" && (media.length > MEDIA_MAX || !MEDIA_HEAD.test(head) || !head.startsWith(kind === "voice" ? "data:audio/" : "data:video/") || !/^[A-Za-z0-9+/=]+$/.test(media.slice(comma + 1)))) {
     res.status(400).json({ error: kind === "voice" ? "The voice message is too long or broken." : "The video is too long or broken." });

@@ -149,7 +149,7 @@ export function MediaRecorderBar({ language, disabled, onSend }: { language: Lan
         setKind(null); setSeconds(0);
         if (!sendOnStop.current) return;
         if (blob.size > 2_200_000) { setError(t(language, 'Juda uzun. Qisqaroq yozing.', 'Слишком длинно. Запишите короче.', 'Too long. Record a shorter one.')); return; }
-        void toDataUrl(blob).then((data) => onSend(next, data.replace(/;codecs=[^;,]*(?=;base64)/, ''), duration)).catch(() => setError(t(language, 'Yuborilmadi.', 'Не отправилось.', 'Not sent.')));
+        void toDataUrl(blob).then((data) => onSend(next, data.replace(/;codecs=[^;]*?(?=;base64,)/, ''), duration)).catch(() => setError(t(language, 'Yuborilmadi.', 'Не отправилось.', 'Not sent.')));
       };
       recorder.current = rec;
       started.current = Date.now();

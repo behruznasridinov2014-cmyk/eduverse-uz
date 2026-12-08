@@ -581,3 +581,4 @@ html[data-theme="night"] .role-flash-card.is-flipped { background: rgba(217, 180
 .listen-teacher-icon { font-size: 2.2rem; }
 .listen-teacher h3 { margin: 0; }
 .listen-teacher p { margin: 0; max-width: 46ch; color: var(--text-2, var(--text)); }
+.ls-board-now { display: inline; font-weight: 600; } .ls-board-now b { color: var(--ev-primary); }
