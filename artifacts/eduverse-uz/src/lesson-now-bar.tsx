@@ -3,6 +3,7 @@ import type { User } from '@workspace/api-client-react';
 import type { Language } from './school-data';
 import { bookForLesson, lessonSubjectName, rememberLessonFor3D, statusOf, timeText, topicForLesson, useLessonCourses, useToday } from './today';
 
+import { requestClass3D } from './class-3d';
 const t = (language: Language, uz: string, ru: string, en: string) =>
   language === 'Русский' ? ru : language === 'English' ? en : uz;
 
@@ -33,7 +34,9 @@ export function LessonNowBar({ user, language, path, onOpen }: { user: User; lan
       <span className="lesson-now-actions">
         <button type="button" className="btn small primary" onClick={() => onOpen('/course')}><BookOpen size={14} /> {t(language, 'Dars', 'Урок', 'Lesson')}</button>
         {teacher && <button type="button" className="btn small" onClick={() => onOpen('/attendance')}><CalendarCheck2 size={14} /> {t(language, 'Davomat', 'Давомат', 'Attendance')}</button>}
-        {bookForLesson(current) && <button type="button" className="btn small" onClick={() => { rememberLessonFor3D(current); onOpen('/lab'); }}><Box size={14} /> 3D</button>}
+        {bookForLesson(current) && (teacher && topic
+          ? <button type="button" className="btn small" onClick={() => { requestClass3D(topic.key); onOpen('/course'); }}><Box size={14} /> {t(language, '3D sinfga', '3D классу', '3D for the class')}</button>
+          : <button type="button" className="btn small" onClick={() => { rememberLessonFor3D(current); onOpen('/lab'); }}><Box size={14} /> 3D</button>)}
       </span>
     </div>
   );

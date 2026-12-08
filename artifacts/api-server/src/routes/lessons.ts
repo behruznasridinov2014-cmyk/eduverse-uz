@@ -7,6 +7,7 @@ import {
   lessonContentTable,
   lessonLiveAnswersTable,
   lessonLiveAsksTable,
+  lessonLiveOpenedTable,
   lessonLivePresenceTable,
   lessonLiveTable,
   lessonStageProgressTable,
@@ -376,7 +377,17 @@ router.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole), liv
       .catch(() => {});
   }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json(await liveView(classId, access.edit, viewer.id));
+  // How far the teacher has opened this topic for the class (the pupil cannot skip ahead).
+  const topicKey = typeof req.query.topic === "string" && TOPIC_RE.test(req.query.topic) ? req.query.topic : "";
+  const view = await liveView(classId, access.edit, viewer.id);
+  let opened = 0;
+  if (topicKey) {
+    const [row] = await db.select({ stage: lessonLiveOpenedTable.stage }).from(lessonLiveOpenedTable)
+      .where(and(eq(lessonLiveOpenedTable.classId, classId), eq(lessonLiveOpenedTable.topicKey, topicKey))).limit(1)
+      .catch(() => [] as Array<{ stage: number }>);
+    opened = row?.stage ?? 0;
+  }
+  res.json({ ...view, opened });
 });
 
 router.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles), liveLimiter, async (req, res) => {
@@ -395,6 +406,14 @@ router.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles), li
   const values = { teacherId: viewer.id, topicKey, stage, question, reveal: body.reveal === true, active: body.active !== false, updatedAt: new Date() };
   await db.insert(lessonLiveTable).values({ classId, ...values })
     .onConflictDoUpdate({ target: lessonLiveTable.classId, set: values });
+  if (values.active) {
+    await db.insert(lessonLiveOpenedTable).values({ classId, topicKey, stage, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [lessonLiveOpenedTable.classId, lessonLiveOpenedTable.topicKey],
+        set: { stage: sql`GREATEST(${lessonLiveOpenedTable.stage}, ${stage})`, updatedAt: new Date() },
+      })
+      .catch(() => {});
+  }
   res.json(await liveView(classId, true, viewer.id));
 });
 

@@ -76,9 +76,9 @@ export function GoogleLinkPanel({ language }: { language: AppLanguage }) {
     <section className="panel google-link">
       <h2><GoogleMark /> {t(language, 'Google orqali kirish', 'Вход через Google', 'Sign in with Google')}</h2>
       <p className="muted">{t(language,
-        'Bog‘lasangiz, parolsiz Google tugmasi bilan kirasiz. Hisobni o‘g‘irlashsa, Google orqali qaytarasiz va barcha qurilmalar uziladi.',
-        'Привяжите свой Google-аккаунт: вход одной кнопкой, а если аккаунт украдут — вернёте его через Google, и все чужие устройства отключатся. Пароль от Google EDUVERSE не видит.',
-        'Link your Google account and sign in with one button. EDUVERSE never sees your Google password.')}</p>
+        'Bitta tugma bilan kirish. Hisobni o‘g‘irlashsa — Google orqali qaytarasiz.',
+        'Вход одной кнопкой. Если аккаунт украдут — вернёте его через Google.',
+        'Sign in with one button. If the account is stolen, get it back with Google.')}</p>
       {reason === 'recovered' && <div className="notice success">{t(language, 'Hisob qaytarildi: barcha qurilmalardan chiqildi. Endi yangi parol qo‘ying.', 'Аккаунт возвращён: все устройства отключены. Теперь поставьте новый пароль.', 'Account recovered: all devices signed out. Now set a new password.')}</div>}
       {reason === 'linked' && status.linkedEmail && <div className="notice success">✓ {t(language, 'Google bog‘landi. Endi Google tugmasi bilan kirishingiz mumkin.', 'Google-аккаунт привязан. Теперь можно входить кнопкой Google.', 'Google linked. You can now sign in with Google.')}</div>}
       {reason === 'taken' && <div className="notice">{t(language, 'Bu Google boshqa hisobga bog‘langan.', 'Этот Google-аккаунт уже привязан к другому пользователю.', 'This Google account is linked to someone else.')}</div>}

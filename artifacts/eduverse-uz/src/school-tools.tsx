@@ -399,7 +399,7 @@ export function PasswordChange({ language, mustChange = false }: { language: Lan
             ? t(language, 'Hisob tiklandi: barcha qurilmalardan chiqildi. Yangi parol qo‘ying.', 'Доступ восстановлен: выполнен выход на всех устройствах. Поставьте новый пароль.', 'Access recovered: every device was signed out. Set a new password.')
             : mustChange
             ? t(language, 'Maktab bergan vaqtinchalik parolni o‘zingizning parolingizga almashtiring.', 'Замените временный пароль от школы на свой.', 'Replace the temporary password from the school with your own.')
-            : t(language, 'Ism va login maktab tomonidan belgilanadi, parolni o‘zingiz o‘zgartirasiz.', 'Имя и логин задаёт школа, пароль вы меняете сами.', 'The school sets your name and login; you change the password.')}</p>
+            : t(language, 'Parolni o‘zingiz o‘zgartirasiz.', 'Пароль вы меняете сами.', 'You change your password yourself.')}</p>
         </div>
         {!open && <button type="button" className="btn" onClick={() => { setOpen(true); setMessage(''); }}>{t(language, 'Parolni o‘zgartirish', 'Сменить пароль', 'Change password')}</button>}
       </div>

@@ -6,6 +6,7 @@ import { Select } from './ui/select';
 import { TEACHER_SUBJECTS } from './ui/config';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
+import { FilePick } from './ui/file-pick';
 
 const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -152,7 +153,7 @@ function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: 
           </Select>
         </label>
         {mode === 'file'
-          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><input ref={input} className="input" type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+          ? <div className="wide school-book-file"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><FilePick ref={input} accept="application/pdf,.pdf" file={file} onPick={setFile} title={t(language, 'PDF faylni tanlang', 'Выберите PDF-файл', 'Choose a PDF file')} hint={t(language, 'Bosing yoki faylni shu yerga tashlang', 'Нажмите или перетащите файл сюда', 'Tap or drop the file here')} /></div>
           : <label className="wide"><span>{t(language, 'Havola (Google Disk va boshqalar)', 'Ссылка (Google Диск и др.)', 'Link (Google Drive etc.)')}</span><input className="input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></label>}
       </div>
       {error && <div className="notice" role="alert">{error}</div>}

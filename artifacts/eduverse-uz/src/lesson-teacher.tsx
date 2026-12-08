@@ -33,7 +33,11 @@ export type LiveState = {
   online?: Array<{ id: string; name: string }>;
   asks?: Array<{ id: string; name: string; text: string; createdAt: string }>;
 };
-export type LiveHook = { state: LiveState | null; refresh: () => void; set: (state: LiveState | null) => void };
+export type LiveHook = {
+  state: LiveState | null; refresh: () => void; set: (state: LiveState | null) => void;
+  /** how far the teacher has opened this topic for the class: 3 = 3D, 5 = test, 7 = lesson over (0 = not yet) */
+  opened: number; loaded: boolean;
+};
 
 /** The same question may come from the topic and from the teacher's own list: show it once. */
 function uniqueByPrompt<T extends { key: string; prompt: string }>(items: T[]): T[] {
@@ -46,26 +50,35 @@ function uniqueByPrompt<T extends { key: string; prompt: string }>(items: T[]): 
   });
 }
 
-export function useLive(classId: string | null, enabled: boolean): LiveHook {
+export function useLive(classId: string | null, enabled: boolean, topicKey?: string): LiveHook {
   const [state, setState] = useState<LiveState | null>(null);
+  const [opened, setOpened] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const refresh = useCallback(() => {
     if (!classId || !enabled) return;
-    void customFetch<{ live: LiveState | null }>(`/api/classes/${classId}/live`, { method: 'GET' })
-      .then((response) => setState(response.live))
-      .catch(() => {});
-  }, [classId, enabled]);
+    const query = topicKey ? `?topic=${encodeURIComponent(topicKey)}` : '';
+    void customFetch<{ live: LiveState | null; opened?: number }>(`/api/classes/${classId}/live${query}`, { method: 'GET' })
+      .then((response) => { setState(response.live); setOpened(Number(response.opened) || 0); setLoaded(true); })
+      .catch(() => setLoaded(true));
+  }, [classId, enabled, topicKey]);
   useEffect(() => {
     refresh();
     if (!classId || !enabled) return;
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 3500);
     return () => window.clearInterval(timer);
   }, [refresh, classId, enabled]);
-  return { state, refresh, set: setState };
+  const set = useCallback((next: LiveState | null) => {
+    setState(next);
+    if (next && next.topicKey === topicKey) setOpened((value) => Math.max(value, next.stage));
+  }, [topicKey]);
+  return { state, refresh, set, opened, loaded };
 }
+
+export { requestClass3D, takeClass3D, START_3D_EVENT } from './class-3d';
 
 type BoardQuestion = { key: string; prompt: string; choices: string[]; correct: number };
 
-export function BoardControls({ classId, topic, stage, language, live, content }: { classId: string; topic: CourseTopic; stage: number; language: Language; live: LiveHook; content: LessonContent | null }) {
+export function BoardControls({ classId, topic, stage, language, live, content, autoOn = 0 }: { classId: string; topic: CourseTopic; stage: number; language: Language; live: LiveHook; content: LessonContent | null; autoOn?: number }) {
   const on = Boolean(live.state && live.state.topicKey === topic.key);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -97,6 +110,8 @@ export function BoardControls({ classId, topic, stage, language, live, content }
   }, [classId, topic.key, stage, live, language]);
   // The board follows the teacher's stage.
   useEffect(() => { if (on && live.state!.stage !== stage) void put({ stage, question: live.state!.question, reveal: live.state!.reveal }); }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // «Open 3D for the class», «Start the test»: the teacher's buttons turn the board on by themselves.
+  useEffect(() => { if (autoOn > 0 && !on) void put({ stage, question: null }); }, [autoOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = on ? live.state! : null;
   return (
     <section className={`ls-board ${on ? 'on' : ''}`}>
@@ -104,7 +119,9 @@ export function BoardControls({ classId, topic, stage, language, live, content }
         <span className="ls-board-title">
           <MonitorPlay size={16} />
           <span>
-            {t(language, 'Sinf bilan birga', 'Урок вместе с классом', 'Together with the class')}{on && <span className="ls-live-dot">{t(language, 'yoqilgan', 'идёт', 'on')}</span>}
+            {on
+              ? <>{t(language, 'Sinf ko‘rmoqda', 'Класс видит', 'The class sees')}: <b>{state!.stage === 2 ? t(language, 'sizni tinglaydi', 'слушает вас', 'listening to you') : state!.stage === 3 ? '3D' : state!.stage === 5 ? t(language, 'test', 'тест', 'the test') : state!.stage === 7 ? t(language, 'uy vazifasi', 'домашку', 'homework') : '…'}</b><span className="ls-live-dot">{t(language, 'jonli', 'идёт', 'live')}</span></>
+              : t(language, 'Sinf ekranlari o‘chiq', 'Экраны класса выключены', 'The class screens are off')}
           </span>
         </span>
         {on

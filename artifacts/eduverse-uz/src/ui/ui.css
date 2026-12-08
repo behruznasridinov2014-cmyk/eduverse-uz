@@ -156,3 +156,56 @@ html[data-theme="night"] .pay-banner.is-late { background: rgba(192, 57, 43, 0.1
   .pay-banner div { flex: 1 1 calc(100% - 40px); }
   .pay-banner div span { display: block !important; }
 }
+
+/* ==========================================================================
+   Design fixes (8 Dec): names some screens used but nobody defined, the
+   browser's own file field and «Заполните это поле» bubble in brand style.
+   ========================================================================== */
+:root {
+  --panel: #FFFCF6; --surface-solid: #FFFCF6;
+  --success: var(--ok); --good: var(--ok); --danger: var(--bad);
+  --accent-soft: var(--ev-primary-soft);
+}
+html[data-theme="night"] {
+  --panel: rgba(255, 255, 255, 0.06); --surface-solid: #172338;
+}
+
+/* Subject chips: readable in day and night. */
+.subject-picker .chip { color: var(--text); background: var(--panel); border-color: var(--line-2); transition: background .18s var(--ease), border-color .18s var(--ease); }
+.subject-picker .chip:hover { border-color: var(--ev-primary-line); }
+html[data-theme="night"] .subject-picker .chip { color: var(--text); background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
+html[data-theme="night"] .subject-picker .chip.on { background: rgba(217, 154, 82, 0.22); border-color: rgba(217, 154, 82, 0.6); color: #F6D7AE; }
+
+/* Any file field that is still visible looks like our buttons. */
+input[type="file"] { font: inherit; font-size: 14px; color: var(--text-2); max-width: 100%; }
+input[type="file"].input { padding: 6px; height: auto; min-height: var(--control-h); }
+input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 600; font-size: 14px; margin-right: 12px; padding: 8px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--ev-primary-line); background: var(--ev-primary-soft); color: var(--ev-primary);
+  transition: background .18s var(--ease);
+}
+input[type="file"]::file-selector-button:hover { background: var(--ev-primary); color: #fff; }
+html[data-theme="night"] input[type="file"]::file-selector-button { color: #F6D7AE; }
+
+/* Branded file picker (FilePick). */
+.ev-file { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed var(--ev-primary-line); background: var(--ev-primary-soft); cursor: pointer; transition: border-color .18s var(--ease), background .18s var(--ease); }
+.ev-file:hover, .ev-file:focus-within { border-color: var(--ev-primary); }
+.ev-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.ev-file-icon { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-primary); color: #fff; }
+.ev-file-text { display: grid; gap: 2px; min-width: 0; }
+.ev-file-text b { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-file-text small { color: var(--text-3); font-size: 12.5px; }
+
+/* Our hint instead of the browser bubble. */
+.is-invalid, .input.is-invalid { border-color: var(--bad) !important; box-shadow: 0 0 0 3px rgba(210, 71, 90, 0.14) !important; }
+.ev-field-hint { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--bad); animation: ev-pop .22s var(--ease) both; }
+.ev-field-hint::before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--bad); color: #fff; font-size: 12px; line-height: 1; }
+html[data-theme="night"] .ev-field-hint { color: #F08A98; }
+
+/* «Home» on the sign-in page: a real button, also on phones. */
+.auth-header .auth-home-link, .auth-page-login .auth-header .auth-home-link {
+  font-size: 13px !important; gap: 6px !important; padding: 8px 14px; border-radius: 999px;
+  border: 1px solid var(--ev-primary-line); background: var(--ev-primary-soft); color: var(--text) !important; text-decoration: none;
+}
+.auth-header .auth-home-link:hover { background: var(--ev-primary); color: #fff !important; }
+.auth-header .auth-home-link svg { width: 15px !important; height: 15px !important; }

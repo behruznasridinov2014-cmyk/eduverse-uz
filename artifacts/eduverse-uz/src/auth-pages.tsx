@@ -840,12 +840,12 @@ function AuthFrame({
   return (
     <div className={`auth-page${loginMode ? ' auth-page-login' : ''}`} data-locale-preserve="true">
       <header className="auth-header">
-        <Link href="/login" className="auth-brand" aria-label="EDUVERSE-UZ home">
+        <Link href="/home" className="auth-brand" aria-label="EDUVERSE-UZ home">
           <span className="auth-brand-mark">E</span>
           <span><b>EDUVERSE-UZ</b><small>LEARNING SPACE</small></span>
         </Link>
         <div className="auth-header-actions">
-          <Link href="/login" className="auth-home-link"><ArrowLeft size={15}/>{copy.home}</Link>
+          <Link href="/home" className="auth-home-link"><ArrowLeft size={15}/>{copy.home}</Link>
           <label className="auth-language">
             <span className="sr-only">{copy.language}</span>
             <Select value={language} aria-label={authCopy(language).language} options={LANGUAGES.map((item) => ({ value: item.value, label: item.label }))} onChange={(_event, value) => onLanguageChange(value as AppLanguage)} />

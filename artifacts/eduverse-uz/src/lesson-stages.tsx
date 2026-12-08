@@ -17,7 +17,7 @@ import { PhotoPicker } from './homework';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
 import { Modal } from './ui/modal';
-import { LessonBuilder, ClassProgressPanel, BoardControls, OnlineAndAsks, StudentBoard, useLive, type LessonContent, type LiveHook, type LiveState } from './lesson-teacher';
+import { LessonBuilder, ClassProgressPanel, BoardControls, OnlineAndAsks, StudentBoard, useLive, takeClass3D, START_3D_EVENT, type LessonContent, type LiveHook, type LiveState } from './lesson-teacher';
 import { Protected } from './ui/protect';
 import { Explain3D, ListenToTeacher, PupilTopicCard, RememberCard, TeacherExplain } from './lesson-roles';
 
@@ -82,12 +82,13 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   const isTeacher = !isStudent && user.role !== 'parent';
   const progress = useLessonProgress(topic.key, classId, isStudent || isTeacher);
   const { content, author, reload } = useLessonContent(topic.key, classId);
-  const live = useLive(classId, isStudent || isTeacher);
+  const live = useLive(classId, isStudent || isTeacher, topic.key);
   // The teacher explains first (presentation for the class); the pupil starts at the 3D.
   const flow = isTeacher ? TEACHER_FLOW : FLOW;
   const [stage, setStage] = useState(flow[0]!.n);
   const [view, setView] = useState<'lesson' | 'builder' | 'class'>('lesson');
   const [follow, setFollow] = useState(true);
+  const [autoOn, setAutoOn] = useState(0);
   const [helperOpen, setHelperOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [helperSeed, setHelperSeed] = useState<{ action: string; question?: string } | null>(null);
@@ -104,10 +105,19 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
     resumed.current = true;
     if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage);
   }, [isTeacher, liveHere]);
+  // «3D for the class» pressed next to the attendance: jump to the 3D and turn the class screens on.
+  useEffect(() => {
+    if (!isTeacher || !classId) return;
+    const check = () => { if (takeClass3D(topic.key)) { setStage(3); setAutoOn((value) => value + 1); } };
+    check();
+    window.addEventListener(START_3D_EVENT, check);
+    return () => window.removeEventListener(START_3D_EVENT, check);
+  }, [isTeacher, classId, topic.key]);
   // The pupil follows the stage the teacher shows on the board (can be switched off).
   useEffect(() => { if (isStudent && follow && liveHere && liveHere.stage !== stage && flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }, [isStudent, follow, liveHere?.stage]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (next: number) => {
     const target = flow.some((item) => item.n === next) ? next : flow[0]!.n;
+    if (locked(target)) return;
     setStage(target);
     if (isStudent && liveHere) setFollow(target === liveHere.stage);
     window.setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
@@ -123,8 +133,21 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   const ask = (action: string, question?: string) => { setHelperSeed({ action, question }); setHelperOpen(true); setAskOpen(false); };
   const props = { topic, book, language, save: progress.save, result: (n: number) => progress.stages[n], next: () => { if (nextStage && !locked(nextStage.n)) go(nextStage.n); }, ask, content };
   const canAskTeacher = isStudent && Boolean(classId);
-  // While the teacher runs the lesson with the class, a pupil cannot run ahead of the teacher.
-  const locked = (n: number) => Boolean(isStudent && liveHere && flow.findIndex((item) => item.n === n) > flow.findIndex((item) => item.n === liveHere.stage));
+  // A pupil in a class cannot run ahead: the 3D is open, the test opens when the teacher starts it,
+  // the homework when the teacher has finished the lesson. Steps the pupil already did stay open.
+  const gated = isStudent && Boolean(classId);
+  const openedUpTo = liveHere ? liveHere.stage : Math.max(3, live.opened);
+  const locked = (n: number) => gated && n > openedUpTo && !progress.stages[n]?.done;
+  // The teacher's «next» says what happens in the class.
+  const teacherNextText = (n: number) => n === 3
+    ? t(language, '3D ni sinfga ochish', 'Открыть 3D классу', 'Open the 3D for the class')
+    : n === 5 ? t(language, 'Testni boshlash', 'Начать тест', 'Start the test')
+    : n === 7 ? t(language, 'Uy vazifasi va yakun', 'Домашка и итог', 'Homework and results')
+    : t(language, 'Keyingisi', 'Дальше', 'Next');
+  const lockedText = (n: number) => n === 5
+    ? t(language, 'Testni o‘qituvchi ochadi', 'Тест откроет учитель', 'The teacher opens the test')
+    : n === 7 ? t(language, 'Uy vazifasi — darsdan keyin', 'Домашка — после урока', 'Homework comes after the lesson')
+    : t(language, 'O‘qituvchini kutamiz', 'Ждём учителя', 'Waiting for the teacher');
 
   return (
     <div className="ls" ref={top}>
@@ -143,7 +166,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
           {flow.map((item) => {
             const result = progress.stages[item.n];
             return (
-              <button key={item.n} type="button" className={`ls-step ${stage === item.n ? 'on' : ''} ${result?.done ? 'done' : ''} ${liveHere?.stage === item.n ? 'live' : ''}`} onClick={() => go(item.n)} disabled={locked(item.n)} aria-current={stage === item.n ? 'step' : undefined} title={`${titleOf(item.n)} · ${minuteOf(item.n)} ${t(language, 'daq', 'мин', 'min')}`}>
+              <button key={item.n} type="button" className={`ls-step ${stage === item.n ? 'on' : ''} ${result?.done ? 'done' : ''} ${liveHere?.stage === item.n ? 'live' : ''}`} onClick={() => go(item.n)} disabled={locked(item.n)} aria-current={stage === item.n ? 'step' : undefined} title={locked(item.n) ? lockedText(item.n) : `${titleOf(item.n)} · ${minuteOf(item.n)} ${t(language, 'daq', 'мин', 'min')}`}>
                 <span className="ls-step-dot">{result?.done ? <CheckCircle2 size={14} /> : flow.findIndex((entry) => entry.n === item.n) + 1}</span>
                 <span className="ls-step-name">{titleOf(item.n)}</span>
               </button>
@@ -151,7 +174,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
           })}
         </nav>
         {progress.saveError && <p className="ls-save-error">{t(language, 'Saqlanmadi — internetni tekshiring', 'Не сохранилось — проверьте интернет', 'Not saved — check the internet')}</p>}
-        {isTeacher && classId && <BoardControls classId={classId} topic={topic} stage={stage} language={language} live={live} content={content} />}
+        {isTeacher && classId && <BoardControls classId={classId} topic={topic} stage={stage} language={language} live={live} content={content} autoOn={autoOn} />}
         {isStudent && liveHere && <StudentBoard classId={classId!} state={liveHere} language={language} follow={follow} onFollow={() => { setFollow(true); if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage); }} onAnswered={live.refresh} />}
         {listening ? <ListenToTeacher topic={topic} language={language} /> : !progress.loaded ? <LoadingBlock language={language} /> : (
           <section className={`ls-stage ls-stage-${stage}`} key={stage}>
@@ -162,7 +185,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
             {stage === 2 && isTeacher && <TeacherExplain topic={topic} language={language} bookText={<BookStage {...props} />} />}
             {stage === 2 && isStudent && <RememberCard topic={topic} language={language} inLesson onLearned={() => { if (!progress.stages[2]?.done) void progress.save(2, { score: 1, total: 1, done: true, answers: [] }); }} />}
             {stage === 3 && <VisualStage {...props} canSwitch={isTeacher} />}
-            {stage === 3 && isTeacher && <Explain3D topic={topic} language={language} />}
+            {stage === 3 && isTeacher && <details className="ls-more-box"><summary className="btn small">{t(language, '3D bilan qanday tushuntirish', 'Как объяснить на 3D', 'How to explain with 3D')}</summary><Explain3D topic={topic} language={language} /></details>}
             {stage === 4 && <PracticeStage {...props} />}
             {stage === 5 && isTeacher && classId ? <TeacherTest classId={classId} topic={topic} language={language}><TestStage {...props} goTo={go} /></TeacherTest>
               : stage === 5 && <TestStage {...props} goTo={go} />}
@@ -171,8 +194,10 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
             <footer className="ls-stage-nav">
               {prevStage ? <button type="button" className="btn ls-back" onClick={() => go(prevStage.n)} aria-label={t(language, 'Orqaga', 'Назад', 'Back')}><ArrowLeft size={18} /></button> : <span />}
               {nextStage && (locked(nextStage.n)
-                ? <span className="ls-wait"><Clock3 size={15} /> {t(language, 'O‘qituvchini kutamiz', 'Ждём учителя', 'Waiting for the teacher')}</span>
-                : <button type="button" className="btn primary ls-next" onClick={() => go(nextStage.n)}>{t(language, 'Keyingisi', 'Дальше', 'Next')} <ArrowRight size={18} /></button>)}
+                ? <span className="ls-wait"><Clock3 size={15} /> {lockedText(nextStage.n)}</span>
+                : isTeacher && classId
+                  ? <button type="button" className="btn primary ls-next" onClick={() => { go(nextStage.n); setAutoOn((value) => value + 1); }}>{teacherNextText(nextStage.n)} <ArrowRight size={18} /></button>
+                  : <button type="button" className="btn primary ls-next" onClick={() => go(nextStage.n)}>{t(language, 'Keyingisi', 'Дальше', 'Next')} <ArrowRight size={18} /></button>)}
             </footer>
           </section>
         )}
@@ -502,12 +527,12 @@ function VisualStage({ topic, book, language, save, result, ask, content, canSwi
           {book.topics.map((item) => <option key={item.key} value={item.key}>{item.key === topic.key ? `★ ${item.title}` : item.title}</option>)}
         </Select>
       </label>}
-      <div className="ls-visual-actions">
+      {!canSwitch && <div className="ls-visual-actions">
         <span className="muted">{t(language, 'Barmoq bilan aylantiring', 'Крутите пальцем', 'Rotate with a finger')}</span>
         <button type="button" className={`btn small ${done ? '' : 'primary'}`} disabled={!touched && !done} onClick={finish}>
           <CheckCircle2 size={14} /> {done ? t(language, 'Ko‘rildi', 'Готово', 'Done') : touched ? t(language, 'Ko‘rdim', 'Посмотрел', 'Seen it') : t(language, 'Avval aylantiring', 'Сначала покрутите', 'Rotate first')}
         </button>
-      </div>
+      </div>}
       {media.length > 0 && (
         <div className="ls-media">
           {media.map((block) => {
