@@ -57,6 +57,17 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist'),
     emptyOutDir: true,
+    // Libraries that rarely change go to their own files: after an update of the site the phone
+    // keeps them in its cache and downloads only our code.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?(react|react-dom|scheduler|wouter)\//.test(id)) return 'react';
+          if (id.includes('node_modules') && id.includes('lucide-react')) return 'icons';
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     port,
