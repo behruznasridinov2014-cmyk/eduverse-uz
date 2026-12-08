@@ -393,9 +393,7 @@ router.get("/admin/audit", requireAuthenticatedRole(...OWNER_ROLES), async (req,
 router.get("/me/plan", requireAuthenticatedRole("student", "teacher", "parent", ...SCHOOL_STAFF), async (_req, res) => {
   const viewer = viewerOf(res);
   const plan = await userPlan(viewer.id, viewer.role);
-  // Anyone of the school opening the app checks (once) whether the director must be reminded to pay:
-  // there is no timer on the hosting, and people open the app every school day.
-  if (!isGlobalAdminRole(viewer.role)) await remindDirectorsToPay(viewer.id);
+  // No payment reminders any more: EDUVERSE agrees payment with the director by phone (owner, 8 Dec 2026).
   res.setHeader("Cache-Control", "private, no-store");
   res.json(plan);
 });
@@ -425,6 +423,35 @@ router.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRole
   if (!row) { res.status(404).json({ error: "School not found." }); return; }
   await writeAudit(schoolId, viewerOf(res).id, "lessons-any-time", null, { on });
   res.json({ on });
+});
+
+/**
+ * The owner's overview (no money in it): every school, how far it is set up and whom to call — the director.
+ * The price is agreed with the director by phone, so nothing here is about payment.
+ */
+router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
+  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, createdAt: schoolsTable.createdAt }).from(schoolsTable);
+  const ids = schools.map((school) => school.id);
+  const members = ids.length
+    ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status })
+      .from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids))
+    : [];
+  const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const rows = schools.map((school) => {
+    const own = members.filter((row) => row.schoolId === school.id && (row.status ?? "active") === "active");
+    const director = own.find((row) => row.role === "school_director") ?? null;
+    return {
+      id: school.id, name: school.name, region: school.region, district: school.district, isDemo: school.isDemo, lessonsAnyTime: school.lessonsAnyTime,
+      createdAt: school.createdAt ? school.createdAt.toISOString() : null,
+      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      deputies: own.filter((row) => row.role === "school_admin").length,
+      teachers: own.filter((row) => row.role === "teacher").length,
+      students: own.filter((row) => row.role === "student").length,
+      classes: classes.filter((row) => row.schoolId === school.id).length,
+    };
+  }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ schools: rows });
 });
 
 /** The owner's overview of plans: which schools end their trial / paid period soon, who is on free. */

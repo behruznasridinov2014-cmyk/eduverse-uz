@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { subjectLabel } from './ui/config';
+import { subjectLabel, schoolYearText } from './ui/config';
 import { DateField } from './ui/date-field';
 import { Select } from './ui/select';
 import { LoadingBlock } from './ui/loading';
@@ -818,7 +818,7 @@ export function ServerTeachingPanel({
         <Panel>
           <SectionHead
             title={t(language, 'Publish an assignment', 'Опубликовать задание', 'Topshiriq joylash')}
-            detail={activeClass ? `${activeClass.name} · ${activeClass.academicYear}` : undefined}
+            detail={activeClass ? `${activeClass.name} · ${schoolYearText(activeClass.academicYear)}` : undefined}
             tag={
               <Select
                 className="top-select"
@@ -831,7 +831,7 @@ export function ServerTeachingPanel({
               >
                 {school.classes.map((item) => (
                   <option value={item.id} key={item.id}>
-                    {item.name} · {item.academicYear}
+                    {item.name} · {schoolYearText(item.academicYear)}
                   </option>
                 ))}
               </Select>
@@ -1242,7 +1242,7 @@ export function ServerSchoolOverview({
                   <div>
                     <div className="list-title">{item.name}</div>
                     <div className="list-meta">
-                      {item.grade} {t(language, 'grade', 'класс', 'sinf')} · {item.academicYear}
+                      {item.grade} {t(language, 'grade', 'класс', 'sinf')} · {schoolYearText(item.academicYear)}
                     </div>
                   </div>
                   <span className="tag blue">
@@ -1314,7 +1314,7 @@ export function ServerAdminSchoolsPanel({ language, onSelect, onCreated, selecte
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState({ name: '', region: '', district: '', address: '', fee: '' });
+  const [form, setForm] = useState({ name: '', region: '', district: '', address: '' });
   const [creating, setCreating] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -1351,16 +1351,11 @@ export function ServerAdminSchoolsPanel({ language, onSelect, onCreated, selecte
         address: form.address.trim() || undefined,
       };
       const response = await createSchool(payload);
-      const fee = Number(form.fee || 0);
-      if (fee > 0 && response?.school?.id) {
-        const month = new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 7);
-        await customFetch(`/api/admin/schools/${response.school.id}/billing`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ monthlyFee: fee, billingStart: month }) }).catch(() => undefined);
-      }
       if (onCreated && response?.school?.id) {
         onCreated({ id: response.school.id, name: response.school.name });
         return;
       }
-      setForm({ name: '', region: form.region, district: '', address: '', fee: '' });
+      setForm({ name: '', region: form.region, district: '', address: '' });
       setNotice(t(language, 'School created.', 'Школа создана.', 'Maktab yaratildi.'));
       setRevision((value) => value + 1);
     } catch (requestError) {
@@ -1441,10 +1436,6 @@ export function ServerAdminSchoolsPanel({ language, onSelect, onCreated, selecte
               maxLength={120}
             />
           </div>
-        </div>
-        <div className="control">
-          <label htmlFor="new-school-fee">{t(language, 'Sum per month (cash)', 'Сумма в месяц (наличными)', 'Oyiga summa (naqd)')}</label>
-          <input id="new-school-fee" inputMode="numeric" value={form.fee} onChange={(event) => setForm({ ...form, fee: event.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="1500000" />
         </div>
         <details className="admin-more-fields">
           <summary>{t(language, 'More', 'Ещё', 'Yana')}</summary>
@@ -1533,7 +1524,7 @@ export function ServerAccountsPanel({
         title={t(language, 'Create student accounts', 'Создать аккаунты учеников', 'O‘quvchi hisoblarini yaratish')}
         detail={
           activeClass
-            ? `${activeClass.name} · ${activeClass.academicYear}`
+            ? `${activeClass.name} · ${schoolYearText(activeClass.academicYear)}`
             : t(language, 'Choose a class', 'Выберите класс', 'Sinfni tanlang')
         }
         tag={
@@ -1545,7 +1536,7 @@ export function ServerAccountsPanel({
           >
             {school.classes.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {item.academicYear}
+                {item.name} · {schoolYearText(item.academicYear)}
               </option>
             ))}
           </Select>
@@ -1697,7 +1688,7 @@ export function ServerTopicAssignPanel({
         title={t(language, 'Assign topics to a class', 'Назначить темы классу', 'Mavzularni sinfga biriktirish')}
         detail={
           activeClass
-            ? `${activeClass.name} · ${activeClass.academicYear}`
+            ? `${activeClass.name} · ${schoolYearText(activeClass.academicYear)}`
             : t(language, 'Choose a class', 'Выберите класс', 'Sinfni tanlang')
         }
         tag={
@@ -1709,7 +1700,7 @@ export function ServerTopicAssignPanel({
           >
             {school.classes.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {item.academicYear}
+                {item.name} · {schoolYearText(item.academicYear)}
               </option>
             ))}
           </Select>
