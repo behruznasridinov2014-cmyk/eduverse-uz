@@ -63,9 +63,9 @@ const GUIDES: Record<string, Guide> = {
   platform_superadmin: {
     need: ['Siz maktab va direktorni yaratasiz, qolganini maktab o‘zi qiladi.', 'Вы создаёте школу и директора, остальное школа делает сама.', 'You create the school and its director; the school does the rest.'],
     steps: [
-      step('/admin', ['Maktab yarating', 'Создайте школу', 'Create a school'], ['«Yangi maktab» — nomi, hudud, tarif.', '«Новая школа» — название, район, тариф.', '«New school»: name, region, plan.']),
-      step('/admin', ['Direktorni qo‘shing', 'Добавьте директора', 'Add the director'], ['Login va parolni direktorga bering.', 'Отдайте директору логин и пароль.', 'Give the director the login and password.']),
-      step('/admin', ['Ro‘yxatni yuklang (ixtiyoriy)', 'Загрузите список (по желанию)', 'Upload the list (optional)'], ['«Sozlash» → «Maktab ro‘yxatini yuklash».', '«Настроить» → «Загрузить список школы».', '«Set up» → «Upload the school list».']),
+      step('/admin?new=1', ['Maktab yarating', 'Создайте школу', 'Create a school'], ['«Yangi maktab» — nomi va hudud.', '«Новая школа» — название и регион.', '«New school»: name and region.']),
+      step('/admin?new=1', ['Direktorni qo‘shing', 'Добавьте директора', 'Add the director'], ['Keyingi qadamda: F.I.Sh. va telefon, login darhol chiqadi.', 'Следующий шаг: ФИО и телефон, логин появится сразу.', 'Next step: name and phone; the login appears at once.']),
+      step('/admin?new=1', ['Loginni direktorga bering', 'Отдайте логин директору', 'Give the director the login'], ['Qolganini (sinflar, o‘quvchilar, kurator) direktor o‘zi qiladi.', 'Остальное (классы, ученики, куратор) директор сделает сам.', 'The director does the rest (classes, pupils, class teacher).']),
     ],
   },
 };

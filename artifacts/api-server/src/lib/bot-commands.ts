@@ -24,7 +24,7 @@ import { lessonReader, slotsFilterFor, tashkentNow } from "../routes/timetable";
  *  /homework — homework of the pupil (pupil, parent)
  *  /grades   — latest marks (pupil, parent)
  *  /check    — work waiting to be checked (teacher)
- *  /school   — today at school: lessons, who is absent, work to check, plan (director, deputy)
+ *  /school   — today at school: lessons, who is absent, work to check (director, deputy)
  * A chat answers only after the account is linked from the site (Profile → Notifications).
  */
 
@@ -163,7 +163,7 @@ async function school(person: Person, L: BotLang): Promise<string> {
   const schoolIds = (await db.select({ id: schoolMembersTable.schoolId }).from(schoolMembersTable)
     .where(and(eq(schoolMembersTable.userId, person.id), inArray(schoolMembersTable.role, MANAGER_ROLES)))).map((row) => row.id);
   if (!schoolIds.length) return T(L, "Maktab topilmadi.", "Школа не найдена.", "School not found.");
-  const [info] = await db.select({ name: schoolsTable.name, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0]!)).limit(1);
+  const [info] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0]!)).limit(1);
   const classes = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(inArray(classesTable.schoolId, schoolIds));
   const classIds = classes.map((row) => row.id);
   const where = await slotsFilterFor({ id: person.id, role: person.role });
@@ -187,10 +187,6 @@ async function school(person: Person, L: BotLang): Promise<string> {
     ...absentNames.slice(0, 15).map((name) => `  • ${escapeHtml(name)}`),
     `${T(L, "Tekshirilmagan uy vazifalari", "Домашки ждут проверки", "Homework to check")}: <b>${waiting.length}</b>`,
   ];
-  if (info?.plan && info.plan !== "free" && info.planUntil) {
-    const left = Math.ceil((info.planUntil.getTime() - nowMs) / 86400000);
-    if (left <= 30) lines.push(left >= 0 ? `⏳ ${T(L, `Tarif ${left} kundan keyin tugaydi.`, `Тариф закончится через ${left} дн.`, `The plan ends in ${left} days.`)}` : `⚠️ ${T(L, "Tarif muddati tugadi.", "Срок тарифа закончился.", "The plan has ended.")}`);
-  }
   lines.push(`\n${T(L, "Batafsil", "Подробно", "Details")}: ${SITE}/school`);
   return lines.join("\n");
 }

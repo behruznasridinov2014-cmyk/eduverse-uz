@@ -1,3 +1,4 @@
+import { schoolYearText } from './ui/config';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DateField } from './ui/date-field';
 import { Select } from './ui/select';
@@ -324,7 +325,7 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
             {classes.length === 0 && <option value="">{copy.noClasses}</option>}
             {classes.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {item.academicYear}
+                {item.name} · {schoolYearText(item.academicYear)}
               </option>
             ))}
           </Select>

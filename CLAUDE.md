@@ -35,7 +35,8 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - «Подключение школы» kartasi (`school-path.tsx`, `GET /schools/:id/setup-path`): EDUVERSE maktab+direktor → o'qituvchilar → sinflar+rahbar → o'quvchilar → fan o'qituvchilari → jadval → ota-onalar (sinf rahbari).
 - Har bir maktab ma'lumoti izolyatsiya qilingan (ikki maktab bilan 42 ta so'rov tekshirilgan).
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
-- Tariflar: `free` (jurnal), `pilot` (sanaga qadar hammasi), `pro` — 3D mavzular, 3D kutubxona, onlayn dars, trenajyor faqat pro/pilot.
+- Tarif/to'lov yo'q (egasi 8-dek qarori): hamma bo'lim hamma maktabga ochiq, narxni egasi direktor bilan telefonda kelishadi. `plans.ts` doim `pro` qaytaradi; eski ustunlar (plan, billing_*) bazada tegilmagan. Egasining «Обзор»i — `GET /api/admin/overview` (pulsiz).
+- Maktab yaratish (`owner-setup.tsx`): Maktab → Direktor → Zavuch (ixtiyoriy) → Loginlar; bor narsa qayta so'ralmaydi. Direktor «Классы»: bir nechta sinf birdan (7-Б, 7-Е) → o'quvchilar (loginlar darhol) → sinf rahbari → fanlar.
 
 ## Xavfsizlik qoidalari
 - Sirlarni (kalit, parol, DATABASE_URL) fayllarga yozmang, chatga chiqarmang, git'ga qo'shmang. `.env*`, `docs/demo-logins.txt`, `docs/demo-site-logins.txt` — `.gitignore`da.
@@ -59,4 +60,4 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 ## Foydalanuvchi ko'rsatmalari (doimiy)
 - Avval reja ayting, keyin bajaring; katta o'zgarishdan oldin zaxira; har versiyani commit+push; redeploy ruxsat etilgan.
 - «Mavjud funksiyalarni o'chirmang»; ortiqcha/texnik so'zlarni interfeysdan olib tashlang.
-- Sotuv rejasi: jurnal bepul, 3D/onlayn dars/trenajyor pullik, maktabga bir chorak bepul pilot.
+- Narx/to'lov saytda yo'q: egasi direktor bilan o'zi kelishadi.

@@ -52740,20 +52740,11 @@ import { randomBytes as randomBytes5 } from "node:crypto";
 init_logger2();
 
 // src/lib/plans.ts
-init_drizzle_orm();
-init_src();
-function planIsPro(plan, until) {
-  if (plan === "pro") return !until || until.getTime() > Date.now();
-  if (plan === "pilot") return Boolean(until) && until.getTime() > Date.now();
-  return false;
-}
+var OPEN = { plan: "pro", until: null, pro: true };
 async function userPlan(userId, role) {
-  if (isGlobalAdminRole(role)) return { plan: "pro", until: null, pro: true };
-  const memberships = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(eq(schoolMembersTable.userId, userId));
-  if (memberships.length === 0) return { plan: "free", until: null, pro: false };
-  const rows = await db.select({ plan: schoolsTable.plan, until: schoolsTable.planUntil }).from(schoolsTable).where(inArray(schoolsTable.id, memberships.map((row) => row.schoolId)));
-  const best = rows.map((row) => ({ plan: row.plan, until: row.until, pro: planIsPro(row.plan, row.until) })).sort((a, b) => Number(b.pro) - Number(a.pro))[0];
-  return best ?? { plan: "free", until: null, pro: false };
+  void userId;
+  void role;
+  return OPEN;
 }
 
 // src/routes/lesson-rooms.ts
@@ -55989,7 +55980,7 @@ async function school(person, L) {
   const now = tashkentNow();
   const schoolIds = (await db.select({ id: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, person.id), inArray(schoolMembersTable.role, MANAGER_ROLES)))).map((row) => row.id);
   if (!schoolIds.length) return T(L, "Maktab topilmadi.", "\u0428\u043A\u043E\u043B\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430.", "School not found.");
-  const [info] = await db.select({ name: schoolsTable.name, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0])).limit(1);
+  const [info] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0])).limit(1);
   const classes = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(inArray(classesTable.schoolId, schoolIds));
   const classIds = classes.map((row) => row.id);
   const where = await slotsFilterFor({ id: person.id, role: person.role });
@@ -56009,10 +56000,6 @@ async function school(person, L) {
     ...absentNames.slice(0, 15).map((name) => `  \u2022 ${escapeHtml(name)}`),
     `${T(L, "Tekshirilmagan uy vazifalari", "\u0414\u043E\u043C\u0430\u0448\u043A\u0438 \u0436\u0434\u0443\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438", "Homework to check")}: <b>${waiting.length}</b>`
   ];
-  if (info?.plan && info.plan !== "free" && info.planUntil) {
-    const left = Math.ceil((info.planUntil.getTime() - nowMs) / 864e5);
-    if (left <= 30) lines.push(left >= 0 ? `\u23F3 ${T(L, `Tarif ${left} kundan keyin tugaydi.`, `\u0422\u0430\u0440\u0438\u0444 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 ${left} \u0434\u043D.`, `The plan ends in ${left} days.`)}` : `\u26A0\uFE0F ${T(L, "Tarif muddati tugadi.", "\u0421\u0440\u043E\u043A \u0442\u0430\u0440\u0438\u0444\u0430 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0441\u044F.", "The plan has ended.")}`);
-  }
   lines.push(`
 ${T(L, "Batafsil", "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u043E", "Details")}: ${SITE}/school`);
   return lines.join("\n");
@@ -57006,15 +56993,6 @@ function paymentReminder(billing, today2 = tashkentToday()) {
   }
   return null;
 }
-function isoWeek(day2) {
-  const date2 = /* @__PURE__ */ new Date(`${day2}T00:00:00Z`);
-  const weekday = date2.getUTCDay() || 7;
-  date2.setUTCDate(date2.getUTCDate() + 4 - weekday);
-  const yearStart = Date.UTC(date2.getUTCFullYear(), 0, 1);
-  const week = Math.ceil(((date2.getTime() - yearStart) / 864e5 + 1) / 7);
-  return `${date2.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-var moneyText = (value, currency) => `${value.toLocaleString("ru-RU").replace(/[\u00a0\u202f,]/g, " ")} ${currency === "USD" ? "$" : "\u0441\u0443\u043C"}`;
 
 // src/routes/requests.ts
 init_logger2();
@@ -57385,7 +57363,6 @@ router10.get("/admin/audit", requireAuthenticatedRole(...OWNER_ROLES), async (re
 router10.get("/me/plan", requireAuthenticatedRole("student", "teacher", "parent", ...SCHOOL_STAFF), async (_req, res) => {
   const viewer = viewerOf5(res);
   const plan = await userPlan(viewer.id, viewer.role);
-  if (!isGlobalAdminRole(viewer.role)) await remindDirectorsToPay(viewer.id);
   res.setHeader("Cache-Control", "private, no-store");
   res.json(plan);
 });
@@ -57429,6 +57406,32 @@ router10.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRo
   }
   await writeAudit(schoolId, viewerOf5(res).id, "lessons-any-time", null, { on });
   res.json({ on });
+});
+router10.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
+  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, createdAt: schoolsTable.createdAt }).from(schoolsTable);
+  const ids = schools.map((school2) => school2.id);
+  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
+  const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const rows = schools.map((school2) => {
+    const own = members.filter((row) => row.schoolId === school2.id && (row.status ?? "active") === "active");
+    const director = own.find((row) => row.role === "school_director") ?? null;
+    return {
+      id: school2.id,
+      name: school2.name,
+      region: school2.region,
+      district: school2.district,
+      isDemo: school2.isDemo,
+      lessonsAnyTime: school2.lessonsAnyTime,
+      createdAt: school2.createdAt ? school2.createdAt.toISOString() : null,
+      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      deputies: own.filter((row) => row.role === "school_admin").length,
+      teachers: own.filter((row) => row.role === "teacher").length,
+      students: own.filter((row) => row.role === "student").length,
+      classes: classes.filter((row) => row.schoolId === school2.id).length
+    };
+  }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ schools: rows });
 });
 router10.get("/admin/plans", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, monthlyFee: schoolsTable.monthlyFee, billingStart: schoolsTable.billingStart, billingCurrency: schoolsTable.billingCurrency, billingDay: schoolsTable.billingDay, billingContact: schoolsTable.billingContact, billingPhone: schoolsTable.billingPhone }).from(schoolsTable);
@@ -57514,37 +57517,6 @@ router10.get("/schools/:schoolId/my-bill", requireAuthenticatedRole("school_dire
     planDaysLeft
   });
 });
-async function remindDirectorsToPay(viewerId) {
-  try {
-    const mine = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(eq(schoolMembersTable.userId, viewerId));
-    if (mine.length === 0) return;
-    const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, monthlyFee: schoolsTable.monthlyFee, isDemo: schoolsTable.isDemo, key: schoolsTable.billingRemindedKey }).from(schoolsTable).where(inArray(schoolsTable.id, mine.map((row) => row.schoolId)));
-    const today2 = tashkentToday();
-    for (const school2 of schools) {
-      if (!(school2.monthlyFee > 0) || school2.isDemo) continue;
-      const billing = await loadBilling(school2.id);
-      const reminder = billing ? paymentReminder(billing, today2) : null;
-      if (!reminder) continue;
-      const key = reminder.stage === "soon" ? `soon:${reminder.dueDate}` : `overdue:${isoWeek(today2)}`;
-      if (school2.key === key) continue;
-      await db.update(schoolsTable).set({ billingRemindedKey: key }).where(eq(schoolsTable.id, school2.id));
-      const directors = await db.select({ id: usersTable.id, email: usersTable.email, googleEmail: usersTable.googleEmail }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(and(eq(schoolMembersTable.schoolId, school2.id), eq(schoolMembersTable.role, "school_director")));
-      if (directors.length === 0) continue;
-      const sum = moneyText(reminder.amount, reminder.currency);
-      const date2 = reminder.dueDate.split("-").reverse().join(".");
-      const title = reminder.stage === "soon" ? `To\u2018lov muddati: ${date2} \xB7 \u0421\u0440\u043E\u043A \u043E\u043F\u043B\u0430\u0442\u044B EDUVERSE: ${date2}` : `To\u2018lov kechikdi \xB7 \u041E\u043F\u043B\u0430\u0442\u0430 EDUVERSE \u043F\u0440\u043E\u0441\u0440\u043E\u0447\u0435\u043D\u0430`;
-      const body = reminder.stage === "soon" ? `${school2.name}: ${sum}. ${reminder.daysToDue === 0 ? "Bugun / \u0421\u0435\u0433\u043E\u0434\u043D\u044F" : `${reminder.daysToDue} kun qoldi / \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${reminder.daysToDue} \u0434\u043D.`}` : `${school2.name}: ${sum} (${reminder.monthsOwed} oy / \u043C\u0435\u0441.). Muddat ${date2} edi / \u0421\u0440\u043E\u043A \u0431\u044B\u043B ${date2}.`;
-      await pushNotice(directors.map((row) => row.id), "announcements", title, body, "/finance", { telegram: true });
-      if (mailConfigured()) {
-        const html = `<div style="font-family:sans-serif;font-size:16px;line-height:1.5"><p><b>${escapeHtml(title)}</b></p><p>${escapeHtml(body)}</p><p style="color:#666;font-size:14px">EDUVERSE \u2014 eduverse-uz1.vercel.app/finance</p></div>`;
-        const addresses = [...new Set(directors.map((row) => (row.email || row.googleEmail || "").trim()).filter((mail) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)))];
-        await Promise.all(addresses.map((address) => sendMail(address, title, html)));
-      }
-    }
-  } catch (error) {
-    logger.error({ err: error }, "payment reminder failed");
-  }
-}
 router10.put("/admin/schools/:schoolId/billing", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
   const schoolId = String(req.params.schoolId);
   if (!isValidUuid(schoolId)) {
@@ -57853,7 +57825,8 @@ router11.get("/schools/:schoolId/setup-path", requireAuthenticatedRole(...STAFF)
       (select count(distinct cst.class_id) from class_subject_teachers cst where cst.school_id = ${schoolId})::int as "withSubjects",
       (select count(*) from timetable_slots ts where ts.school_id = ${schoolId})::int as slots,
       (select count(distinct pl.student_id) from parent_links pl join class_members cm on cm.user_id = pl.student_id and cm.role = 'student'
-         join school_classes c on c.id = cm.class_id where c.school_id = ${schoolId})::int as "pupilsWithParent"
+         join school_classes c on c.id = cm.class_id where c.school_id = ${schoolId})::int as "pupilsWithParent",
+      (select count(*) from school_books b where b.school_id = ${schoolId})::int as books
   `);
   const row = result.rows?.[0] ?? {};
   const n = (key) => Number(row[key] ?? 0);
@@ -57864,7 +57837,8 @@ router11.get("/schools/:schoolId/setup-path", requireAuthenticatedRole(...STAFF)
     pupils: n("pupils"),
     withSubjects: n("withSubjects"),
     slots: n("slots"),
-    pupilsWithParent: n("pupilsWithParent")
+    pupilsWithParent: n("pupilsWithParent"),
+    books: n("books")
   });
 });
 var class_setup_default = router11;

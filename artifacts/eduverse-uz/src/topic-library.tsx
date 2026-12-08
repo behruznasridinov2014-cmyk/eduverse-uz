@@ -1,3 +1,4 @@
+import { schoolYearText } from './ui/config';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Select } from './ui/select';
 import {
@@ -376,7 +377,7 @@ export function TopicLibraryPage({
                 <option value="">{copy.noClasses}</option>
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name} · {item.academicYear}
+                    {item.name} · {schoolYearText(item.academicYear)}
                   </option>
                 ))}
               </Select>

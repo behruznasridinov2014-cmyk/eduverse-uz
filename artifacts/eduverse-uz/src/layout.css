@@ -151,3 +151,51 @@
 .course-no-scene{padding:16px}
 @media (max-width:560px){.book-plan-row{grid-template-columns:52px 1fr auto}.book-plan-row>svg:last-child{display:none}}
 .school-book-plan{grid-column:1/-1}.school-book-plan:empty{display:none}
+
+/* ===== Owner school wizard, school list, forms (8 Dec 2026) ===== */
+.owner-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.owner-person-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: end; }
+.owner-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.owner-people li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--ok-soft, rgba(46, 160, 90, 0.10)); }
+.owner-people li svg { color: var(--ok); flex: none; }
+.owner-next { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 6px; }
+.owner-next b { display: flex; align-items: center; gap: 6px; }
+.owner-next ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text-2); line-height: 1.45; }
+.owner-overview { display: grid; gap: 16px; }
+.owner-overview .plans-list .row-between { margin-bottom: 8px; }
+.cw-field.is-missing .input, .is-invalid { border-color: var(--bad, #c0392b) !important; box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.15) !important; }
+.field-error { display: block; color: var(--bad, #c0392b); font-size: 13px; margin-top: 4px; }
+.cw-need { margin: 0; }
+@media (max-width: 720px) {
+  .owner-fields, .owner-person-form { grid-template-columns: 1fr; }
+}
+
+/* School list: three clear steps */
+.import-steps { list-style: none; counter-reset: imp; margin: 0 0 12px; padding: 0; display: grid; gap: 16px; }
+.import-steps > li { counter-increment: imp; position: relative; padding-left: 40px; display: grid; gap: 8px; }
+.import-steps > li::before { content: counter(imp); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--ev-primary-soft); color: var(--ev-primary-hover, var(--text)); }
+.import-sample { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--text-2); max-height: 220px; overflow: auto; }
+.import-drop { display: grid; justify-items: center; gap: 4px; padding: 18px 12px; border: 2px dashed var(--line-2); border-radius: 14px; cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+.import-drop:hover, .import-drop.is-over { border-color: var(--ev-primary); background: var(--ev-primary-soft); }
+.import-drop svg { color: var(--ev-primary-hover, var(--text-2)); }
+.content .import-steps .import-area { margin-bottom: 0; min-height: 110px; }
+.import-groups { display: grid; gap: 6px; }
+.import-group { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.import-group summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none; }
+.import-group summary::-webkit-details-marker { display: none; }
+.import-group ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 3px; font-size: 14px; color: var(--text-2); }
+.import-bad ul { margin: 6px 0 0; padding-left: 18px; }
+.import-bad code { white-space: pre-wrap; }
+
+/* Our own file button instead of the browser's «Выберите файл / Файл не выбран» */
+.file-pick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); cursor: pointer; }
+.file-pick-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Subject chips were white on the dark theme (text unreadable) */
+.content .subject-picker .chip { background: var(--surface); color: var(--text); border-color: var(--line-2); }
+.content .subject-picker .chip:hover { border-color: var(--ev-primary); }
+.content .subject-picker .chip.on { background: rgba(46, 160, 90, 0.18); border-color: var(--ok, #7cbf98); color: var(--text); }
+.owner-overview .plans-list li { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+@media (max-width: 720px) {
+  .owner-overview .plans-list li { grid-template-columns: 1fr; justify-items: start; }
+}
