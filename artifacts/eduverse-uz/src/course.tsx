@@ -10,7 +10,8 @@ import { customFetch } from '@workspace/api-client-react';
 import { BookOpen, Box, CalendarCheck2, CheckCircle2, ChevronRight, GraduationCap, Lightbulb, Lock, Maximize2, Minimize2, MonitorPlay, NotebookPen, Sparkles, Target, Users } from 'lucide-react';
 import type { Language, SchoolData } from './school-data';
 import { bookForLesson, type TodayLesson } from './today';
-import { COURSE, SUBJECT_LABEL, pdfPageOf, type CourseBook, type CourseScene, type CourseTopic } from './course-data';
+import { allCourseBooks, pdfPageOf, subjectTitleOf, type CourseBook, type CourseScene, type CourseTopic } from './course-data';
+import { loadSchoolBookPdf, useSchoolCourse } from './school-course';
 import type { OwnSceneId } from './course-scenes';
 import { MoleculeById, ReactionView } from './chem-lab';
 import { Circuit, Pendulum } from './physics-lab';
@@ -126,6 +127,9 @@ function SceneShell({ language, children }: { language: Language; children: Reac
 
 /** The 3D part of a textbook topic. Every scene is ours and can be operated by the student. */
 export function CourseScene3D({ scene, language }: { scene: CourseScene; language: Language }) {
+  if (scene.kind === 'none') {
+    return <div className="panel course-no-scene"><p className="muted">{t(language, 'Bu mavzu uchun 3D yo‘q. Darslikdagi rasm va mavzu matni bilan ishlang.', 'Для этой темы нет 3D. Работайте с рисунками учебника и текстом темы.', 'There is no 3D for this topic. Use the textbook pictures and the topic text.')}</p></div>;
+  }
   return <SceneShell language={language}><SceneView scene={scene} language={language} /></SceneShell>;
 }
 
@@ -141,6 +145,7 @@ function SceneView({ scene, language }: { scene: CourseScene; language: Language
     case 'circuit': return <Circuit language={language} />;
     case 'collision': return <CollisionLab language={language} />;
     case 'solid': return <MathLab language={language} initial={scene.solid} />;
+    case 'none': return null;
   }
 }
 
@@ -152,6 +157,12 @@ function keyPoints(topic: CourseTopic): string[] {
 
 /** Opens the topic's pages in the textbook reader (read and write). */
 export function openTextbook(book: CourseBook, topic: CourseTopic, onOpen: (path: string) => void) {
+  if (book.school) {
+    // The school's own book opens in «Textbooks» on the topic's page.
+    try { localStorage.setItem('eduverse:open-school-book', JSON.stringify({ bookId: book.school.bookId, page: topic.page })); } catch { /* private mode */ }
+    onOpen('/library');
+    return;
+  }
   const page = pdfPageOf(book, topic);
   if (page) { try { localStorage.setItem(`eduverse:pdf-page:/books/${book.bookId}.pdf`, String(page)); localStorage.setItem(`eduverse:pdf-range:/books/${book.bookId}.pdf`, `${page}-${topicEndPage(book, topic, page)}`); } catch { /* private mode */ } }
   onOpen(`/read/${book.bookId}`);
@@ -170,6 +181,14 @@ const PdfViewerLazy = lazy(() => import('./pdf-viewer').then((m) => ({ default: 
  */
 export function TopicBookPages({ book, topic, language, step }: { book: CourseBook; topic: CourseTopic; language: Language; step?: number }) {
   const [open, setOpen] = useState(false);
+  const [schoolPdf, setSchoolPdf] = useState<Uint8Array | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    if (!open || !book.school || schoolPdf) return;
+    let alive = true;
+    loadSchoolBookPdf(book.school.schoolId, book.school.bookId, book.school.parts).then((data) => { if (alive) setSchoolPdf(data); }).catch(() => { if (alive) setLoadError(true); });
+    return () => { alive = false; };
+  }, [open, book.school, schoolPdf]);
   const start = pdfPageOf(book, topic);
   const label = `${step ? `${step} · ` : ''}${t(language, 'Darslikni oching', 'Откройте учебник', 'Open the textbook')}`;
   if (!start) {
@@ -189,11 +208,13 @@ export function TopicBookPages({ book, topic, language, step }: { book: CourseBo
           <BookOpen size={15} /> {open ? t(language, 'Yopish', 'Закрыть', 'Close') : t(language, `${topic.page}-betni ochish`, `Открыть стр. ${topic.page}`, `Open p. ${topic.page}`)}
         </button>
       </div>
-      {open && (
+      {open && book.school && loadError && <div className="notice" role="alert">{t(language, 'Kitobni ochib bo‘lmadi. Qayta urinib ko‘ring.', 'Не удалось открыть книгу. Попробуйте ещё раз.', 'Could not open the book. Try again.')}</div>}
+      {open && (!book.school || schoolPdf) && (
         <Suspense fallback={<LoadingBlock language={language} kind="book" />}>
-          <PdfViewerLazy url={`/books/${book.bookId}.pdf`} title={book.title} language={language} range={{ from: start, to: end }} />
+          <PdfViewerLazy url={book.school ? `/school-books/${book.school.bookId}.pdf` : `/books/${book.bookId}.pdf`} title={book.title} language={language} range={{ from: start, to: end }} data={schoolPdf ?? undefined} />
         </Suspense>
       )}
+      {open && book.school && !schoolPdf && !loadError && <LoadingBlock language={language} kind="book" />}
     </section>
   );
 }
@@ -278,7 +299,8 @@ function useClassCourse(classId: string | null) {
 export function CoursePage({ user, school, language, onOpen, lesson, lessonActions }: { user: User; school: SchoolData; language: Language; onOpen: (path: string) => void; lesson?: TodayLesson; lessonActions?: ReactNode }) {
   const isStudent = user.role === 'student';
   const isTeacher = !isStudent;
-  const grades = useMemo(() => [...new Set(COURSE.map((book) => book.grade))].sort((a, b) => a - b), []);
+  const schoolCourse = useSchoolCourse(school.memberships[0]?.schoolId);
+  const grades = useMemo(() => [...new Set(allCourseBooks().map((book) => book.grade).filter(Boolean))].sort((a, b) => a - b), [schoolCourse]);
   const studentGrade = school.classes[0]?.grade ?? null;
   const [grade, setGrade] = useState<number>(lesson?.grade ?? (isStudent ? studentGrade ?? 0 : grades[0] ?? 7));
   useEffect(() => {
@@ -287,7 +309,7 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
   }, [isStudent, studentGrade, lesson]);
 
   // A student only studies the books of their own grade — not the next years.
-  const books = COURSE.filter((book) => book.grade === grade);
+  const books = allCourseBooks().filter((book) => book.grade === grade || (book.school && !book.grade));
   const [bookId, setBookId] = useState<string>(() => {
     // Attendance → "Open today's topic" remembers the lesson's subject.
     let wanted: string | null = null;
@@ -348,7 +370,7 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
   const done = book.topics.filter((item) => studied.includes(item.key)).length;
   const pdfPage = pdfPageOf(book, topic);
   const isStudied = studied.includes(topic.key);
-  const subjectName = (subject: CourseBook['subject']) => t(language, ...SUBJECT_LABEL[subject]);
+  const subjectName = (item: CourseBook) => t(language, ...subjectTitleOf(item));
 
   /* where the class stopped + forecast */
   const marks = new Map((course?.progress ?? []).map((item) => [item.topicKey, item.doneOn]));
@@ -416,7 +438,7 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
       {!lesson && <LensGroup variant="solid" className="course-subjects">
         {books.map((item) => (
           <button type="button" key={item.id} className={`studio-tab ${item.id === book.id ? 'active' : ''}`} onClick={() => { picked.current = false; setShowAll(false); setBookId(item.id); setTopicKey(item.topics[0]?.key ?? ''); }}>
-            <span>●</span>{subjectName(item.subject)}
+            <span>●</span>{subjectName(item)}
           </button>
         ))}
       </LensGroup>}
@@ -482,12 +504,12 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
         <article className="course-topic-view" key={topic.key}>
           {!lesson && <header className="course-hero">
             {!lesson && <div>
-              <div className="eyebrow">§{topic.code} · {topic.chapter}</div>
+              <div className="eyebrow">§{topic.code} · {topic.chapter}{topic.quarter ? ` · ${t(language, `${topic.quarter}-chorak`, `${topic.quarter} четверть`, `Term ${topic.quarter}`)}` : ''}</div>
               <h2>{topic.title}</h2>
               {marks.has(topic.key) && <span className="tag green"><Users size={12} /> {t(language, `Sinfda o‘tildi: ${markDate(topic.key)}`, `Пройдено в классе: ${markDate(topic.key)}`, `Covered in class: ${markDate(topic.key)}`)}</span>}
             </div>}
             <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              {pdfPage && <button type="button" className="btn" onClick={() => { try { localStorage.setItem(`eduverse:pdf-page:/books/${book.bookId}.pdf`, String(pdfPage)); localStorage.setItem(`eduverse:pdf-range:/books/${book.bookId}.pdf`, `${pdfPage}-${topicEndPage(book, topic, pdfPage)}`); } catch { /* private mode */ } onOpen(`/read/${book.bookId}`); }}><BookOpen size={15} /> {lesson ? t(language, 'Darslik', 'Учебник', 'Textbook') : t(language, `Darslikda ochish · ${topic.page}-bet`, `Открыть в учебнике · стр. ${topic.page}`, `Open in textbook · p. ${topic.page}`)}</button>}
+              {pdfPage && <button type="button" className="btn" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={15} /> {lesson ? t(language, 'Darslik', 'Учебник', 'Textbook') : t(language, `Darslikda ochish · ${topic.page}-bet`, `Открыть в учебнике · стр. ${topic.page}`, `Open in textbook · p. ${topic.page}`)}</button>}
               {isTeacher && !lesson && <button type="button" className="btn primary" onClick={() => onOpen(`/lesson/course:${topic.key}`)}><MonitorPlay size={15} /> {t(language, 'Shu mavzuda dars', 'Урок по этой теме', 'Lesson on this topic')}</button>}
             </div>
           </header>}
@@ -662,6 +684,11 @@ const SOLVE_TIPS: Record<CourseBook['subject'], [string, string, string][]> = {
     ['Koeffitsiyentlar bilan tenglang.', 'Уравняйте коэффициентами.', 'Balance with coefficients.'],
     ['Tekshiring: atomlar soni teng.', 'Проверьте: атомов поровну.', 'Check: the atoms are equal.'],
   ],
+  other: [
+    ['Mavzuning asosiy so‘zini toping.', 'Найдите главное слово темы.', 'Find the key word of the topic.'],
+    ['Darslikdagi savolni o‘qing va javobni matndan toping.', 'Прочитайте вопрос учебника и найдите ответ в тексте.', 'Read the textbook question and find the answer in the text.'],
+    ['O‘z so‘zingiz bilan qisqa yozing.', 'Запишите коротко своими словами.', 'Write it briefly in your own words.'],
+  ],
   biology: [
     ['Mavzuning asosiy so‘zini toping.', 'Найдите главное слово темы.', 'Find the key word of the topic.'],
     ['Sxema chizing: nima nimadan iborat.', 'Нарисуйте схему: что из чего состоит.', 'Draw a scheme: what is made of what.'],
@@ -679,7 +706,7 @@ function TopicExtras({ topic, subject, language }: { topic: CourseTopic; subject
       <div className="topic-extras-buttons">
         {topic.facts.length > 0 && <button type="button" className={`btn small ${open === 'facts' ? 'primary' : ''}`} onClick={() => toggle('facts')}>👁 {t(language, 'Qiziqarli faktlar', 'Интересные факты', 'Fun facts')}</button>}
         <button type="button" className={`btn small ${open === 'tips' ? 'primary' : ''}`} onClick={() => toggle('tips')}>👁 {t(language, 'Qanday oson yechish', 'Как решать легко', 'How to solve it easily')}</button>
-        <button type="button" className={`btn small ${open === 'life' ? 'primary' : ''}`} onClick={() => toggle('life')}>👁 {t(language, 'Hayotda', 'Пример из жизни', 'In real life')}</button>
+        {topic.life && <button type="button" className={`btn small ${open === 'life' ? 'primary' : ''}`} onClick={() => toggle('life')}>👁 {t(language, 'Hayotda', 'Пример из жизни', 'In real life')}</button>}
         <button type="button" className={`btn small ${open === 'word' ? 'primary' : ''}`} onClick={() => toggle('word')}>💬 {t(language, 'So‘zni tushunmadim', 'Не понял слово', 'I don’t get a word')}</button>
       </div>
       {open === 'facts' && <ul className="topic-extras-panel">{topic.facts.map((fact, index) => <li key={index}>✨ {fact}</li>)}</ul>}

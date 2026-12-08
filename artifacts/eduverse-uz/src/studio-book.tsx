@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import type { Language } from './school-data';
-import { COURSE, SUBJECT_LABEL } from './course-data';
+import { allCourseBooks, subjectTitleOf } from './course-data';
 import { CourseScene3D } from './course';
 import { Select } from './ui/select';
 import { useLessonCourses, useToday } from './today';
@@ -13,6 +13,7 @@ import { useLessonCourses, useToday } from './today';
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
 
 export default function StudioBookTopics({ language }: { language: Language }) {
+  const COURSE = allCourseBooks();
   const [bookId, setBookId] = useState(COURSE[0]?.id ?? '');
   const book = COURSE.find((item) => item.id === bookId) ?? COURSE[0]!;
   // Topics the teacher's classes already covered before today are hidden (yesterday's and older);
@@ -38,7 +39,7 @@ export default function StudioBookTopics({ language }: { language: Language }) {
       <section className="panel studio-book-pick">
         <div className="studio-book-row">
           <Select value={bookId} onChange={(_event, value) => { setBookId(value); const next = COURSE.find((item) => item.id === value); setTopicKey(next?.topics[0]?.key ?? ''); setQuery(''); }}
-            options={COURSE.map((item) => ({ value: item.id, label: `${t(language, ...SUBJECT_LABEL[item.subject])} · ${t(language, `${item.grade}-sinf`, `${item.grade} класс`, `Grade ${item.grade}`)}` }))}
+            options={COURSE.map((item) => ({ value: item.id, label: `${t(language, ...subjectTitleOf(item))} · ${t(language, `${item.grade}-sinf`, `${item.grade} класс`, `Grade ${item.grade}`)}` }))}
             aria-label={t(language, 'Darslik', 'Учебник', 'Textbook')} style={{ maxWidth: 260 }} />
           <label className="studio-book-search"><Search size={15} /><input className="input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t(language, 'Mavzuni qidirish', 'Найти тему', 'Find a topic')} /></label>
         </div>

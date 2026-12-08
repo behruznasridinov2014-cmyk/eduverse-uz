@@ -22,7 +22,9 @@ export type CourseScene =
   | { kind: 'pendulum' }
   | { kind: 'circuit' }
   | { kind: 'collision' }
-  | { kind: 'solid'; solid: 'cube' | 'prism' | 'pyramid' | 'cylinder' | 'cone' | 'sphere' };
+  | { kind: 'solid'; solid: 'cube' | 'prism' | 'pyramid' | 'cylinder' | 'cone' | 'sphere' }
+  /** A topic of a school's own book with no fitting 3D scene. */
+  | { kind: 'none' };
 
 export type CourseTask = { q: string; a: string };
 
@@ -43,11 +45,20 @@ export type CourseTopic = {
   hook?: string;
   /** True when the tasks come from the textbook's own questions. */
   fromBook?: boolean;
+  /** Ready multiple-choice test (topics prepared from the school's own book). */
+  test?: Array<{ q: string; choices: string[]; correct: number }>;
+  /** School quarter (1-4) and week of the year in the plan of the school's own book. */
+  quarter?: number;
+  week?: number;
 };
 
 export type CourseBook = {
   id: string;
-  subject: 'physics' | 'chemistry' | 'biology' | 'math';
+  /** 'other': a school's own book of any other subject (its name is in `subjectTitle`). */
+  subject: 'physics' | 'chemistry' | 'biology' | 'math' | 'other';
+  subjectTitle?: [string, string, string];
+  /** A book the school uploaded itself: its topics were prepared by the platform from the PDF. */
+  school?: { schoolId: string; bookId: string; parts: number; subject: string };
   grade: number;
   title: string;
   bookId: string;
@@ -413,10 +424,17 @@ export const SUBJECT_LABEL: Record<CourseBook['subject'], [string, string, strin
   chemistry: ['Kimyo', 'Химия', 'Chemistry'],
   biology: ['Biologiya', 'Биология', 'Biology'],
   math: ['Matematika', 'Математика', 'Maths'],
+  other: ['Fan', 'Предмет', 'Subject'],
 };
 
+/** Books prepared from the school's own PDFs (filled after sign-in, see school-course.ts). */
+export const SCHOOL_COURSE: CourseBook[] = [];
+/** The school's own books first, then the EDUVERSE books. */
+export const allCourseBooks = (): CourseBook[] => [...SCHOOL_COURSE, ...COURSE];
+export const subjectTitleOf = (book: CourseBook): [string, string, string] => book.subjectTitle ?? SUBJECT_LABEL[book.subject];
+
 export function courseTopicByKey(key: string): { book: CourseBook; topic: CourseTopic } | null {
-  for (const book of COURSE) {
+  for (const book of allCourseBooks()) {
     const topic = book.topics.find((item) => item.key === key);
     if (topic) return { book, topic };
   }

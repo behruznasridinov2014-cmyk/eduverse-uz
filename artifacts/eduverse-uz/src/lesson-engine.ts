@@ -8,7 +8,7 @@
  * or ecosystem mission for biology, a puzzle for mathematics.
  * The same topic always gives the same questions (seeded order).
  */
-import { COURSE, type CourseBook, type CourseTopic } from './course-data';
+import { allCourseBooks, type CourseBook, type CourseTopic } from './course-data';
 import type { Language } from './school-data';
 
 export type Txt = [string, string, string]; // uz, ru, en
@@ -65,7 +65,7 @@ function shuffle<T>(items: T[], seed: string): T[] {
 }
 
 export function bookOf(topic: CourseTopic): CourseBook | undefined {
-  return COURSE.find((book) => book.topics.some((item) => item.key === topic.key));
+  return allCourseBooks().find((book) => book.topics.some((item) => item.key === topic.key));
 }
 
 /** The essence as sentences. */
@@ -187,6 +187,7 @@ const BANK: Record<CourseBook['subject'], BankItem[]> = {
       choices: [['Yetadi: taxminan 3 000 + 4 000 + 2 000 = 9 000', 'Хватит: примерно 3 000 + 4 000 + 2 000 = 9 000', 'Yes: about 3 000 + 4 000 + 2 000 = 9 000'], ['Yetmaydi', 'Не хватит', 'Not enough'], ['Aniq hisoblamasdan bilib bo‘lmaydi', 'Без точного счёта не узнать', 'Cannot tell without exact sums'], ['Roppa-rosa 10 000', 'Ровно 10 000', 'Exactly 10 000']],
       correct: 0, why: ['Minglarga yaxlitlaymiz: 3 000 + 4 000 + 2 000 = 9 000 < 10 000. Aniq yig‘indi 9 020 — chamalash to‘g‘ri chiqdi.', 'Округлим до тысяч: 3 000 + 4 000 + 2 000 = 9 000 < 10 000. Точная сумма 9 020 — прикидка верна.', 'Round to thousands: 9 000 < 10 000; the exact sum is 9 020.'] },
   ],
+  other: [],
 };
 
 export function missionScenarios(topic: CourseTopic, subject: CourseBook['subject'], language: Language): Scenario[] {
@@ -219,6 +220,10 @@ function otherAnswers(topic: CourseTopic): string[] {
 
 /** Multiple choice: the task's answer among answers to other questions of the same book. */
 export function topicQuestions(topic: CourseTopic, limit = 8, salt = 'test'): Choice[] {
+  // A topic prepared from the school's own book has a ready test.
+  if (topic.test?.length) {
+    return topic.test.slice(0, limit).map((item, index) => ({ id: `${salt}:t${index}`, prompt: item.q, choices: item.choices, correct: item.correct, why: item.choices[item.correct] ?? '' }));
+  }
   const pool = otherAnswers(topic);
   return topic.tasks.slice(0, limit).map((task, index) => {
     const wrong = shuffle(pool.filter((answer) => answer !== task.a), `${topic.key}:${salt}:${index}`).slice(0, 3);

@@ -216,3 +216,25 @@ export const schoolBookPartsTable = pgTable("school_book_parts", {
   /** Base64 of up to 2.5 MB of the PDF. */
   data: text("data").notNull(),
 }, (table) => [uniqueIndex("school_book_parts_book_position_unique").on(table.bookId, table.position)]);
+
+/**
+ * The lesson plan the platform builds from a school's PDF textbook: topics split by quarters,
+ * with the essence, questions, a test, homework and a matching 3D scene for each topic.
+ * The director starts it; it is built in small steps (each request stays short).
+ */
+export const schoolBookPlansTable = pgTable("school_book_plans", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  bookId: uuid("book_id").notNull().references(() => schoolBooksTable.id, { onDelete: "cascade" }),
+  schoolId: uuid("school_id").notNull().references(() => schoolsTable.id, { onDelete: "cascade" }),
+  /** "outline" (reading the contents) → "topics" (filling the topics) → "ready", or "failed". */
+  status: text("status").notNull().default("outline"),
+  lessonsPerWeek: integer("lessons_per_week").notNull().default(2),
+  pages: integer("pages").notNull().default(0),
+  /** The copy of the PDF given to the reading service, kept there for 48 hours. */
+  fileUri: text("file_uri"),
+  fileUntil: timestamp("file_until", { withTimezone: true }),
+  topics: jsonb("topics").notNull().default([]),
+  error: text("error"),
+  createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("school_book_plans_book_unique").on(table.bookId), index("school_book_plans_school_idx").on(table.schoolId)]);

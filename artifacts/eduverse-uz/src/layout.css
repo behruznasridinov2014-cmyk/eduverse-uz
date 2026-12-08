@@ -129,6 +129,28 @@
 .lesson-topic-show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lesson-topic-show h2{margin:0;font-size:1.3rem;flex:1 1 auto}
 .lesson-topic-text>p{margin:0}
+/* Lessons prepared from a school's own book (book-plan.tsx) */
+.book-plan-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.book-plan-ask{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.book-plan-progress{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2);margin-top:4px}
+.book-plan-progress .spin{animation:book-plan-spin 1s linear infinite}
+@keyframes book-plan-spin{to{transform:rotate(360deg)}}
+.book-plan{display:grid;gap:12px}
+.book-plan-quarters{display:flex;flex-wrap:wrap;gap:6px}
+.book-plan-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.book-plan-list>li{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.book-plan-row{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:64px 1fr auto auto;gap:10px;align-items:center;padding:10px 12px}
+.book-plan-row:focus-visible{outline:2px solid var(--ev-primary);border-radius:12px}
+.book-plan-week{font-size:12px;color:var(--text-2)}
+.book-plan-title{display:grid;gap:2px;min-width:0}
+.book-plan-title b{overflow-wrap:anywhere}
+.book-plan-ok{color:var(--ev-success,#1f9d55)}
+.book-plan-detail{display:grid;gap:8px;padding:0 12px 12px;font-size:14px}
+.book-plan-detail p{margin:0}
+.book-plan-right{font-weight:600}
+.course-no-scene{padding:16px}
+@media (max-width:560px){.book-plan-row{grid-template-columns:52px 1fr auto}.book-plan-row>svg:last-child{display:none}}
+.school-book-plan{grid-column:1/-1}.school-book-plan:empty{display:none}
 
 /* ===== Owner school wizard, school list, forms (8 Dec 2026) ===== */
 .owner-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
