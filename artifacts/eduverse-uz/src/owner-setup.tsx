@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createSchool, customFetch } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowRight, Check, GraduationCap, Lightbulb, Phone, Plus, Printer, School, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Printer, School, UserPlus, Users } from 'lucide-react';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
@@ -154,7 +154,7 @@ function StepSchool({ language, onCreated }: { language: Language; onCreated: (s
         </label>
         <label className={`cw-field ${tried && missing.region ? 'is-missing' : ''}`}>
           <span className="cw-label">{t(language, 'Hudud', 'Регион', 'Region')}</span>
-          <input className="input" value={form.region} maxLength={120} onChange={(event) => setForm({ ...form, region: event.target.value })} placeholder={t(language, 'Toshkent', 'Ташкент', 'Tashkent')} />
+          <input className="input" value={form.region} maxLength={120} onChange={(event) => setForm({ ...form, region: event.target.value })} placeholder={t(language, 'Masalan: Toshkent', 'Например: Ташкент', 'e.g. Tashkent')} />
           {tried && missing.region && <small className="field-error">{t(language, 'Hududni yozing', 'Впишите регион', 'Enter the region')}</small>}
         </label>
         <label className="cw-field">
@@ -328,7 +328,7 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
         <div className="plans-kpi"><School size={18} /><b>{real.length}</b><span>{t(language, 'Maktablar', 'Школ', 'Schools')}</span></div>
         <div className="plans-kpi"><Users size={18} /><b>{sum('students')}</b><span>{t(language, 'O‘quvchilar', 'Учеников', 'Pupils')}</span></div>
         <div className="plans-kpi"><GraduationCap size={18} /><b>{sum('teachers')}</b><span>{t(language, 'O‘qituvchilar', 'Учителей', 'Teachers')}</span></div>
-        <div className="plans-kpi"><Check size={18} /><b>{sum('classes')}</b><span>{t(language, 'Sinflar', 'Классов', 'Classes')}</span></div>
+        <div className="plans-kpi"><BookOpen size={18} /><b>{sum('classes')}</b><span>{t(language, 'Sinflar', 'Классов', 'Classes')}</span></div>
       </div>
       <section className="panel plans-list">
         <div className="row-between">
