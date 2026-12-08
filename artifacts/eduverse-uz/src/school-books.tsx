@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { customFetch } from '@workspace/api-client-react';
-import { BookOpen, ExternalLink, FileUp, Link2, Plus, Trash2, X } from 'lucide-react';
+import { BookOpen, ExternalLink, FileUp, Link2, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { Language } from './school-data';
 import { Select } from './ui/select';
 import { TEACHER_SUBJECTS } from './ui/config';
@@ -152,7 +152,7 @@ function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: 
           </Select>
         </label>
         {mode === 'file'
-          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><input ref={input} className="input" type="file" accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><span className="file-pick"><span className="btn small"><Upload size={14} /> {t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}</span><span className={file ? 'file-pick-name' : 'file-pick-name muted'}>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : t(language, 'Fayl tanlanmagan', 'Файл не выбран', 'No file chosen')}</span><input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></span></label>
           : <label className="wide"><span>{t(language, 'Havola (Google Disk va boshqalar)', 'Ссылка (Google Диск и др.)', 'Link (Google Drive etc.)')}</span><input className="input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></label>}
       </div>
       {error && <div className="notice" role="alert">{error}</div>}

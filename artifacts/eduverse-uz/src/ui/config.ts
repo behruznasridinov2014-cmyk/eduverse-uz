@@ -34,3 +34,9 @@ export function subjectLabel(saved: string, language: Language): string {
   if (!found) return saved;
   return language === 'Русский' ? found[1] : language === 'English' ? found[2] : found[0];
 }
+
+/** «2026» (as the class wizard stores it) and «2025–26» (older classes) read the same way: «2026–27». */
+export function schoolYearText(value: string | number | null | undefined): string {
+  const text = String(value ?? '').trim();
+  return /^\d{4}$/.test(text) ? `${text}–${String(Number(text) + 1).slice(2)}` : text;
+}

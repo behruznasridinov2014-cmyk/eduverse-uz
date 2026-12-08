@@ -37,7 +37,6 @@ export function SchoolImport({ schoolId, schoolName, language }: { schoolId: str
   const [result, setResult] = useState<Credential[]>([]);
   const [skipped, setSkipped] = useState<Array<{ name: string; reason: string }>>([]);
   const [error, setError] = useState('');
-  const [showList, setShowList] = useState(false);
   const parsed = useMemo(() => parseSchoolList(text), [text]);
   const count = (role: Role) => parsed.rows.filter((row) => row.role === role).length;
   const classes = useMemo(() => {
@@ -129,47 +128,80 @@ export function SchoolImport({ schoolId, schoolName, language }: { schoolId: str
     : reason === 'director-exists' ? t(language, 'direktor allaqachon bor', 'директор уже есть', 'director already there')
     : t(language, 'takror', 'повтор', 'duplicate');
 
+  function downloadTemplate() {
+    // A plain list that Excel and Word open; the same lines as the sample.
+    const blob = new Blob(['﻿' + SAMPLE.split('\n').map((line) => `"${line.replace(/"/g, '""')}"`).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'eduverse-spisok-shkoly.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  const [dragging, setDragging] = useState(false);
+  const lines = text.split(/\r?\n/);
+  const groups: Array<[string, Row[]]> = [
+    [t(language, 'Rahbariyat', 'Руководство', 'Management'), parsed.rows.filter((row) => row.role === 'school_director' || row.role === 'school_admin')],
+    [t(language, 'O‘qituvchilar', 'Учителя', 'Teachers'), parsed.rows.filter((row) => row.role === 'teacher')],
+    ...classes.map(([name]) => [name, parsed.rows.filter((row) => row.role === 'student' && row.className === name)] as [string, Row[]]),
+    [t(language, 'Sinfsiz o‘quvchilar', 'Ученики без класса', 'Pupils without a class'), parsed.rows.filter((row) => row.role === 'student' && !row.className)],
+    [t(language, 'Ota-onalar', 'Родители', 'Parents'), parsed.rows.filter((row) => row.role === 'parent')],
+  ].filter(([, rows]) => rows.length > 0) as Array<[string, Row[]]>;
+
   return (
     <section className="panel import-panel">
       <div className="section-head">
         <h2><FileSpreadsheet size={16} /> {t(language, 'Maktab ro‘yxati', 'Список школы', 'School list')}</h2>
-        <button type="button" className="btn small" onClick={() => { setText(SAMPLE); setFileName(''); }}><ClipboardList size={14} /> {t(language, 'Namuna', 'Пример', 'Sample')}</button>
       </div>
-      <p className="muted">{t(language,
-        'Butun maktabni bir martada: faylni tanlang (Excel, Word, CSV) yoki ro‘yxatni qo‘ying. Sinf nomi (7-A) yozilgan qatordan keyingi ismlar shu sinfga tushadi. Loginlar va parollar o‘zi yaratiladi.',
-        'Вся школа за один раз: выберите файл (Excel, Word, CSV) или вставьте список. Имена после строки с классом (7-А) попадают в этот класс. Логины и пароли создаются сами.',
-        'The whole school at once: choose a file (Excel, Word, CSV) or paste the list. Names under a class line (7-A) go to that class. Logins and passwords are made automatically.')}</p>
-      <div className="import-file-row">
-        <label className="btn">
-          <Upload size={15} /> {t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}
-          <input type="file" accept=".xlsx,.docx,.csv,.txt,.tsv" hidden onChange={(event) => { void loadFile(event.target.files?.[0]); event.target.value = ''; }} />
-        </label>
-        {fileName && <span className="tag">{fileName}</span>}
-      </div>
-      <textarea className="import-area" value={text} onChange={(event) => setText(event.target.value)} rows={8} placeholder={SAMPLE} spellCheck={false} />
-      {parsed.rows.length > 0 && (
-        <div className="import-summary">
-          {count('school_director') > 0 && <span className="tag">{t(language, 'Direktor', 'Директор', 'Director')}: <b>{count('school_director')}</b></span>}
-          {count('school_admin') > 0 && <span className="tag">{t(language, 'Zavuch', 'Завучей', 'Deputies')}: <b>{count('school_admin')}</b></span>}
-          <span className="tag">{t(language, 'O‘qituvchilar', 'Учителей', 'Teachers')}: <b>{count('teacher')}</b></span>
-          <span className="tag">{t(language, 'O‘quvchilar', 'Учеников', 'Students')}: <b>{count('student')}</b></span>
-          {count('parent') > 0 && <span className="tag">{t(language, 'Ota-onalar', 'Родителей', 'Parents')}: <b>{count('parent')}</b></span>}
-          {classes.map(([name, size]) => <span key={name} className="tag green">{name}: {size}</span>)}
-          {parsed.errors.length > 0 && <span className="tag gold">{t(language, 'Tushunilmagan qatorlar', 'Непонятные строки', 'Unreadable rows')}: {parsed.errors.slice(0, 8).join(', ')}{parsed.errors.length > 8 ? '…' : ''}</span>}
-          <button type="button" className="btn small" onClick={() => setShowList(!showList)}>{showList ? t(language, 'Yashirish', 'Скрыть', 'Hide') : t(language, 'Tekshirish', 'Проверить список', 'Check the list')}</button>
-        </div>
-      )}
-      {showList && parsed.rows.length > 0 && (
-        <ul className="import-preview">
-          {ROLE_ORDER.flatMap((role) => parsed.rows.filter((row) => row.role === role)).map((row, index) => (
-            <li key={index}><span className="tag">{roleName(row.role)}</span> <b>{row.name}</b>{row.className ? ` · ${row.className}` : ''}{row.subjects?.length ? ` · ${row.subjects.join(', ')}` : ''}{row.childName ? ` → ${row.childName}` : ''}</li>
-          ))}
-        </ul>
-      )}
-      <button type="button" className="btn primary" disabled={busy || parsed.rows.length === 0} onClick={() => void run()}>
-        <Upload size={15} /> {busy ? `${progress}%` : t(language, 'Hisoblarni yaratish', 'Создать аккаунты', 'Create accounts')}
-      </button>
-      {busy && <div className="test-progress"><span style={{ width: `${progress}%` }} /></div>}
+      <ol className="import-steps">
+        <li>
+          <b>{t(language, 'Ro‘yxatni tayyorlang', 'Подготовьте список', 'Prepare the list')}</b>
+          <span className="muted">{t(language, 'Excel yoki Word. Sinf nomi (7-A) yozilgan qatordan keyingi ismlar shu sinfga tushadi.', 'Excel или Word. Имена после строки с классом (7-А) попадают в этот класс.', 'Excel or Word. Names under a class line (7-A) go to that class.')}</span>
+          <pre className="import-sample">{SAMPLE}</pre>
+          <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn small" onClick={downloadTemplate}><Download size={14} /> {t(language, 'Namunani yuklab olish', 'Скачать пример', 'Download the sample')}</button>
+            <button type="button" className="btn small" onClick={() => { setText(SAMPLE); setFileName(''); }}><ClipboardList size={14} /> {t(language, 'Namunani qo‘yish', 'Вставить пример', 'Paste the sample')}</button>
+          </span>
+        </li>
+        <li>
+          <b>{t(language, 'Faylni tanlang yoki matnni qo‘ying', 'Выберите файл или вставьте текст', 'Choose a file or paste the text')}</b>
+          <label
+            className={`import-drop ${dragging ? 'is-over' : ''}`}
+            onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => { event.preventDefault(); setDragging(false); void loadFile(event.dataTransfer.files?.[0]); }}
+          >
+            <Upload size={22} />
+            <b>{fileName || t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}</b>
+            <small className="muted">{t(language, 'yoki shu yerga tashlang · .xlsx, .docx, .csv', 'или перетащите сюда · .xlsx, .docx, .csv', 'or drop it here · .xlsx, .docx, .csv')}</small>
+            <input type="file" accept=".xlsx,.docx,.csv,.txt,.tsv" hidden onChange={(event) => { void loadFile(event.target.files?.[0]); event.target.value = ''; }} />
+          </label>
+          <textarea className="import-area" value={text} onChange={(event) => { setText(event.target.value); setFileName(''); }} rows={6} placeholder={t(language, 'Yoki ro‘yxatni shu yerga qo‘ying…', 'Или вставьте список сюда…', 'Or paste the list here…')} spellCheck={false} />
+        </li>
+        <li>
+          <b>{t(language, 'Tekshiring va yarating', 'Проверьте и создайте', 'Check and create')}</b>
+          {parsed.rows.length === 0 ? <span className="muted">{t(language, 'Ro‘yxat bo‘sh.', 'Список пока пуст.', 'The list is empty.')}</span> : (
+            <div className="import-groups">
+              {groups.map(([title, rows]) => (
+                <details key={title} className="import-group">
+                  <summary><b>{title}</b> <span className="tag">{rows.length}</span></summary>
+                  <ul>{rows.map((row, index) => <li key={index}>{row.name}{row.role === 'school_director' ? ` · ${roleName(row.role)}` : row.role === 'school_admin' ? ` · ${roleName(row.role)}` : ''}{row.subjects?.length ? ` · ${row.subjects.join(', ')}` : ''}{row.childName ? ` → ${row.childName}` : ''}</li>)}</ul>
+                </details>
+              ))}
+            </div>
+          )}
+          {parsed.errors.length > 0 && (
+            <div className="notice import-bad">
+              <b>{t(language, 'Bu qatorlar tushunilmadi — tuzating yoki o‘chiring', 'Эти строки непонятны — поправьте или удалите', 'These lines are unclear — fix or remove them')}:</b>
+              <ul>{parsed.errors.slice(0, 10).map((line) => <li key={line}>{line}: <code>{lines[line - 1] ?? ''}</code></li>)}</ul>
+            </div>
+          )}
+          <button type="button" className="btn primary" disabled={busy || parsed.rows.length === 0} onClick={() => void run()}>
+            <Upload size={15} /> {busy ? `${progress}%` : t(language, `Hisoblarni yaratish: ${parsed.rows.length}`, `Создать аккаунты: ${parsed.rows.length}`, `Create accounts: ${parsed.rows.length}`)}
+          </button>
+          {busy && <div className="test-progress"><span style={{ width: `${progress}%` }} /></div>}
+        </li>
+      </ol>
       {error && <div className="notice" role="alert">{error}</div>}
       {skipped.length > 0 && (
         <div className="notice">{t(language, 'O‘tkazib yuborildi', 'Пропущено', 'Skipped')}: {skipped.map((row) => `${row.name} (${reasonText(row.reason)})`).join(', ')}</div>
