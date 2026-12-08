@@ -216,3 +216,17 @@ export const schoolBookPartsTable = pgTable("school_book_parts", {
   /** Base64 of up to 2.5 MB of the PDF. */
   data: text("data").notNull(),
 }, (table) => [uniqueIndex("school_book_parts_book_position_unique").on(table.bookId, table.position)]);
+
+/**
+ * The «made by AI?» label of a homework (like the «AI generated» label on Instagram): the result
+ * of the teacher's last check, so the label stays on the work. yes / maybe / no.
+ */
+export const submissionAiLabelsTable = pgTable("submission_ai_labels", {
+  submissionId: uuid("submission_id").primaryKey().references(() => assignmentSubmissionsTable.id, { onDelete: "cascade" }),
+  assignmentId: uuid("assignment_id").notNull().references(() => assignmentsTable.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("submission_ai_labels_assignment_idx").on(table.assignmentId),
+]);

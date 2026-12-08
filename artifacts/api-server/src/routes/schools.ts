@@ -11,6 +11,7 @@ import {
   schoolMembersTable,
   schoolsTable,
   submissionFilesTable,
+  submissionAiLabelsTable,
   usersTable,
   type AccountRole,
 } from "@workspace/db";
@@ -1312,7 +1313,11 @@ router.post(
     });
     const signals = photoSignals({ metas, givenAt: info?.createdAt ?? new Date(0), others: otherHashes });
     const images = files.map((row) => row.data).filter((data) => data.startsWith("data:image/"));
-    const { honestHomeworkCheck } = await import("../lib/ai-content");
+    const { honestHomeworkCheck, aiTextCheck } = await import("../lib/ai-content");
+    // Typed text only, no photos: check whether the text was written by AI.
+    const textOnly = !images.length && (submission.content ?? "").trim().length >= 40
+      ? await aiTextCheck({ subject: info?.subject ?? "", task: `${info?.title ?? ""}. ${info?.description ?? ""}`, text: submission.content ?? "", language: lang })
+      : null;
     const ai = images.length ? await honestHomeworkCheck({
       subject: info?.subject ?? "",
       task: `${info?.title ?? ""}. ${info?.description ?? ""}`,
@@ -1336,6 +1341,22 @@ router.post(
       if (ai.sameHandwriting === "no") add("risk", "Почерк не похож на прошлые работы ученика.", "Husnixat oldingi ishlariga o‘xshamaydi.", "The handwriting differs from earlier work.");
       else if (ai.sameHandwriting === "yes") add("ok", "Почерк как в прошлых работах.", "Husnixat oldingi ishlardagidek.", "Same handwriting as earlier work.");
       if (!ai.handwritten) add("warn", "Написано не от руки.", "Qo‘lda yozilmagan.", "Not handwritten.");
+      if (ai.aiText === "yes") add("risk", "Текст похож на ответ ChatGPT или другого ИИ.", "Matn ChatGPT yoki boshqa sun’iy intellekt javobiga o‘xshaydi.", "The text looks written by ChatGPT or another AI.");
+      else if (ai.aiText === "unsure") add("warn", "Текст, возможно, написан с помощью ИИ.", "Matn sun’iy intellekt yordamida yozilgan bo‘lishi mumkin.", "The text may be written with AI.");
+    }
+    if (textOnly) {
+      if (textOnly.aiText === "yes") add("risk", "Текст похож на ответ ChatGPT или другого ИИ.", "Matn ChatGPT yoki boshqa sun’iy intellekt javobiga o‘xshaydi.", "The text looks written by ChatGPT or another AI.");
+      else if (textOnly.aiText === "unsure") add("warn", "Текст, возможно, написан с помощью ИИ.", "Matn sun’iy intellekt yordamida yozilgan bo‘lishi mumkin.", "The text may be written with AI.");
+      else add("ok", "Текст похож на написанный самим учеником.", "Matn o‘quvchining o‘zi yozganga o‘xshaydi.", "The text looks written by the pupil.");
+    }
+    // «Made by AI» label, like on Instagram: yes / maybe / no. It stays on the work.
+    const aiVotes = [ai?.aiImage, ai?.aiText, textOnly?.aiText].filter((value): value is "yes" | "no" | "unsure" => Boolean(value));
+    const aiMade: "yes" | "maybe" | "no" | null = !aiVotes.length ? null
+      : aiVotes.includes("yes") ? "yes" : aiVotes.includes("unsure") ? "maybe" : "no";
+    if (aiMade) {
+      await db.insert(submissionAiLabelsTable).values({ submissionId: submission.id, assignmentId, studentId, label: aiMade, checkedAt: new Date() })
+        .onConflictDoUpdate({ target: submissionAiLabelsTable.submissionId, set: { label: aiMade, checkedAt: new Date() } })
+        .catch(() => {});
     }
     const risks = signals.filter((item) => item.level === "risk").length;
     const warns = signals.filter((item) => item.level === "warn").length;
@@ -1345,14 +1366,32 @@ router.post(
         verdict,
         code,
         signals: signals.map((item) => ({ level: item.level, text: item[lang] })),
-        ai: Boolean(ai),
+        ai: Boolean(ai || textOnly),
+        aiMade,
         solution: ai?.solution ?? null,
         mistakes: ai?.mistakes ?? [],
         suggestedMark: ai?.suggestedMark ?? null,
-        reasons: ai?.reasons ?? [],
-        advice: ai?.advice ?? "",
+        reasons: ai?.reasons ?? textOnly?.reasons ?? [],
+        advice: ai?.advice ?? textOnly?.advice ?? "",
       },
     });
+  },
+);
+
+/** «Made by AI» labels of an assignment's works, for the teacher's list. */
+router.get(
+  "/assignments/:assignmentId/ai-labels",
+  requireAuthenticatedRole("teacher", ...SCHOOL_MANAGEMENT_ROLES),
+  async (req, res) => {
+    if (!requireUuidParams(res, "assignmentId")) return;
+    const assignmentId = String(req.params.assignmentId);
+    const context = await authorizeAssignment(currentUser(res), assignmentId);
+    if (!context) { res.status(404).json({ error: "Assignment not found." }); return; }
+    if (!context.authorization.canReview) { forbidden(res, "Only the teacher sees these labels."); return; }
+    const rows = await db.select({ studentId: submissionAiLabelsTable.studentId, label: submissionAiLabelsTable.label })
+      .from(submissionAiLabelsTable).where(eq(submissionAiLabelsTable.assignmentId, assignmentId)).catch(() => []);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ labels: Object.fromEntries(rows.map((row) => [row.studentId, row.label])) });
   },
 );
 

@@ -1889,7 +1889,7 @@ export function SubmissionReviewDialog({ assignmentId, assignmentTitle, studentI
             {(submission.attachmentCount ?? 0) > 0
               ? <SubmissionPhotos assignmentId={assignmentId} studentId={studentId} count={submission.attachmentCount ?? 0} language={language} refreshKey={submission.updatedAt} />
               : <p className="muted">{t(language, 'No photos attached.', 'Фото не прикреплено.', 'Rasm biriktirilmagan.')}</p>}
-            {(submission.attachmentCount ?? 0) > 0 && <HomeworkAiCheck key={`honest-${studentId}`} assignmentId={assignmentId} studentId={studentId} language={language} />}
+            {((submission.attachmentCount ?? 0) > 0 || (submission.content ?? '').trim().length >= 40) && <HomeworkAiCheck key={`honest-${studentId}`} assignmentId={assignmentId} studentId={studentId} language={language} />}
             {(submission.attachmentCount ?? 0) > 0 && <HomeworkHelpCheck assignmentId={assignmentId} studentId={studentId} language={language} onUseMark={(mark, feedback) => { setDraft((current) => ({ ...current, status: mark >= 5 ? 'checked' : 'needs_revision', score: String(scoreOf(mark)), feedback: current.feedback.trim() ? current.feedback : feedback })); setVerdictKey((value) => value + 1); }} />}
             {submission.content && <p className="school-assignment-copy"><b>{t(language, 'In their words', 'Своими словами', 'O‘z so‘zlari bilan')}:</b> {submission.content}</p>}
             <ReviewVerdict key={verdictKey} draft={draft} language={language} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />

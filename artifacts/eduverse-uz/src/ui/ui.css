@@ -209,3 +209,16 @@ html[data-theme="night"] .ev-field-hint { color: #F08A98; }
 }
 .auth-header .auth-home-link:hover { background: var(--ev-primary); color: #fff !important; }
 .auth-header .auth-home-link svg { width: 15px !important; height: 15px !important; }
+
+/* «Made by AI» label on a homework (like Instagram's «AI generated»). */
+.ai-made-label { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 10px 4px 6px; border-radius: 999px; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; margin-bottom: 6px; }
+.ai-made-mark { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; }
+.ai-made-label.is-yes { background: rgba(210, 71, 90, 0.12); color: #B4233A; border: 1px solid rgba(210, 71, 90, 0.35); }
+.ai-made-label.is-yes .ai-made-mark { background: linear-gradient(135deg, #D2475A, #8E5BD8); }
+.ai-made-label.is-maybe { background: rgba(201, 138, 30, 0.12); color: #9A6410; border: 1px solid rgba(201, 138, 30, 0.35); }
+.ai-made-label.is-maybe .ai-made-mark { background: #C98A1E; }
+.ai-made-label.is-no { background: rgba(46, 158, 110, 0.12); color: #1F7A52; border: 1px solid rgba(46, 158, 110, 0.35); }
+.ai-made-label.is-no .ai-made-mark { background: var(--ok); }
+html[data-theme="night"] .ai-made-label.is-yes { color: #FF9AA8; }
+html[data-theme="night"] .ai-made-label.is-maybe { color: #F3C26B; }
+html[data-theme="night"] .ai-made-label.is-no { color: #7FD9AE; }
