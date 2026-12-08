@@ -206,23 +206,12 @@ export function SchoolAnalyticsPage({ schoolId, language }: { schoolId: string; 
           <Stat icon={<GraduationCap size={18} />} label={t(language, 'O‘rtacha baho', 'Средняя оценка', 'Average mark')} value={fresh.totals.average !== null ? fresh.totals.average.toFixed(1) : '—'} note={<Trend now={fresh.totals.average} prev={fresh.totals.averagePrev} />} />
           <Stat icon={<School size={18} />} label={t(language, 'Sinflar', 'Классы', 'Classes')} value={String(fresh.totals.classes)} note={<span className="muted">{fresh.totals.students} {t(language, 'o‘quvchi', 'учеников', 'pupils')}</span>} />
           <Stat icon={<Users size={18} />} label={t(language, 'O‘qituvchilar', 'Учителя', 'Teachers')} value={String(fresh.totals.teachers)} />
-          <Stat icon={<AlertTriangle size={18} />} label={t(language, 'E’tibor kerak', 'Требуют внимания', 'Need attention')} value={String(fresh.totals.needAttention)} tone={fresh.totals.needAttention ? 'bad' : 'good'} />
           <Stat icon={<ClipboardCheck size={18} />} label={t(language, 'Tekshirilmagan ishlar', 'Не проверено работ', 'Unchecked work')} value={String(fresh.totals.unchecked)} tone={fresh.totals.unchecked > 20 ? 'warn' : ''} />
           <Stat icon={<NotebookPen size={18} />} label={t(language, 'Bo‘sh jurnallar', 'Незаполненные уроки', 'Empty journals')} value={String(fresh.totals.emptyJournals)} tone={fresh.totals.emptyJournals ? 'warn' : 'good'} note={<span className="muted">{t(language, 'oxirgi 2 hafta', 'за 2 недели', 'last 2 weeks')}</span>} />
           <Stat icon={<UserRoundCheck size={18} />} label={t(language, 'Bugun yo‘q', 'Сегодня отсутствуют', 'Absent today')} value={String(fresh.totals.absentToday)} />
         </div>
 
         <div className="eco-grid">
-          <Section icon={<AlertTriangle size={16} />} title={t(language, 'E’tibor talab qiladi', 'Требуют внимания', 'Need attention')}>
-            {fresh.attentionClasses.length > 0 && (
-              <div className="eco-chips">
-                {fresh.perClass.filter((item) => fresh.attentionClasses.includes(item.id)).map((item) => (
-                  <span key={item.id} className="eco-chip bad"><School size={13} /> {item.name}: {item.attendancePercent !== null ? `${item.attendancePercent}%` : '—'} · {item.average !== null ? item.average.toFixed(1) : '—'}</span>
-                ))}
-              </div>
-            )}
-            <AttentionList items={fresh.attention.slice(0, 12)} language={language} empty={t(language, 'Hammasi joyida.', 'Все в порядке.', 'All good.')} />
-          </Section>
           <Section icon={<BookOpenCheck size={16} />} title={t(language, 'Fanlar bo‘yicha', 'По предметам', 'By subject')}>
             {fresh.perSubject.length === 0 ? <p className="muted">{t(language, 'Bu davrda jurnalda baho yo‘q.', 'В журнале за этот период нет оценок.', 'No marks in the journal for this period.')}</p> : (
               <ul className="eco-bars">
@@ -646,32 +635,6 @@ function printReceipt(school: string, payment: { receiptNo: number; name: string
 <div class="sum">${esc(sum(payment.amount))}</div><div class="sign"><span>${esc(t(language, 'Qabul qildi', 'Принял', 'Received by'))} ________</span><span>${esc(t(language, 'Imzo', 'Подпись', 'Signature'))} ________</span></div>
 <script>window.onload=()=>window.print()</script></body></html>`);
   win.document.close();
-}
-
-/* Pupils do not pay through EDUVERSE: the school pays for the platform. The page shows only what the school owes. */
-type MyBill = { monthlyFee: number; currency: string; debt: number; monthsOwed: number; nextDue: string | null; daysToDue: number | null; reminder?: { stage: 'soon' | 'overdue'; dueDate: string } | null };
-const billMoney = (value: number, currency: string) => `${value.toLocaleString('ru-RU')} ${currency === 'UZS' || !currency ? 'сум' : currency}`;
-
-export function FinancePage({ schoolId, language }: { schoolId: string; language: Language }) {
-  const { data, error, reload } = useLoad<MyBill>(`/api/schools/${schoolId}/my-bill`);
-  return (
-    <div className="eco">
-      {error ? <ErrorNote error={error} language={language} /> : !data ? <LoadingBlock language={language} /> : (
-        <div className={`my-bill ${data.debt > 0 ? 'owe' : 'clear'}`}>
-          <span className="my-bill-label">{data.debt > 0 ? t(language, 'Qarz', 'Долг', 'Debt') : t(language, 'Qarz yo‘q', 'Долга нет', 'No debt')}</span>
-          <b className="my-bill-sum">{billMoney(data.debt, data.currency)}</b>
-          {data.debt > 0 && data.monthsOwed > 0 && <span className="muted">{t(language, `${data.monthsOwed} oy uchun`, `за ${data.monthsOwed} мес.`, `for ${data.monthsOwed} month(s)`)}</span>}
-          <div className="my-bill-rows">
-            <span>{t(language, 'Oyiga', 'В месяц', 'Per month')}<b>{data.monthlyFee ? billMoney(data.monthlyFee, data.currency) : '—'}</b></span>
-            {data.monthlyFee > 0 && data.nextDue && <span>{t(language, 'To‘lov muddati', 'Срок оплаты', 'Payment deadline')}<b>{data.nextDue ? shortDate(data.nextDue) : '—'}{data.daysToDue !== null && data.daysToDue >= 0 ? ` · ${t(language, `${data.daysToDue} kun`, `через ${data.daysToDue} дн.`, `in ${data.daysToDue} d`)}` : ''}</b></span>}
-          </div>
-          {data.reminder?.stage === 'overdue' && <span className="notice">{t(language, `To‘lov muddati (${shortDate(data.reminder.dueDate)}) o‘tdi. Iltimos, EDUVERSE bilan bog‘laning.`, `Срок оплаты (${shortDate(data.reminder.dueDate)}) прошёл. Пожалуйста, свяжитесь с EDUVERSE.`, `The deadline (${shortDate(data.reminder.dueDate)}) has passed. Please contact EDUVERSE.`)}</span>}
-          <span className="muted">{t(language, 'Platforma uchun faqat maktab to‘laydi. O‘qituvchi, o‘quvchi va ota-onalar hech narsa to‘lamaydi.', 'За платформу платит только школа. Учителя, ученики и родители ничего не платят.', 'Only the school pays for the platform. Teachers, pupils and parents pay nothing.')}</span>
-          <button type="button" className="btn small" onClick={reload}><RefreshCw size={14} /> {t(language, 'Yangilash', 'Обновить', 'Refresh')}</button>
-        </div>
-      )}
-    </div>
-  );
 }
 
 /** The old pupil-tuition journal. Kept (not shown in the menu) in case a school asks for it again. */

@@ -31,10 +31,12 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - Dars rollar bo'yicha (2-dek): o'qituvchi «Tushuntirish → 3D sinfga → Sinf testi → Uy vazifasi» (`TEACHER_FLOW`, taqdimot ekranga), o'quvchi «3D → Test → Uy vazifasi» (`FLOW`), tepasida «Dars mavzusi»; o'qituvchi tushuntirayotganda (sinf bilan birga yoqilgan) o'quvchida «O'qituvchini tinglang».
 - Darsligi yo'q fan: o'qituvchi dars mavzusini yozadi (`lesson_day_topics`, `PUT /classes/:id/day-topic`), o'quvchi/ota-ona dars kartasida ko'radi.
 - Maktab darsliklari: direktor/zavuch «Школа → Учебники»da PDF (40 MB gacha, 2.5 MB bo'laklarda `school_book_parts`) yoki havola qo'shadi; maktabdagi hamma «Darsliklar»da ko'radi (`routes/school-books.ts`).
+- «Darslarni tayyorlash» (8-dek): direktor yuklagan PDF darslikni Gemini (`GEMINI_API_KEY`) o'qiydi — mundarija → mavzular choraklar bo'yicha (haftasiga N dars), har mavzuga mohiyat, savollar, 5 savollik test, uy vazifasi va bizning 3D sahna (`lib/book-plan.ts` katalogi). Jadval `school_book_plans`; qadamlar qisqa (Vercel 60 s): `POST …/plan` → `POST …/plan/step` takror. Front: `book-plan.tsx`, `school-course.ts` (maktab kitoblari `SCHOOL_COURSE`ga qo'shiladi va `bookForLesson` avval ularni oladi). Lokal sinov: `GEMINI_API_KEY=… node artifacts/api-server/try-book-plan.ts <pdf>`.
 - «Подключение школы» kartasi (`school-path.tsx`, `GET /schools/:id/setup-path`): EDUVERSE maktab+direktor → o'qituvchilar → sinflar+rahbar → o'quvchilar → fan o'qituvchilari → jadval → ota-onalar (sinf rahbari).
 - Har bir maktab ma'lumoti izolyatsiya qilingan (ikki maktab bilan 42 ta so'rov tekshirilgan).
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
-- Tariflar: `free` (jurnal), `pilot` (sanaga qadar hammasi), `pro` — 3D mavzular, 3D kutubxona, onlayn dars, trenajyor faqat pro/pilot.
+- Tarif/to'lov yo'q (egasi 8-dek qarori): hamma bo'lim hamma maktabga ochiq, narxni egasi direktor bilan telefonda kelishadi. `plans.ts` doim `pro` qaytaradi; eski ustunlar (plan, billing_*) bazada tegilmagan. Egasining «Обзор»i — `GET /api/admin/overview` (pulsiz).
+- Maktab yaratish (`owner-setup.tsx`): Maktab → Direktor → Zavuch (ixtiyoriy) → Loginlar; bor narsa qayta so'ralmaydi. Direktor «Классы»: bir nechta sinf birdan (7-Б, 7-Е) → o'quvchilar (loginlar darhol) → sinf rahbari → fanlar.
 
 ## Xavfsizlik qoidalari
 - Sirlarni (kalit, parol, DATABASE_URL) fayllarga yozmang, chatga chiqarmang, git'ga qo'shmang. `.env*`, `docs/demo-logins.txt`, `docs/demo-site-logins.txt` — `.gitignore`da.
@@ -58,4 +60,4 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 ## Foydalanuvchi ko'rsatmalari (doimiy)
 - Avval reja ayting, keyin bajaring; katta o'zgarishdan oldin zaxira; har versiyani commit+push; redeploy ruxsat etilgan.
 - «Mavjud funksiyalarni o'chirmang»; ortiqcha/texnik so'zlarni interfeysdan olib tashlang.
-- Sotuv rejasi: jurnal bepul, 3D/onlayn dars/trenajyor pullik, maktabga bir chorak bepul pilot.
+- Narx/to'lov saytda yo'q: egasi direktor bilan o'zi kelishadi.

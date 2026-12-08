@@ -13,10 +13,10 @@ import { SubjectPicker } from './school-requests';
 import './class-setup.css';
 
 /*
- * «Sinflar» — the director's class wizard, one clear order:
- *   1. the class and its language (Uzbek / Russian)
- *   2. the class teacher
- *   3. the pupils (a new list, or pupils already in the school)
+ * «Sinflar» — the director's class wizard, in the owner's order (8 Dec 2026):
+ *   1. the classes and their language — several at once (7-Б, 7-Е)
+ *   2. the pupils of one class (a list, or pupils already in the school) — logins show at once
+ *   3. the class teacher (curator)
  *   4. a teacher for every subject (add a missing teacher right there)
  *   5. done: print the logins, fill in the timetable.
  * Every step can be skipped and opened again later from the class card.
@@ -36,8 +36,8 @@ const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
 
 function nextStep(row: ClassRow): StepNo {
   if (!row.teachLanguage) return 1;
-  if (!row.homeroomTeacherId) return 2;
-  if (!row.pupils) return 3;
+  if (!row.pupils) return 2;
+  if (!row.homeroomTeacherId) return 3;
   if (!row.subjects.length) return 4;
   return 5;
 }
@@ -123,8 +123,8 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
       </div>
       <ol className="cw-order">
         <li><b>1</b>{t(language, 'Sinf va til', 'Класс и язык', 'Class and language')}</li>
-        <li><b>2</b>{t(language, 'Sinf rahbari', 'Кл. руководитель', 'Class teacher')}</li>
-        <li><b>3</b>{t(language, 'O‘quvchilar', 'Ученики', 'Pupils')}</li>
+        <li><b>2</b>{t(language, 'O‘quvchilar', 'Ученики', 'Pupils')}</li>
+        <li><b>3</b>{t(language, 'Sinf rahbari', 'Кл. руководитель', 'Class teacher')}</li>
         <li><b>4</b>{t(language, 'Fan o‘qituvchilari', 'Учителя по предметам', 'Subject teachers')}</li>
       </ol>
       {data.classes.length === 0 ? (
@@ -135,6 +135,8 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
           <button type="button" className="btn primary" onClick={() => open('new')}><Plus size={16} /> {t(language, 'Sinf yaratish', 'Создать класс', 'Create a class')}</button>
         </div>
       ) : (
+        <>
+        {data.classes.some((row) => nextStep(row) !== 5) && <Hint>{t(language, 'Sinfni bosing — keyingi qadam ochiladi (o‘quvchilar ro‘yxati, keyin sinf rahbari).', 'Нажмите на класс — откроется следующий шаг (список учеников, потом классный руководитель).', 'Press a class to open its next step (pupil list, then class teacher).')}</Hint>}
         <div className="cw-cards">
           {data.classes.map((row) => {
             const at = nextStep(row);
@@ -155,6 +157,7 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
             );
           })}
         </div>
+        </>
       )}
       {created.length > 0 && <CreatedBlock created={created} language={language} />}
     </section>
@@ -164,8 +167,8 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
 function stepTitle(language: Language, step: StepNo): string {
   return [
     t(language, 'Sinf va til', 'Класс и язык', 'Class and language'),
-    t(language, 'Sinf rahbari', 'Классный руководитель', 'Class teacher'),
     t(language, 'O‘quvchilar', 'Ученики', 'Pupils'),
+    t(language, 'Sinf rahbari', 'Классный руководитель', 'Class teacher'),
     t(language, 'Fan o‘qituvchilari', 'Учителя по предметам', 'Subject teachers'),
     t(language, 'Tayyor', 'Готово', 'Done'),
   ][step - 1];
@@ -197,7 +200,7 @@ function ClassWizard({ schoolId, language, data, row, step, setStep, reload, onC
       </div>
       <ol className="cw-stepper" aria-label={t(language, 'Qadamlar', 'Шаги', 'Steps')}>
         {steps.map((item) => {
-          const complete = Boolean(row) && (item === 1 ? Boolean(row?.teachLanguage) : item === 2 ? Boolean(row?.homeroomTeacherId) : item === 3 ? (row?.pupils ?? 0) > 0 : item === 4 ? (row?.subjects.length ?? 0) > 0 : false);
+          const complete = Boolean(row) && (item === 1 ? Boolean(row?.teachLanguage) : item === 2 ? (row?.pupils ?? 0) > 0 : item === 3 ? Boolean(row?.homeroomTeacherId) : item === 4 ? (row?.subjects.length ?? 0) > 0 : false);
           const state = item === step ? 'now' : complete ? 'past' : '';
           return (
             <li key={item} className={state}>
@@ -210,9 +213,9 @@ function ClassWizard({ schoolId, language, data, row, step, setStep, reload, onC
         })}
       </ol>
       <div className="cw-body" key={step}>
-        {step === 1 && <StepClass schoolId={schoolId} language={language} row={row} classes={data.classes} onDone={async (id) => { await reload(); onCreatedClass(id); go(2); setStep(2); }} />}
-        {step === 2 && row && <StepHomeroom schoolId={schoolId} language={language} row={row} teachers={data.teachers} reload={reload} addCreated={addCreated} onBack={() => go(1)} onNext={() => go(3)} />}
-        {step === 3 && row && <StepPupils schoolId={schoolId} language={language} row={row} data={data} reload={reload} addCreated={addCreated} onBack={() => go(2)} onNext={() => go(4)} />}
+        {step === 1 && <StepClass schoolId={schoolId} language={language} row={row} classes={data.classes} onDone={async (id) => { await reload(); onCreatedClass(id); go(2); setStep(2); }} onMany={onClose} />}
+        {step === 2 && row && <StepPupils schoolId={schoolId} language={language} row={row} data={data} reload={reload} addCreated={addCreated} onBack={() => go(1)} onNext={() => go(3)} />}
+        {step === 3 && row && <StepHomeroom schoolId={schoolId} language={language} row={row} teachers={data.teachers} reload={reload} addCreated={addCreated} onBack={() => go(2)} onNext={() => go(4)} />}
         {step === 4 && row && <StepSubjects schoolId={schoolId} language={language} row={row} teachers={data.teachers} reload={reload} addCreated={addCreated} onBack={() => go(3)} onNext={() => go(5)} />}
         {step === 5 && row && <StepDone language={language} row={row} teachers={data.teachers} created={created} onAnother={onAnother} onClose={onClose} onStep={go} />}
       </div>
@@ -229,16 +232,21 @@ function StepNav({ language, onBack, onNext, nextLabel, busy, nextDisabled }: { 
   );
 }
 
-/* Step 1 — grade, letter, language. For a class that exists only the language changes. */
-function StepClass({ schoolId, language, row, classes, onDone }: { schoolId: string; language: Language; row: ClassRow | null; classes: ClassRow[]; onDone: (id: string) => Promise<void> }) {
+/* Step 1 — grade, letters, language. Several letters make several classes at once (7-Б, 7-Е).
+   For a class that exists only the language changes. */
+function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoolId: string; language: Language; row: ClassRow | null; classes: ClassRow[]; onDone: (id: string) => Promise<void>; onMany: () => void }) {
   const [grade, setGrade] = useState<number | null>(row?.grade ?? null);
-  const [letter, setLetter] = useState('');
+  const [letters, setLetters] = useState<string[]>([]);
+  const [other, setOther] = useState('');
   const [teach, setTeach] = useState<string>(row?.teachLanguage ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const name = grade ? (letter.trim() ? `${grade}-${letter.trim().toUpperCase()}` : String(grade)) : '';
-  const exists = !row && Boolean(name) && classes.some((item) => item.name.toLowerCase() === name.toLowerCase());
-  const taken = (value: string) => Boolean(grade) && classes.some((item) => item.name.toLowerCase() === `${grade}-${value}`.toLowerCase());
+  const chosen = [...letters, ...(other.trim() && !letters.includes(other.trim().toUpperCase()) ? [other.trim().toUpperCase()] : [])];
+  const names = grade ? (chosen.length ? chosen.map((letter) => `${grade}-${letter}`) : [String(grade)]) : [];
+  const has = (name: string) => classes.some((item) => item.name.toLowerCase() === name.toLowerCase());
+  const fresh = names.filter((name) => !has(name));
+  const taken = (value: string) => Boolean(grade) && has(`${grade}-${value}`);
+  const toggleLetter = (value: string) => setLetters((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]));
 
   async function save() {
     setBusy(true); setError('');
@@ -246,10 +254,17 @@ function StepClass({ schoolId, language, row, classes, onDone }: { schoolId: str
       if (row) {
         if (teach && teach !== row.teachLanguage) await customFetch(`/api/schools/${schoolId}/class-setup/classes/${row.id}`, { method: 'PATCH', ...json({ teachLanguage: teach }) });
         await onDone(row.id);
-      } else {
-        const response = await customFetch<{ class: { id: string } }>(`/api/schools/${schoolId}/class-setup/classes`, { method: 'POST', ...json({ grade, letter: letter.trim(), teachLanguage: teach }) });
-        await onDone(response.class.id);
+        return;
       }
+      const ids: string[] = [];
+      for (const name of fresh) {
+        const letter = name.includes('-') ? name.split('-')[1] : '';
+        const response = await customFetch<{ class: { id: string } }>(`/api/schools/${schoolId}/class-setup/classes`, { method: 'POST', ...json({ grade, letter, teachLanguage: teach }) });
+        ids.push(response.class.id);
+      }
+      // One class: go straight to its pupils. Several: back to the list, where the director picks a class.
+      if (ids.length === 1) await onDone(ids[0]!);
+      else onMany();
     } catch (requestError) {
       setError(friendlyError(requestError, language));
     } finally {
@@ -259,8 +274,10 @@ function StepClass({ schoolId, language, row, classes, onDone }: { schoolId: str
 
   return (
     <div className="cw-step">
-      <h3>{row ? t(language, 'Sinf va o‘qitish tili', 'Класс и язык обучения', 'Class and language') : t(language, 'Qaysi sinfni yaratamiz?', 'Какой класс создаём?', 'Which class?')}</h3>
-      <Hint>{t(language, 'Sinf raqamini, harfini va qaysi tilda o‘qishini tanlang. Keyin sinf rahbari va o‘quvchilarni qo‘shamiz.', 'Выберите номер, букву и язык обучения. Потом добавим классного руководителя и учеников.', 'Pick the number, letter and language. Next come the class teacher and pupils.')}</Hint>
+      <h3>{row ? t(language, 'Sinf va o‘qitish tili', 'Класс и язык обучения', 'Class and language') : t(language, 'Qaysi sinflarni yaratamiz?', 'Какие классы создаём?', 'Which classes?')}</h3>
+      <Hint>{row
+        ? t(language, 'O‘qitish tilini tanlang.', 'Выберите язык обучения.', 'Pick the language of teaching.')
+        : t(language, 'Raqamni va bir nechta harfni tanlang — masalan 7 va Б, Е: 7-Б va 7-Е birdan yaratiladi. Keyin sinfni tanlab, o‘quvchilar ro‘yxatini qo‘shasiz.', 'Выберите номер и одну или несколько букв — например 7 и Б, Е: сразу создадутся 7-Б и 7-Е. Потом выберете класс и добавите список учеников.', 'Pick the number and one or more letters, e.g. 7 and B, E: 7-B and 7-E are created at once. Then pick a class and add its pupils.')}</Hint>
       {!row && (
         <>
           <div className="cw-field">
@@ -270,10 +287,10 @@ function StepClass({ schoolId, language, row, classes, onDone }: { schoolId: str
             </div>
           </div>
           <div className="cw-field">
-            <span className="cw-label">{t(language, 'Harf', 'Буква', 'Letter')}</span>
+            <span className="cw-label">{t(language, 'Harflar (bir nechtasini tanlash mumkin)', 'Буквы (можно несколько)', 'Letters (several allowed)')}</span>
             <div className="cw-letters">
-              {LETTERS.map((item) => <button type="button" key={item} className={`cw-pick ${letter === item ? 'on' : ''}`} aria-pressed={letter === item} disabled={taken(item)} onClick={() => setLetter(letter === item ? '' : item)}>{item}</button>)}
-              <input className="input cw-letter-input" value={LETTERS.includes(letter) ? '' : letter} onChange={(event) => setLetter(event.target.value.replace(/[^\p{L}]/gu, '').slice(0, 1))} placeholder={t(language, 'boshqa', 'другая', 'other')} aria-label={t(language, 'Boshqa harf', 'Другая буква', 'Other letter')} />
+              {LETTERS.map((item) => <button type="button" key={item} className={`cw-pick ${letters.includes(item) ? 'on' : ''}`} aria-pressed={letters.includes(item)} disabled={taken(item)} onClick={() => toggleLetter(item)}>{item}</button>)}
+              <input className="input cw-letter-input" value={other} onChange={(event) => setOther(event.target.value.replace(/[^\p{L}]/gu, '').slice(0, 1))} placeholder={t(language, 'boshqa', 'другая', 'other')} aria-label={t(language, 'Boshqa harf', 'Другая буква', 'Other letter')} />
             </div>
           </div>
         </>
@@ -289,9 +306,17 @@ function StepClass({ schoolId, language, row, classes, onDone }: { schoolId: str
           </button>
         </div>
       </div>
-      {name && !row && <div className={`cw-preview ${exists ? 'bad' : ''}`}>{exists ? t(language, `${name} sinfi allaqachon bor.`, `Класс ${name} уже есть.`, `${name} already exists.`) : <>{t(language, 'Yaratiladi', 'Будет создан', 'Will be created')}: <b>{name}</b>{teach && <> · {teach === 'uz' ? t(language, 'o‘zbek tilida', 'узбекский', 'Uzbek') : t(language, 'rus tilida', 'русский', 'Russian')}</>}</>}</div>}
+      {names.length > 0 && !row && (
+        <div className={`cw-preview ${fresh.length === 0 ? 'bad' : ''}`}>
+          {fresh.length === 0
+            ? t(language, `${names.join(', ')} allaqachon bor.`, `${names.join(', ')} уже есть.`, `${names.join(', ')} already exist.`)
+            : <>{t(language, 'Yaratiladi', 'Будут созданы', 'Will be created')}: <b>{fresh.join(', ')}</b>{teach && <> · {teach === 'uz' ? t(language, 'o‘zbek tilida', 'узбекский', 'Uzbek') : t(language, 'rus tilida', 'русский', 'Russian')}</>}</>}
+        </div>
+      )}
+      {!teach && (row || names.length > 0) && <p className="muted cw-need">{t(language, 'O‘qitish tilini tanlang.', 'Выберите язык обучения.', 'Pick the language of teaching.')}</p>}
       {error && <div className="notice" role="alert">{error}</div>}
-      <StepNav language={language} busy={busy} nextDisabled={!teach || (!row && (!grade || exists))} onNext={() => void save()} nextLabel={row ? t(language, 'Saqlash va davom etish', 'Сохранить и дальше', 'Save and continue') : t(language, 'Sinfni yaratish', 'Создать класс', 'Create the class')} />
+      <StepNav language={language} busy={busy} nextDisabled={!teach || (!row && fresh.length === 0)} onNext={() => void save()}
+        nextLabel={row ? t(language, 'Saqlash va davom etish', 'Сохранить и дальше', 'Save and continue') : fresh.length > 1 ? t(language, `${fresh.length} ta sinf yaratish`, `Создать классы: ${fresh.length}`, `Create ${fresh.length} classes`) : t(language, 'Sinfni yaratish', 'Создать класс', 'Create the class')} />
     </div>
   );
 }
@@ -334,7 +359,7 @@ function NewTeacher({ schoolId, language, fixedSubject, onCreated, onCancel }: {
   );
 }
 
-/* Step 2 — the class teacher. */
+/* Step 3 — the class teacher (curator). */
 function StepHomeroom({ schoolId, language, row, teachers, reload, addCreated, onBack, onNext }: { schoolId: string; language: Language; row: ClassRow; teachers: Teacher[]; reload: () => Promise<Setup | null>; addCreated: (people: Created[]) => void; onBack: () => void; onNext: () => void }) {
   const [chosen, setChosen] = useState<string>(row.homeroomTeacherId ?? '');
   const [query, setQuery] = useState('');
@@ -389,7 +414,7 @@ function StepHomeroom({ schoolId, language, row, teachers, reload, addCreated, o
   );
 }
 
-/* Step 3 — pupils: a new list for this class, or pupils already in the school. */
+/* Step 2 — pupils: a new list for this class, or pupils already in the school. Logins show right away. */
 function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack, onNext }: { schoolId: string; language: Language; row: ClassRow; data: Setup; reload: () => Promise<Setup | null>; addCreated: (people: Created[]) => void; onBack: () => void; onNext: () => void }) {
   const withoutClass = data.pupils.filter((pupil) => !pupil.classId);
   const others = data.pupils.filter((pupil) => pupil.classId && pupil.classId !== row.id);
@@ -402,6 +427,7 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [made, setMade] = useState<Created[]>([]);
   const classNameOf = (id: string | null) => data.classes.find((item) => item.id === id)?.name ?? '';
 
   // Every name of the list goes into this class, whatever class lines the file has.
@@ -428,6 +454,7 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
     try {
       const result = await enroll(schoolId, parsed.rows as Array<Record<string, unknown>>);
       addCreated(result.created);
+      setMade((current) => [...current, ...result.created]);
       setText(''); setFileName('');
       await reload();
       setMessage(t(language, `Qo‘shildi: ${result.created.length}.`, `Добавлено: ${result.created.length}.`, `Added: ${result.created.length}.`)
@@ -510,6 +537,7 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
       )}
       {message && <div className="notice success">{message}</div>}
       {error && <div className="notice" role="alert">{error}</div>}
+      {made.length > 0 && <CreatedBlock created={made} language={language} />}
       <StepNav language={language} onBack={onBack} onNext={onNext} nextLabel={row.pupils ? t(language, 'Keyingisi', 'Дальше', 'Next') : t(language, 'Keyinroq', 'Позже', 'Later')} />
     </div>
   );
@@ -596,8 +624,8 @@ function StepDone({ language, row, teachers, created, onAnother, onClose, onStep
   const homeroom = teachers.find((teacher) => teacher.id === row.homeroomTeacherId)?.name;
   const items: Array<[boolean, string, StepNo]> = [
     [Boolean(row.teachLanguage), `${t(language, 'Sinf', 'Класс', 'Class')} ${row.name} · ${row.teachLanguage === 'uz' ? t(language, 'o‘zbek tilida', 'узбекский', 'Uzbek') : row.teachLanguage === 'ru' ? t(language, 'rus tilida', 'русский', 'Russian') : t(language, 'til tanlanmagan', 'язык не выбран', 'no language')}`, 1],
-    [Boolean(homeroom), homeroom ? `${t(language, 'Sinf rahbari', 'Кл. руководитель', 'Class teacher')}: ${homeroom}` : t(language, 'Sinf rahbari tanlanmagan', 'Кл. руководитель не выбран', 'No class teacher'), 2],
-    [row.pupils > 0, t(language, `O‘quvchilar: ${row.pupils}`, `Учеников: ${row.pupils}`, `Pupils: ${row.pupils}`), 3],
+    [row.pupils > 0, t(language, `O‘quvchilar: ${row.pupils}`, `Учеников: ${row.pupils}`, `Pupils: ${row.pupils}`), 2],
+    [Boolean(homeroom), homeroom ? `${t(language, 'Sinf rahbari', 'Кл. руководитель', 'Class teacher')}: ${homeroom}` : t(language, 'Sinf rahbari tanlanmagan', 'Кл. руководитель не выбран', 'No class teacher'), 3],
     [row.subjects.length > 0, t(language, `Fanlar: ${row.subjects.length}`, `Предметов с учителем: ${row.subjects.length}`, `Subjects with a teacher: ${row.subjects.length}`), 4],
   ];
   return (

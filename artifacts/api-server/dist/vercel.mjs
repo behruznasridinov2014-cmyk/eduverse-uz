@@ -16073,8 +16073,8 @@ var require_text = __commonJS({
     var debug = require_src()("body-parser:text");
     var read = require_read();
     var { normalizeOptions, passthrough } = require_utils();
-    module.exports = text2;
-    function text2(options) {
+    module.exports = text3;
+    function text3(options) {
       const normalizedOptions = normalizeOptions(options, "text/plain");
       return function textParser(req, res, next) {
         read(req, res, next, passthrough, debug, normalizedOptions);
@@ -16635,16 +16635,16 @@ var require_side_channel_list = __commonJS({
     "use strict";
     var inspect = require_object_inspect();
     var $TypeError = require_type();
-    var listGetNode = function(list, key, isDelete) {
-      var prev = list;
+    var listGetNode = function(list2, key, isDelete) {
+      var prev = list2;
       var curr;
       for (; (curr = prev.next) != null; prev = curr) {
         if (curr.key === key) {
           prev.next = curr.next;
           if (!isDelete) {
             curr.next = /** @type {NonNullable<typeof list.next>} */
-            list.next;
-            list.next = curr;
+            list2.next;
+            list2.next = curr;
           }
           return curr;
         }
@@ -19233,7 +19233,7 @@ var require_forwarded = __commonJS({
     }
     function parse(header) {
       var end = header.length;
-      var list = [];
+      var list2 = [];
       var start = header.length;
       for (var i = header.length - 1; i >= 0; i--) {
         switch (header.charCodeAt(i)) {
@@ -19244,7 +19244,7 @@ var require_forwarded = __commonJS({
             break;
           case 44:
             if (start !== end) {
-              list.push(header.substring(start, end));
+              list2.push(header.substring(start, end));
             }
             start = end = i;
             break;
@@ -19254,9 +19254,9 @@ var require_forwarded = __commonJS({
         }
       }
       if (start !== end) {
-        list.push(header.substring(start, end));
+        list2.push(header.substring(start, end));
       }
-      return list;
+      return list2;
     }
   }
 });
@@ -20301,11 +20301,11 @@ var require_dist2 = __commonJS({
     exports.TokenData = TokenData;
     var PathError = class extends TypeError {
       constructor(message, originalPath) {
-        let text2 = message;
+        let text3 = message;
         if (originalPath)
-          text2 += `: ${originalPath}`;
-        text2 += `; visit https://git.new/pathToRegexpError for info`;
-        super(text2);
+          text3 += `: ${originalPath}`;
+        text3 += `; visit https://git.new/pathToRegexpError for info`;
+        super(text3);
         this.originalPath = originalPath;
       }
     };
@@ -22134,7 +22134,7 @@ var require_fresh = __commonJS({
     }
     function parseTokenList(str4) {
       var end = 0;
-      var list = [];
+      var list2 = [];
       var start = 0;
       for (var i = 0, len = str4.length; i < len; i++) {
         switch (str4.charCodeAt(i)) {
@@ -22144,7 +22144,7 @@ var require_fresh = __commonJS({
             }
             break;
           case 44:
-            list.push(str4.substring(start, end));
+            list2.push(str4.substring(start, end));
             start = end = i + 1;
             break;
           default:
@@ -22152,8 +22152,8 @@ var require_fresh = __commonJS({
             break;
         }
       }
-      list.push(str4.substring(start, end));
-      return list;
+      list2.push(str4.substring(start, end));
+      return list2;
     }
   }
 });
@@ -23140,13 +23140,13 @@ var require_send = __commonJS({
       return count2 > 0;
     }
     function normalizeList(val, name) {
-      var list = [].concat(val || []);
-      for (var i = 0; i < list.length; i++) {
-        if (typeof list[i] !== "string") {
+      var list2 = [].concat(val || []);
+      for (var i = 0; i < list2.length; i++) {
+        if (typeof list2[i] !== "string") {
           throw new TypeError(name + " must be array of strings or false");
         }
       }
-      return list;
+      return list2;
     }
     function parseHttpDate(date2) {
       var timestamp2 = date2 && Date.parse(date2);
@@ -23154,7 +23154,7 @@ var require_send = __commonJS({
     }
     function parseTokenList(str4) {
       var end = 0;
-      var list = [];
+      var list2 = [];
       var start = 0;
       for (var i = 0, len = str4.length; i < len; i++) {
         switch (str4.charCodeAt(i)) {
@@ -23165,7 +23165,7 @@ var require_send = __commonJS({
             break;
           case 44:
             if (start !== end) {
-              list.push(str4.substring(start, end));
+              list2.push(str4.substring(start, end));
             }
             start = end = i + 1;
             break;
@@ -23175,9 +23175,9 @@ var require_send = __commonJS({
         }
       }
       if (start !== end) {
-        list.push(str4.substring(start, end));
+        list2.push(str4.substring(start, end));
       }
-      return list;
+      return list2;
     }
     function setHeaders(res, headers) {
       var keys = Object.keys(headers);
@@ -23228,7 +23228,7 @@ var require_vary = __commonJS({
     }
     function parse(header) {
       var end = 0;
-      var list = [];
+      var list2 = [];
       var start = 0;
       for (var i = 0, len = header.length; i < len; i++) {
         switch (header.charCodeAt(i)) {
@@ -23238,7 +23238,7 @@ var require_vary = __commonJS({
             }
             break;
           case 44:
-            list.push(header.substring(start, end));
+            list2.push(header.substring(start, end));
             start = end = i + 1;
             break;
           default:
@@ -23246,8 +23246,8 @@ var require_vary = __commonJS({
             break;
         }
       }
-      list.push(header.substring(start, end));
-      return list;
+      list2.push(header.substring(start, end));
+      return list2;
     }
     function vary(res, field) {
       if (!res || !res.getHeader || !res.setHeader) {
@@ -29892,8 +29892,8 @@ var init_sql = __esm({
         return new SQL([]);
       }
       sql2.empty = empty;
-      function fromList(list) {
-        return new SQL(list);
+      function fromList(list2) {
+        return new SQL(list2);
       }
       sql2.fromList = fromList;
       function raw(str4) {
@@ -33144,7 +33144,7 @@ var require_textParsers = __commonJS({
 var require_pg_int8 = __commonJS({
   "../../node_modules/.pnpm/pg-int8@1.0.1/node_modules/pg-int8/index.js"(exports, module) {
     "use strict";
-    var BASE = 1e6;
+    var BASE2 = 1e6;
     function readInt8(buffer) {
       var high = buffer.readInt32BE(0);
       var low = buffer.readUInt32BE(4);
@@ -33162,11 +33162,11 @@ var require_pg_int8 = __commonJS({
       var l;
       var i;
       {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
         t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
           return sign + digits + result;
         }
@@ -33178,11 +33178,11 @@ var require_pg_int8 = __commonJS({
         result = pad + digits + result;
       }
       {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
         t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
           return sign + digits + result;
         }
@@ -33194,11 +33194,11 @@ var require_pg_int8 = __commonJS({
         result = pad + digits + result;
       }
       {
-        carry = high % BASE;
-        high = high / BASE >>> 0;
+        carry = high % BASE2;
+        high = high / BASE2 >>> 0;
         t = 4294967296 * carry + low;
-        low = t / BASE >>> 0;
-        digits = "" + (t - BASE * low);
+        low = t / BASE2 >>> 0;
+        digits = "" + (t - BASE2 * low);
         if (low === 0 && high === 0) {
           return sign + digits + result;
         }
@@ -33210,9 +33210,9 @@ var require_pg_int8 = __commonJS({
         result = pad + digits + result;
       }
       {
-        carry = high % BASE;
+        carry = high % BASE2;
         t = 4294967296 * carry + low;
-        digits = "" + t % BASE;
+        digits = "" + t % BASE2;
         return sign + digits + result;
       }
     }
@@ -33795,11 +33795,11 @@ var require_utils5 = __commonJS({
       const outer = await md5(Buffer.concat([Buffer.from(inner), salt]));
       return "md5" + outer;
     }
-    async function sha256(text2) {
-      return await subtleCrypto.digest("SHA-256", text2);
+    async function sha256(text3) {
+      return await subtleCrypto.digest("SHA-256", text3);
     }
-    async function hashByName(hashName, text2) {
-      return await subtleCrypto.digest(hashName, text2);
+    async function hashByName(hashName, text3) {
+      return await subtleCrypto.digest(hashName, text3);
     }
     async function hmacSha256(keyBuffer, msg) {
       const key = await subtleCrypto.importKey("raw", keyBuffer, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -34020,21 +34020,21 @@ var require_sasl = __commonJS({
         throw new Error("SASL: SCRAM-SERVER-FINAL-MESSAGE: server signature does not match");
       }
     }
-    function isPrintableChars(text2) {
-      if (typeof text2 !== "string") {
+    function isPrintableChars(text3) {
+      if (typeof text3 !== "string") {
         throw new TypeError("SASL: text must be a string");
       }
-      return text2.split("").map((_, i) => text2.charCodeAt(i)).every((c) => c >= 33 && c <= 43 || c >= 45 && c <= 126);
+      return text3.split("").map((_, i) => text3.charCodeAt(i)).every((c) => c >= 33 && c <= 43 || c >= 45 && c <= 126);
     }
-    function isBase64(text2) {
-      return /^(?:[a-zA-Z0-9+/]{4})*(?:[a-zA-Z0-9+/]{2}==|[a-zA-Z0-9+/]{3}=)?$/.test(text2);
+    function isBase64(text3) {
+      return /^(?:[a-zA-Z0-9+/]{4})*(?:[a-zA-Z0-9+/]{2}==|[a-zA-Z0-9+/]{3}=)?$/.test(text3);
     }
-    function parseAttributePairs(text2) {
-      if (typeof text2 !== "string") {
+    function parseAttributePairs(text3) {
+      if (typeof text3 !== "string") {
         throw new TypeError("SASL: attribute pairs text must be a string");
       }
       return new Map(
-        text2.split(",").map((attrValue) => {
+        text3.split(",").map((attrValue) => {
           if (!/^.=/.test(attrValue)) {
             throw new Error("SASL: Invalid attribute pair entry");
           }
@@ -34916,9 +34916,9 @@ var require_messages = __commonJS({
     };
     exports.ReadyForQueryMessage = ReadyForQueryMessage;
     var CommandCompleteMessage = class {
-      constructor(length, text2) {
+      constructor(length, text3) {
         this.length = length;
-        this.text = text2;
+        this.text = text3;
         this.name = "commandComplete";
       }
     };
@@ -35099,8 +35099,8 @@ var require_serializer = __commonJS({
         /* code.startup */
       );
     };
-    var query = (text2) => {
-      return writer.addCString(text2).flush(
+    var query = (text3) => {
+      return writer.addCString(text3).flush(
         81
         /* code.query */
       );
@@ -35217,8 +35217,8 @@ var require_serializer = __commonJS({
       return msg.name ? cstringMessage(68, `${msg.type}${msg.name || ""}`) : msg.type === "P" ? emptyDescribePortal : emptyDescribeStatement;
     };
     var close = (msg) => {
-      const text2 = `${msg.type}${msg.name || ""}`;
-      return cstringMessage(67, text2);
+      const text3 = `${msg.type}${msg.name || ""}`;
+      return cstringMessage(67, text3);
     };
     var copyData = (chunk) => {
       return writer.add(chunk).flush(
@@ -35490,8 +35490,8 @@ var require_parser = __commonJS({
       return new messages_1.ReadyForQueryMessage(LATEINIT_LENGTH, status);
     };
     var parseCommandCompleteMessage = (reader) => {
-      const text2 = reader.cstring();
-      return new messages_1.CommandCompleteMessage(LATEINIT_LENGTH, text2);
+      const text3 = reader.cstring();
+      return new messages_1.CommandCompleteMessage(LATEINIT_LENGTH, text3);
     };
     var parseCopyData = (reader, length) => {
       const chunk = reader.bytes(length - 4);
@@ -35878,8 +35878,8 @@ var require_connection = __commonJS({
         }
         return this.stream.write(buffer);
       }
-      query(text2) {
-        this._send(serialize.query(text2));
+      query(text3) {
+        this._send(serialize.query(text3));
       }
       // send parse message
       parse(query) {
@@ -35946,21 +35946,21 @@ var require_split2 = __commonJS({
     var kLast = /* @__PURE__ */ Symbol("last");
     var kDecoder = /* @__PURE__ */ Symbol("decoder");
     function transform(chunk, enc, cb) {
-      let list;
+      let list2;
       if (this.overflow) {
         const buf = this[kDecoder].write(chunk);
-        list = buf.split(this.matcher);
-        if (list.length === 1) return cb();
-        list.shift();
+        list2 = buf.split(this.matcher);
+        if (list2.length === 1) return cb();
+        list2.shift();
         this.overflow = false;
       } else {
         this[kLast] += this[kDecoder].write(chunk);
-        list = this[kLast].split(this.matcher);
+        list2 = this[kLast].split(this.matcher);
       }
-      this[kLast] = list.pop();
-      for (let i = 0; i < list.length; i++) {
+      this[kLast] = list2.pop();
+      for (let i = 0; i < list2.length; i++) {
         try {
-          push(this, this.mapper(list[i]));
+          push(this, this.mapper(list2[i]));
         } catch (error) {
           return cb(error);
         }
@@ -36934,9 +36934,9 @@ var require_pg_pool = __commonJS({
     var EventEmitter = __require("events").EventEmitter;
     var NOOP = function() {
     };
-    var removeWhere = (list, predicate) => {
-      const i = list.findIndex(predicate);
-      return i === -1 ? void 0 : list.splice(i, 1)[0];
+    var removeWhere = (list2, predicate) => {
+      const i = list2.findIndex(predicate);
+      return i === -1 ? void 0 : list2.splice(i, 1)[0];
     };
     var IdleItem = class {
       constructor(client, idleListener, timeoutId) {
@@ -37274,9 +37274,9 @@ var require_pg_pool = __commonJS({
         this._idle.push(new IdleItem(client, idleListener, tid));
         this._pulseQueue();
       }
-      query(text2, values, cb) {
-        if (typeof text2 === "function") {
-          const response2 = promisify(this.Promise, text2);
+      query(text3, values, cb) {
+        if (typeof text3 === "function") {
+          const response2 = promisify(this.Promise, text3);
           setImmediate(function() {
             return response2.callback(new Error("Passing a function as the first parameter to pool.query is not supported"));
           });
@@ -37304,7 +37304,7 @@ var require_pg_pool = __commonJS({
           client.once("error", onError);
           this.log("dispatching query");
           try {
-            client.query(text2, values, (err2, res) => {
+            client.query(text3, values, (err2, res) => {
               this.log("query dispatched");
               client.removeListener("error", onError);
               if (clientReleased) {
@@ -42684,7 +42684,7 @@ var init_auth = __esm({
 });
 
 // ../../lib/db/src/schema/school.ts
-var schoolMemberRoleEnum, classMemberRoleEnum, assignmentStatusEnum, lessonModeEnum, schoolsTable, schoolBillingPaymentsTable, schoolMembersTable, classesTable, classMembersTable, classSubjectTeachersTable, assignmentsTable, assignmentSubmissionsTable, submissionFilesTable, lessonsTable, personDocumentsTable, schoolBooksTable, schoolBookPartsTable, submissionAiLabelsTable;
+var schoolMemberRoleEnum, classMemberRoleEnum, assignmentStatusEnum, lessonModeEnum, schoolsTable, schoolBillingPaymentsTable, schoolMembersTable, classesTable, classMembersTable, classSubjectTeachersTable, assignmentsTable, assignmentSubmissionsTable, submissionFilesTable, lessonsTable, personDocumentsTable, schoolBooksTable, schoolBookPartsTable, schoolBookPlansTable, submissionAiLabelsTable;
 var init_school = __esm({
   "../../lib/db/src/schema/school.ts"() {
     "use strict";
@@ -42873,6 +42873,22 @@ var init_school = __esm({
       /** Base64 of up to 2.5 MB of the PDF. */
       data: text("data").notNull()
     }, (table) => [uniqueIndex("school_book_parts_book_position_unique").on(table.bookId, table.position)]);
+    schoolBookPlansTable = pgTable("school_book_plans", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      bookId: uuid("book_id").notNull().references(() => schoolBooksTable.id, { onDelete: "cascade" }),
+      schoolId: uuid("school_id").notNull().references(() => schoolsTable.id, { onDelete: "cascade" }),
+      /** "outline" (reading the contents) → "topics" (filling the topics) → "ready", or "failed". */
+      status: text("status").notNull().default("outline"),
+      lessonsPerWeek: integer("lessons_per_week").notNull().default(2),
+      pages: integer("pages").notNull().default(0),
+      /** The copy of the PDF given to the reading service, kept there for 48 hours. */
+      fileUri: text("file_uri"),
+      fileUntil: timestamp("file_until", { withTimezone: true }),
+      topics: jsonb("topics").notNull().default([]),
+      error: text("error"),
+      createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [uniqueIndex("school_book_plans_book_unique").on(table.bookId), index("school_book_plans_school_idx").on(table.schoolId)]);
     submissionAiLabelsTable = pgTable("submission_ai_labels", {
       submissionId: uuid("submission_id").primaryKey().references(() => assignmentSubmissionsTable.id, { onDelete: "cascade" }),
       assignmentId: uuid("assignment_id").notNull().references(() => assignmentsTable.id, { onDelete: "cascade" }),
@@ -43560,6 +43576,7 @@ __export(schema_exports, {
   schoolBellsTable: () => schoolBellsTable,
   schoolBillingPaymentsTable: () => schoolBillingPaymentsTable,
   schoolBookPartsTable: () => schoolBookPartsTable,
+  schoolBookPlansTable: () => schoolBookPlansTable,
   schoolBooksTable: () => schoolBooksTable,
   schoolCalendarTable: () => schoolCalendarTable,
   schoolMemberRoleEnum: () => schoolMemberRoleEnum,
@@ -43646,6 +43663,7 @@ __export(src_exports, {
   schoolBellsTable: () => schoolBellsTable,
   schoolBillingPaymentsTable: () => schoolBillingPaymentsTable,
   schoolBookPartsTable: () => schoolBookPartsTable,
+  schoolBookPlansTable: () => schoolBookPlansTable,
   schoolBooksTable: () => schoolBooksTable,
   schoolCalendarTable: () => schoolCalendarTable,
   schoolMemberRoleEnum: () => schoolMemberRoleEnum,
@@ -43735,7 +43753,7 @@ var init_logger2 = __esm({
 });
 
 // src/lib/telegram.ts
-async function sendTelegramMessage(chatId, text2, options = {}) {
+async function sendTelegramMessage(chatId, text3, options = {}) {
   const token = options.token ?? botToken();
   if (!token) {
     return { ok: false, errorCode: "not_configured", retryable: false };
@@ -43748,7 +43766,7 @@ async function sendTelegramMessage(chatId, text2, options = {}) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
-        text: text2,
+        text: text3,
         parse_mode: "HTML",
         disable_web_page_preview: true,
         ...options.replyMarkup ? { reply_markup: options.replyMarkup } : {}
@@ -43793,11 +43811,11 @@ function buildBindLink(nonce) {
   if (!username) return null;
   return `https://t.me/${username}?start=bind_${nonce}`;
 }
-async function answerTelegramCallback(callbackId, text2 = "") {
+async function answerTelegramCallback(callbackId, text3 = "") {
   const token = botToken();
   if (!token) return;
   try {
-    await fetch(`${API_BASE}/bot${token}/answerCallbackQuery`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callback_query_id: callbackId, text: text2 }), signal: AbortSignal.timeout(5e3) });
+    await fetch(`${API_BASE}/bot${token}/answerCallbackQuery`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callback_query_id: callbackId, text: text3 }), signal: AbortSignal.timeout(5e3) });
   } catch {
   }
 }
@@ -44093,8 +44111,8 @@ async function fetchWikipediaFact(term, language = "ru") {
     const extract = payload.extract;
     if (typeof extract !== "string" || extract.trim().length < 40) return null;
     const sentences = extract.trim().split(/(?<=[.!?])\s+/);
-    const text2 = sentences.slice(0, 2).join(" ").slice(0, 320);
-    return { text: text2, source: `Wikipedia (${language})` };
+    const text3 = sentences.slice(0, 2).join(" ").slice(0, 320);
+    return { text: text3, source: `Wikipedia (${language})` };
   } catch {
     return null;
   } finally {
@@ -44296,7 +44314,7 @@ function generateLocalPackage(subject, grade, title) {
     title: title || bp.topics[0],
     summary: `\u0418\u0433\u0440\u043E\u0432\u043E\u0439 \u0443\u0447\u0435\u0431\u043D\u044B\u0439 \u043F\u0430\u043A\u0435\u0442 \u043F\u043E \u0442\u0435\u043C\u0435 \xAB${title || bp.topics[0]}\xBB \u0434\u043B\u044F ${grade} \u043A\u043B\u0430\u0441\u0441\u0430 \u0441 3D-\u043E\u0431\u044A\u0435\u043A\u0442\u043E\u043C, \u0444\u0430\u043A\u0442\u0430\u043C\u0438 \u0438 \u0442\u0435\u0441\u0442\u043E\u043C.`,
     slides: localSlides(subject, title || bp.topics[0], grade),
-    facts: bp.factBank.map((text2) => ({ text: text2, source: "\u041A\u0443\u0440\u0430\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u043A\u0430" })),
+    facts: bp.factBank.map((text3) => ({ text: text3, source: "\u041A\u0443\u0440\u0430\u0442\u043E\u0440\u0441\u043A\u0430\u044F \u043F\u043E\u0434\u0431\u043E\u0440\u043A\u0430" })),
     visual3d: localVisual(bp.visual, bp.label),
     quiz: localQuiz(subject, title),
     source: "local"
@@ -44361,8 +44379,8 @@ function parseFacts(value) {
   const facts = value.map((item) => {
     if (typeof item === "object" && item !== null) {
       const record = item;
-      const text2 = str(record.text);
-      if (text2) return { text: text2, source: str(record.source) || "AI" };
+      const text3 = str(record.text);
+      if (text3) return { text: text3, source: str(record.source) || "AI" };
     }
     if (typeof item === "string" && item.trim()) {
       return { text: item.trim(), source: "AI" };
@@ -44461,14 +44479,14 @@ async function generateLessonPlan(input) {
   if (!raw) return fallback;
   const parsed = safeJsonObject(raw);
   if (!parsed) return fallback;
-  const list = (value) => Array.isArray(value) ? value.map((item) => str(item)).filter(Boolean).slice(0, 8) : [];
+  const list2 = (value) => Array.isArray(value) ? value.map((item) => str(item)).filter(Boolean).slice(0, 8) : [];
   const steps = Array.isArray(parsed.steps) ? parsed.steps.map((step) => typeof step === "object" && step !== null ? step : null).filter((step) => step !== null).map((step) => ({ minutes: Math.max(1, Math.min(90, Math.round(Number(step.minutes) || 5))), title: str(step.title), activity: str(step.activity) })).filter((step) => step.title).slice(0, 8) : [];
   if (!steps.length) return fallback;
   return {
     title: str(parsed.title) || input.topic,
-    goals: list(parsed.goals),
+    goals: list2(parsed.goals),
     steps,
-    questions: list(parsed.questions),
+    questions: list2(parsed.questions),
     homework: str(parsed.homework),
     experiment: str(parsed.experiment),
     source: "ai"
@@ -44507,8 +44525,8 @@ async function analyzeHomework(input) {
     advice: str(parsed.advice)
   };
 }
-function mentionsMissingPicture(text2) {
-  return /рисун|график|таблиц|схем[аеуы]|изображ|по фото|figure|picture|diagram|graph|table|rasm|jadval|grafik|chizma/i.test(text2);
+function mentionsMissingPicture(text3) {
+  return /рисун|график|таблиц|схем[аеуы]|изображ|по фото|figure|picture|diagram|graph|table|rasm|jadval|grafik|chizma/i.test(text3);
 }
 async function generateTopicTest(subject, grade, title, count2 = 5) {
   const questionCount = Math.max(1, Math.min(10, count2));
@@ -44914,9 +44932,9 @@ function honestCode(assignmentId, studentId) {
 }
 function readPhotoMeta(body, count2) {
   const raw = typeof body === "object" && body !== null ? body.photoMeta : void 0;
-  const list = Array.isArray(raw) ? raw : [];
+  const list2 = Array.isArray(raw) ? raw : [];
   return Array.from({ length: count2 }, (_, index2) => {
-    const item = list[index2];
+    const item = list2[index2];
     if (typeof item !== "object" || item === null) return null;
     const row = item;
     return {
@@ -45140,8 +45158,8 @@ function base32Encode(buffer) {
   if (bits > 0) out += BASE32_ALPHABET[value << 5 - bits & 31];
   return out;
 }
-function base32Decode(text2) {
-  const clean2 = text2.replace(/=+$/g, "").replace(/\s+/g, "").toUpperCase();
+function base32Decode(text3) {
+  const clean2 = text3.replace(/=+$/g, "").replace(/\s+/g, "").toUpperCase();
   let bits = 0;
   let value = 0;
   const bytes = [];
@@ -45256,9 +45274,9 @@ function matchesTelegramWebhookSecret(expectedSecret, receivedSecret) {
   const received = Buffer.from(receivedSecret, "utf8");
   return received.length === expected.length && timingSafeEqual3(received, expected);
 }
-function telegramBindNonceFromMessage(chatType, text2) {
-  if (chatType !== "private" || typeof text2 !== "string") return null;
-  const match = /^\/start(?:@\w+)?\s+bind_([A-Za-z0-9_-]{40,64})$/.exec(text2.trim());
+function telegramBindNonceFromMessage(chatType, text3) {
+  if (chatType !== "private" || typeof text3 !== "string") return null;
+  const match = /^\/start(?:@\w+)?\s+bind_([A-Za-z0-9_-]{40,64})$/.exec(text3.trim());
   return match?.[1] ?? null;
 }
 function isActiveTelegramBindNonce(input) {
@@ -52775,20 +52793,11 @@ import { randomBytes as randomBytes5 } from "node:crypto";
 init_logger2();
 
 // src/lib/plans.ts
-init_drizzle_orm();
-init_src();
-function planIsPro(plan, until) {
-  if (plan === "pro") return !until || until.getTime() > Date.now();
-  if (plan === "pilot") return Boolean(until) && until.getTime() > Date.now();
-  return false;
-}
+var OPEN = { plan: "pro", until: null, pro: true };
 async function userPlan(userId, role) {
-  if (isGlobalAdminRole(role)) return { plan: "pro", until: null, pro: true };
-  const memberships = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(eq(schoolMembersTable.userId, userId));
-  if (memberships.length === 0) return { plan: "free", until: null, pro: false };
-  const rows = await db.select({ plan: schoolsTable.plan, until: schoolsTable.planUntil }).from(schoolsTable).where(inArray(schoolsTable.id, memberships.map((row) => row.schoolId)));
-  const best = rows.map((row) => ({ plan: row.plan, until: row.until, pro: planIsPro(row.plan, row.until) })).sort((a, b) => Number(b.pro) - Number(a.pro))[0];
-  return best ?? { plan: "free", until: null, pro: false };
+  void userId;
+  void role;
+  return OPEN;
 }
 
 // src/routes/lesson-rooms.ts
@@ -53352,8 +53361,8 @@ function readItems(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((item) => isRecord3(item) && typeof item.prompt === "string" && Array.isArray(item.choices) && typeof item.correct === "string");
 }
-function shuffled(list) {
-  const copy = [...list];
+function shuffled(list2) {
+  const copy = [...list2];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = randomBytes5(1)[0] % (i + 1);
     [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -53698,8 +53707,8 @@ router4.post(
       return;
     }
     if (kind === "chat") {
-      const text2 = isRecord3(payload) ? readString2(payload, "text", 500) : void 0;
-      if (!text2) {
+      const text3 = isRecord3(payload) ? readString2(payload, "text", 500) : void 0;
+      if (!text3) {
         res.status(400).json({ error: "A chat message needs a text." });
         return;
       }
@@ -55516,8 +55525,8 @@ async function sendDaySummary(classId, date2) {
 }
 async function isHoliday(classId, date2) {
   const [row] = await db.select({ holidays: schoolCalendarTable.holidays }).from(schoolCalendarTable).innerJoin(classesTable, eq(classesTable.schoolId, schoolCalendarTable.schoolId)).where(eq(classesTable.id, classId)).limit(1);
-  const list = Array.isArray(row?.holidays) ? row.holidays : [];
-  return list.some((item) => typeof item.from === "string" && typeof item.to === "string" && date2 >= item.from && date2 <= item.to);
+  const list2 = Array.isArray(row?.holidays) ? row.holidays : [];
+  return list2.some((item) => typeof item.from === "string" && typeof item.to === "string" && date2 >= item.from && date2 <= item.to);
 }
 async function giveBookHomework(date2, classIds, now = Date.now()) {
   for (const classId of [...new Set(classIds)]) {
@@ -55962,12 +55971,12 @@ var day = (iso) => iso.slice(0, 10).split("-").reverse().join(".");
 var MANAGERS2 = ["school_director", "school_admin"];
 var MANAGER_ROLES = ["school_director", "school_admin"];
 function commandsFor(role, lang) {
-  const list = [{ command: "today", description: T(lang, "Bugungi darslar", "\u0423\u0440\u043E\u043A\u0438 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F", "Today\u2019s lessons") }];
-  if (role === "student" || role === "parent") list.push({ command: "homework", description: T(lang, "Uy vazifalari", "\u0414\u043E\u043C\u0430\u0448\u043D\u0438\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u044F", "Homework") }, { command: "grades", description: T(lang, "Baholar", "\u041E\u0446\u0435\u043D\u043A\u0438", "Marks") });
-  if (role === "teacher") list.push({ command: "check", description: T(lang, "Tekshiriladigan ishlar", "\u0420\u0430\u0431\u043E\u0442\u044B \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443", "Work to check") });
-  if (MANAGERS2.includes(role)) list.push({ command: "school", description: T(lang, "Bugun maktabda", "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0432 \u0448\u043A\u043E\u043B\u0435", "Today at school") });
-  list.push({ command: "lang", description: T(lang, "Tilni o\u2018zgartirish", "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u044F\u0437\u044B\u043A", "Change language") }, { command: "help", description: T(lang, "Yordam", "\u041F\u043E\u043C\u043E\u0449\u044C", "Help") });
-  return list;
+  const list2 = [{ command: "today", description: T(lang, "Bugungi darslar", "\u0423\u0440\u043E\u043A\u0438 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F", "Today\u2019s lessons") }];
+  if (role === "student" || role === "parent") list2.push({ command: "homework", description: T(lang, "Uy vazifalari", "\u0414\u043E\u043C\u0430\u0448\u043D\u0438\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u044F", "Homework") }, { command: "grades", description: T(lang, "Baholar", "\u041E\u0446\u0435\u043D\u043A\u0438", "Marks") });
+  if (role === "teacher") list2.push({ command: "check", description: T(lang, "Tekshiriladigan ishlar", "\u0420\u0430\u0431\u043E\u0442\u044B \u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443", "Work to check") });
+  if (MANAGERS2.includes(role)) list2.push({ command: "school", description: T(lang, "Bugun maktabda", "\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0432 \u0448\u043A\u043E\u043B\u0435", "Today at school") });
+  list2.push({ command: "lang", description: T(lang, "Tilni o\u2018zgartirish", "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u044F\u0437\u044B\u043A", "Change language") }, { command: "help", description: T(lang, "Yordam", "\u041F\u043E\u043C\u043E\u0449\u044C", "Help") });
+  return list2;
 }
 async function personOfChat(chatId) {
   const [row] = await db.select({ id: usersTable.id, name: usersTable.username, role: usersTable.role, lang: telegramNotifyTable.lang }).from(telegramNotifyTable).innerJoin(usersTable, eq(usersTable.id, telegramNotifyTable.userId)).where(and(eq(telegramNotifyTable.chatId, chatId), eq(usersTable.status, "active"))).limit(1);
@@ -56059,7 +56068,7 @@ async function school(person, L) {
   const now = tashkentNow();
   const schoolIds = (await db.select({ id: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, person.id), inArray(schoolMembersTable.role, MANAGER_ROLES)))).map((row) => row.id);
   if (!schoolIds.length) return T(L, "Maktab topilmadi.", "\u0428\u043A\u043E\u043B\u0430 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430.", "School not found.");
-  const [info] = await db.select({ name: schoolsTable.name, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0])).limit(1);
+  const [info] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolIds[0])).limit(1);
   const classes = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(inArray(classesTable.schoolId, schoolIds));
   const classIds = classes.map((row) => row.id);
   const where = await slotsFilterFor({ id: person.id, role: person.role });
@@ -56079,10 +56088,6 @@ async function school(person, L) {
     ...absentNames.slice(0, 15).map((name) => `  \u2022 ${escapeHtml(name)}`),
     `${T(L, "Tekshirilmagan uy vazifalari", "\u0414\u043E\u043C\u0430\u0448\u043A\u0438 \u0436\u0434\u0443\u0442 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438", "Homework to check")}: <b>${waiting.length}</b>`
   ];
-  if (info?.plan && info.plan !== "free" && info.planUntil) {
-    const left = Math.ceil((info.planUntil.getTime() - nowMs) / 864e5);
-    if (left <= 30) lines.push(left >= 0 ? `\u23F3 ${T(L, `Tarif ${left} kundan keyin tugaydi.`, `\u0422\u0430\u0440\u0438\u0444 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 ${left} \u0434\u043D.`, `The plan ends in ${left} days.`)}` : `\u26A0\uFE0F ${T(L, "Tarif muddati tugadi.", "\u0421\u0440\u043E\u043A \u0442\u0430\u0440\u0438\u0444\u0430 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0441\u044F.", "The plan has ended.")}`);
-  }
   lines.push(`
 ${T(L, "Batafsil", "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u043E", "Details")}: ${SITE}/school`);
   return lines.join("\n");
@@ -56098,16 +56103,16 @@ function help(person, L) {
       `\u{1F310} /lang \u2014 ${T(L, "tilni o\u2018zgartirish", "\u0441\u043C\u0435\u043D\u0438\u0442\u044C \u044F\u0437\u044B\u043A", "change language")}`
     ].join("\n");
   }
-  const list = commandsFor(person.role, L).map((item) => `/${item.command} \u2014 ${item.description}`);
+  const list2 = commandsFor(person.role, L).map((item) => `/${item.command} \u2014 ${item.description}`);
   return `\u{1F44B} <b>${escapeHtml(person.name)}</b>
 ${T(L, "Buyruqni bosing:", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043A\u043E\u043C\u0430\u043D\u0434\u0443:", "Tap a command:")}
 
-${list.join("\n")}
+${list2.join("\n")}
 
 \u{1F30D} ${T(L, "Sayt", "\u0421\u0430\u0439\u0442", "Site")}: ${SITE}`;
 }
-async function answerCommand(chatId, text2, telegramLang) {
-  const match = /^\/([a-z]+)(?:@\w+)?\s*$/i.exec(text2.trim());
+async function answerCommand(chatId, text3, telegramLang) {
+  const match = /^\/([a-z]+)(?:@\w+)?\s*$/i.exec(text3.trim());
   if (!match) return null;
   const command = match[1].toLowerCase();
   if (!["start", "help", "today", "homework", "grades", "check", "school", "lang", "language", "til", "uz", "ru", "en"].includes(command)) return null;
@@ -56458,11 +56463,11 @@ router8.post("/auth/2fa/telegram/webhook", async (req, res, next) => {
     return;
   }
   const message = isRecord7(req.body) && isRecord7(req.body.message) ? req.body.message : null;
-  const text2 = typeof message?.text === "string" ? message.text.trim() : "";
-  const match = /^\/start(?:@\w+)?\s+notify_([A-Za-z0-9_-]{20,64})$/.exec(text2);
+  const text3 = typeof message?.text === "string" ? message.text.trim() : "";
+  const match = /^\/start(?:@\w+)?\s+notify_([A-Za-z0-9_-]{20,64})$/.exec(text3);
   if (!match) {
     const chatOfCommand = isRecord7(message?.chat) ? message.chat : null;
-    if (/^\/[a-z]+(?:@\w+)?$/i.test(text2) && chatOfCommand?.type === "private" && (typeof chatOfCommand.id === "number" || typeof chatOfCommand.id === "string")) {
+    if (/^\/[a-z]+(?:@\w+)?$/i.test(text3) && chatOfCommand?.type === "private" && (typeof chatOfCommand.id === "number" || typeof chatOfCommand.id === "string")) {
       const secret = telegramWebhookSecret();
       if (!secret || !matchesTelegramWebhookSecret(secret, req.get("x-telegram-bot-api-secret-token") ?? "")) {
         res.status(403).json({ error: "Invalid Telegram webhook secret." });
@@ -56470,7 +56475,7 @@ router8.post("/auth/2fa/telegram/webhook", async (req, res, next) => {
       }
       try {
         const sender = isRecord7(message?.from) ? message.from : null;
-        const reply = await answerCommand(String(chatOfCommand.id), text2, sender?.language_code);
+        const reply = await answerCommand(String(chatOfCommand.id), text3, sender?.language_code);
         if (reply) {
           await sendTelegramMessage(String(chatOfCommand.id), reply.text, { replyMarkup: reply.keyboard });
           res.json({ ok: true });
@@ -57076,15 +57081,6 @@ function paymentReminder(billing, today2 = tashkentToday()) {
   }
   return null;
 }
-function isoWeek(day2) {
-  const date2 = /* @__PURE__ */ new Date(`${day2}T00:00:00Z`);
-  const weekday = date2.getUTCDay() || 7;
-  date2.setUTCDate(date2.getUTCDate() + 4 - weekday);
-  const yearStart = Date.UTC(date2.getUTCFullYear(), 0, 1);
-  const week = Math.ceil(((date2.getTime() - yearStart) / 864e5 + 1) / 7);
-  return `${date2.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
-}
-var moneyText = (value, currency) => `${value.toLocaleString("ru-RU").replace(/[\u00a0\u202f,]/g, " ")} ${currency === "USD" ? "$" : "\u0441\u0443\u043C"}`;
 
 // src/routes/requests.ts
 init_logger2();
@@ -57455,7 +57451,6 @@ router10.get("/admin/audit", requireAuthenticatedRole(...OWNER_ROLES), async (re
 router10.get("/me/plan", requireAuthenticatedRole("student", "teacher", "parent", ...SCHOOL_STAFF), async (_req, res) => {
   const viewer = viewerOf5(res);
   const plan = await userPlan(viewer.id, viewer.role);
-  if (!isGlobalAdminRole(viewer.role)) await remindDirectorsToPay(viewer.id);
   res.setHeader("Cache-Control", "private, no-store");
   res.json(plan);
 });
@@ -57499,6 +57494,32 @@ router10.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRo
   }
   await writeAudit(schoolId, viewerOf5(res).id, "lessons-any-time", null, { on });
   res.json({ on });
+});
+router10.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
+  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, createdAt: schoolsTable.createdAt }).from(schoolsTable);
+  const ids = schools.map((school2) => school2.id);
+  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
+  const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const rows = schools.map((school2) => {
+    const own = members.filter((row) => row.schoolId === school2.id && (row.status ?? "active") === "active");
+    const director = own.find((row) => row.role === "school_director") ?? null;
+    return {
+      id: school2.id,
+      name: school2.name,
+      region: school2.region,
+      district: school2.district,
+      isDemo: school2.isDemo,
+      lessonsAnyTime: school2.lessonsAnyTime,
+      createdAt: school2.createdAt ? school2.createdAt.toISOString() : null,
+      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      deputies: own.filter((row) => row.role === "school_admin").length,
+      teachers: own.filter((row) => row.role === "teacher").length,
+      students: own.filter((row) => row.role === "student").length,
+      classes: classes.filter((row) => row.schoolId === school2.id).length
+    };
+  }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ schools: rows });
 });
 router10.get("/admin/plans", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, monthlyFee: schoolsTable.monthlyFee, billingStart: schoolsTable.billingStart, billingCurrency: schoolsTable.billingCurrency, billingDay: schoolsTable.billingDay, billingContact: schoolsTable.billingContact, billingPhone: schoolsTable.billingPhone }).from(schoolsTable);
@@ -57584,37 +57605,6 @@ router10.get("/schools/:schoolId/my-bill", requireAuthenticatedRole("school_dire
     planDaysLeft
   });
 });
-async function remindDirectorsToPay(viewerId) {
-  try {
-    const mine = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(eq(schoolMembersTable.userId, viewerId));
-    if (mine.length === 0) return;
-    const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, monthlyFee: schoolsTable.monthlyFee, isDemo: schoolsTable.isDemo, key: schoolsTable.billingRemindedKey }).from(schoolsTable).where(inArray(schoolsTable.id, mine.map((row) => row.schoolId)));
-    const today2 = tashkentToday();
-    for (const school2 of schools) {
-      if (!(school2.monthlyFee > 0) || school2.isDemo) continue;
-      const billing = await loadBilling(school2.id);
-      const reminder = billing ? paymentReminder(billing, today2) : null;
-      if (!reminder) continue;
-      const key = reminder.stage === "soon" ? `soon:${reminder.dueDate}` : `overdue:${isoWeek(today2)}`;
-      if (school2.key === key) continue;
-      await db.update(schoolsTable).set({ billingRemindedKey: key }).where(eq(schoolsTable.id, school2.id));
-      const directors = await db.select({ id: usersTable.id, email: usersTable.email, googleEmail: usersTable.googleEmail }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(and(eq(schoolMembersTable.schoolId, school2.id), eq(schoolMembersTable.role, "school_director")));
-      if (directors.length === 0) continue;
-      const sum = moneyText(reminder.amount, reminder.currency);
-      const date2 = reminder.dueDate.split("-").reverse().join(".");
-      const title = reminder.stage === "soon" ? `To\u2018lov muddati: ${date2} \xB7 \u0421\u0440\u043E\u043A \u043E\u043F\u043B\u0430\u0442\u044B EDUVERSE: ${date2}` : `To\u2018lov kechikdi \xB7 \u041E\u043F\u043B\u0430\u0442\u0430 EDUVERSE \u043F\u0440\u043E\u0441\u0440\u043E\u0447\u0435\u043D\u0430`;
-      const body = reminder.stage === "soon" ? `${school2.name}: ${sum}. ${reminder.daysToDue === 0 ? "Bugun / \u0421\u0435\u0433\u043E\u0434\u043D\u044F" : `${reminder.daysToDue} kun qoldi / \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${reminder.daysToDue} \u0434\u043D.`}` : `${school2.name}: ${sum} (${reminder.monthsOwed} oy / \u043C\u0435\u0441.). Muddat ${date2} edi / \u0421\u0440\u043E\u043A \u0431\u044B\u043B ${date2}.`;
-      await pushNotice(directors.map((row) => row.id), "announcements", title, body, "/finance", { telegram: true });
-      if (mailConfigured()) {
-        const html = `<div style="font-family:sans-serif;font-size:16px;line-height:1.5"><p><b>${escapeHtml(title)}</b></p><p>${escapeHtml(body)}</p><p style="color:#666;font-size:14px">EDUVERSE \u2014 eduverse-uz1.vercel.app/finance</p></div>`;
-        const addresses = [...new Set(directors.map((row) => (row.email || row.googleEmail || "").trim()).filter((mail) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)))];
-        await Promise.all(addresses.map((address) => sendMail(address, title, html)));
-      }
-    }
-  } catch (error) {
-    logger.error({ err: error }, "payment reminder failed");
-  }
-}
 router10.put("/admin/schools/:schoolId/billing", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
   const schoolId = String(req.params.schoolId);
   if (!isValidUuid(schoolId)) {
@@ -57711,8 +57701,8 @@ function academicYearOf(now) {
 }
 function readSubject(value) {
   if (typeof value !== "string") return null;
-  const text2 = value.replace(/\s+/g, " ").trim();
-  return text2.length >= 2 && text2.length <= 40 ? text2 : null;
+  const text3 = value.replace(/\s+/g, " ").trim();
+  return text3.length >= 2 && text3.length <= 40 ? text3 : null;
 }
 
 // src/routes/class-setup.ts
@@ -57778,7 +57768,7 @@ router11.get("/schools/:schoolId/class-setup", requireAuthenticatedRole(...STAFF
       pupils: memberships.filter((m) => m.classId === row.id && m.role === "student" && activeIds.has(m.userId)).length,
       subjects: subjects.filter((s) => s.classId === row.id).map(({ subject, teacherId }) => ({ subject, teacherId }))
     })),
-    teachers: active.filter((person) => person.role === "teacher").map(({ id, name, subjects: list }) => ({ id, name, subjects: Array.isArray(list) ? list : [] })),
+    teachers: active.filter((person) => person.role === "teacher").map(({ id, name, subjects: list2 }) => ({ id, name, subjects: Array.isArray(list2) ? list2 : [] })),
     pupils: active.filter((person) => person.role === "student").map(({ id, name }) => ({ id, name, classId: classOfPupil.get(id) ?? null })),
     academicYear: academicYearOf(/* @__PURE__ */ new Date())
   });
@@ -57923,7 +57913,8 @@ router11.get("/schools/:schoolId/setup-path", requireAuthenticatedRole(...STAFF)
       (select count(distinct cst.class_id) from class_subject_teachers cst where cst.school_id = ${schoolId})::int as "withSubjects",
       (select count(*) from timetable_slots ts where ts.school_id = ${schoolId})::int as slots,
       (select count(distinct pl.student_id) from parent_links pl join class_members cm on cm.user_id = pl.student_id and cm.role = 'student'
-         join school_classes c on c.id = cm.class_id where c.school_id = ${schoolId})::int as "pupilsWithParent"
+         join school_classes c on c.id = cm.class_id where c.school_id = ${schoolId})::int as "pupilsWithParent",
+      (select count(*) from school_books b where b.school_id = ${schoolId})::int as books
   `);
   const row = result.rows?.[0] ?? {};
   const n = (key) => Number(row[key] ?? 0);
@@ -57934,7 +57925,8 @@ router11.get("/schools/:schoolId/setup-path", requireAuthenticatedRole(...STAFF)
     pupils: n("pupils"),
     withSubjects: n("withSubjects"),
     slots: n("slots"),
-    pupilsWithParent: n("pupilsWithParent")
+    pupilsWithParent: n("pupilsWithParent"),
+    books: n("books")
   });
 });
 var class_setup_default = router11;
@@ -58091,10 +58083,10 @@ init_src();
 
 // src/lib/school-books.ts
 function readBookUrl(value) {
-  const text2 = typeof value === "string" ? value.trim().slice(0, 600) : "";
-  if (!text2) return null;
+  const text3 = typeof value === "string" ? value.trim().slice(0, 600) : "";
+  if (!text3) return null;
   try {
-    const url = new URL(text2);
+    const url = new URL(text3);
     return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
   } catch {
     return null;
@@ -58104,11 +58096,326 @@ function isBookPart(data, partBytes) {
   return typeof data === "string" && data.length > 0 && data.length <= Math.ceil(partBytes / 3) * 4 + 8 && /^[A-Za-z0-9+/]+=*$/.test(data);
 }
 
+// src/lib/book-plan.ts
+var SCENE_CATALOG = [
+  ["lab:safety", "lab safety rules"],
+  ["lab:equipment", "lab equipment"],
+  ["lab:method", "scientific method, experiment steps"],
+  ["measure:length", "measuring length"],
+  ["measure:area", "measuring area"],
+  ["measure:mass", "measuring mass, scales"],
+  ["measure:units", "units of measurement, SI"],
+  ["motion:speed", "speed, distance, time"],
+  ["motion:graph", "motion graphs"],
+  ["motion:relative", "relative motion"],
+  ["forces:arrows", "forces as arrows, resultant force"],
+  ["forces:friction", "friction"],
+  ["forces:air", "air resistance"],
+  ["forces:spring", "spring, elastic force, weight"],
+  ["forces:work", "work, energy, power, simple machines"],
+  ["solar:system", "solar system, planets"],
+  ["solar:moon", "the Moon, phases, eclipses"],
+  ["solar:stars", "stars, galaxies"],
+  ["pendulum", "pendulum, oscillations, period"],
+  ["circuit", "electric circuit, current, voltage"],
+  ["collision", "collisions, momentum, Newton's laws"],
+  ["particles:states", "states of matter"],
+  ["particles:heat", "heating, melting, boiling"],
+  ["particles:dissolve", "dissolving"],
+  ["particles:density", "density"],
+  ["particles:metals", "metals, metal structure"],
+  ["particles:atoms", "atoms, elements, molecules"],
+  ["molecule:h2o", "water molecule"],
+  ["molecule:co2", "carbon dioxide molecule"],
+  ["molecule:nacl", "salt, ionic crystal"],
+  ["molecule:hcl", "hydrochloric acid"],
+  ["molecule:naoh", "sodium hydroxide, alkali"],
+  ["molecule:h2", "hydrogen"],
+  ["reaction:h2+o2", "reaction of hydrogen and oxygen, chemical reactions"],
+  ["reaction:hcl+naoh", "neutralisation, acid + alkali"],
+  ["ph:scale", "pH scale, acids and alkalis"],
+  ["ph:indicators", "indicators"],
+  ["mixtures:mix", "mixtures"],
+  ["mixtures:separate", "separating mixtures, filtering"],
+  ["mixtures:solubility", "solubility"],
+  ["mixtures:compare", "pure substances vs mixtures"],
+  ["cell:animal", "animal cell"],
+  ["cell:plant", "plant cell"],
+  ["cell:specialized", "specialised cells"],
+  ["cell:tissue", "tissues"],
+  ["cell:organs", "organs and organ systems"],
+  ["body:skeleton", "human skeleton"],
+  ["body:muscles", "muscles, movement"],
+  ["classify:kingdoms", "kingdoms of living things"],
+  ["classify:species", "species"],
+  ["classify:plants", "plant classification"],
+  ["classify:animals", "animal classification"],
+  ["classify:variation", "variation, heredity"],
+  ["microbes:types", "microorganisms, bacteria, fungi, viruses"],
+  ["microbes:disease", "diseases, hygiene, immunity"],
+  ["microbes:food", "microbes in food"],
+  ["microbes:decay", "decay, decomposers"],
+  ["microbes:pasteur", "Pasteur, history of microbiology"],
+  ["foodweb:web", "food chains and webs, ecosystems"],
+  ["foodweb:energy", "energy in ecosystems"],
+  ["foodweb:adapt", "adaptation"],
+  ["foodweb:human", "human impact on nature"],
+  ["foodweb:protect", "protecting nature"],
+  ["leaf:light", "photosynthesis, light"],
+  ["leaf:water", "water in plants, transpiration"],
+  ["factors:gcd", "divisors, greatest common divisor, prime numbers"],
+  ["factors:lcm", "multiples, least common multiple"],
+  ["numberline:integers", "integers, negative numbers"],
+  ["numberline:add", "adding and subtracting numbers"],
+  ["numberline:multiply", "multiplying and dividing numbers"],
+  ["numberline:rounding", "rounding"],
+  ["numberline:estimate", "estimating"],
+  ["numberline:real", "rational and real numbers"],
+  ["balance:equation", "linear equations"],
+  ["balance:brackets", "expanding brackets"],
+  ["balance:simplify", "simplifying expressions"],
+  ["balance:factor", "factorising"],
+  ["balance:fraction", "fractions, ratio, proportion"],
+  ["balance:word", "word problems with equations"],
+  ["geometry:basics", "points, lines, segments"],
+  ["geometry:angles", "angles"],
+  ["geometry:parallel", "parallel and perpendicular lines"],
+  ["geometry:triangle", "triangles"],
+  ["geometry:quad", "quadrilaterals"],
+  ["geometry:polygon", "polygons"],
+  ["geometry:build", "geometric constructions"],
+  ["solid:cube", "cube, volume, surface area"],
+  ["solid:prism", "prism, cuboid volume"],
+  ["solid:pyramid", "pyramid"],
+  ["solid:cylinder", "cylinder"],
+  ["solid:cone", "cone"],
+  ["solid:sphere", "sphere, ball"]
+];
+var SCENE_CODES = new Set(SCENE_CATALOG.map(([code]) => code));
+function sceneFromCode(value) {
+  const code = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!SCENE_CODES.has(code)) return null;
+  const [head, tail] = code.split(":");
+  if (head === "pendulum" || head === "circuit" || head === "collision") return { kind: head };
+  if (head === "molecule") return { kind: "molecule", id: tail };
+  if (head === "reaction") {
+    const [a, b] = tail.split("+");
+    return { kind: "reaction", a, b };
+  }
+  if (head === "solid") return { kind: "solid", solid: tail };
+  return { kind: "own", scene: head, mode: tail };
+}
+var isRecord12 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var text2 = (value, max2) => typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ").trim().slice(0, max2) : "";
+var list = (value) => Array.isArray(value) ? value : [];
+function parseJson(raw) {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+function readOutline(raw, bookId, pages) {
+  const source = isRecord12(raw) ? list(raw.topics) : list(raw);
+  const prefix = `sb${bookId.replace(/-/g, "").slice(0, 10)}`;
+  const topics = [];
+  for (const item of source) {
+    if (!isRecord12(item)) continue;
+    const title = text2(item.title, 160);
+    if (title.length < 2) continue;
+    const page = Math.round(Number(item.page));
+    const hours = Math.round(Number(item.hours));
+    topics.push({
+      key: `${prefix}-${topics.length + 1}`,
+      n: topics.length + 1,
+      code: text2(item.code, 12) || String(topics.length + 1),
+      title,
+      chapter: text2(item.chapter, 160),
+      page: Number.isFinite(page) && page >= 1 && (!pages || page <= pages) ? page : 0,
+      hours: Number.isFinite(hours) && hours >= 1 && hours <= 6 ? hours : 1,
+      quarter: 1,
+      week: 1,
+      ready: false,
+      essence: "",
+      facts: [],
+      hook: "",
+      life: "",
+      scene: null,
+      sceneHint: "",
+      tasks: [],
+      test: [],
+      homework: ""
+    });
+    if (topics.length >= 160) break;
+  }
+  return topics;
+}
+var QUARTER_WEEKS = [8, 8, 10, 8];
+function placeByQuarters(topics, lessonsPerWeek) {
+  const perWeek = Math.min(10, Math.max(1, Math.round(lessonsPerWeek) || 1));
+  const yearWeeks = QUARTER_WEEKS.reduce((sum, weeks) => sum + weeks, 0);
+  const totalHours = topics.reduce((sum, item) => sum + item.hours, 0);
+  const squeeze = totalHours / perWeek > yearWeeks ? yearWeeks / (totalHours / perWeek) : 1;
+  let before = 0;
+  for (const topic of topics) {
+    const week = Math.min(yearWeeks - 1, Math.floor(before / perWeek * squeeze));
+    let quarter = 0;
+    let start = 0;
+    while (quarter < 3 && week >= start + QUARTER_WEEKS[quarter]) {
+      start += QUARTER_WEEKS[quarter];
+      quarter += 1;
+    }
+    topic.quarter = quarter + 1;
+    topic.week = week + 1;
+    before += topic.hours;
+  }
+  return topics;
+}
+function fillTopic(topic, raw) {
+  if (!isRecord12(raw)) return false;
+  const essence = text2(raw.essence, 1600);
+  const tasks = list(raw.tasks).filter(isRecord12).map((item) => ({ q: text2(item.q, 400), a: text2(item.a, 400) })).filter((item) => item.q && item.a).slice(0, 6);
+  const test = list(raw.test).filter(isRecord12).map((item) => {
+    const choices = list(item.choices).map((choice) => text2(choice, 200)).filter(Boolean).slice(0, 4);
+    const correct = Math.round(Number(item.correct));
+    return { q: text2(item.q, 400), choices, correct };
+  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 8);
+  if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
+  topic.essence = essence;
+  topic.facts = list(raw.facts).map((item) => text2(item, 300)).filter(Boolean).slice(0, 4);
+  topic.hook = text2(raw.hook, 300);
+  topic.life = text2(raw.life, 400);
+  topic.scene = sceneFromCode(raw.scene);
+  topic.sceneHint = topic.scene ? text2(raw.sceneHint, 300) : "";
+  topic.tasks = tasks;
+  topic.test = test;
+  topic.homework = text2(raw.homework, 600);
+  topic.ready = true;
+  return true;
+}
+function countPdfPages(pdf) {
+  const found = pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g);
+  return found ? found.length : 0;
+}
+var LANGUAGE_NAME = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
+var languageName = (code) => LANGUAGE_NAME[code] ?? LANGUAGE_NAME.uz;
+function outlinePrompt(book) {
+  return [
+    `This PDF is a school textbook: "${book.title}"${book.subject ? `, subject ${book.subject}` : ""}${book.grade ? `, grade ${book.grade}` : ""}.`,
+    "Read its table of contents and the book itself, and list every lesson topic (paragraph) in the order of the book.",
+    "Skip the cover, foreword, answers and index. Do not invent topics that are not in the book.",
+    `Write titles in ${languageName(book.language)}, as in the book.`,
+    'Return JSON only: {"topics":[{"code":"\xA7 number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}'
+  ].join("\n");
+}
+function topicsPrompt(book, topics) {
+  return [
+    `This PDF is the school textbook "${book.title}"${book.grade ? ` for grade ${book.grade}` : ""}. Prepare lessons for the topics below, using what the book says on those pages.`,
+    `Write everything in ${languageName(book.language)}, simply, for pupils of this age.`,
+    "For each topic give:",
+    "- essence: 3-5 short sentences, the main idea in plain words;",
+    "- facts: 2-3 interesting facts linked to the topic;",
+    "- hook: one question the teacher asks to open the lesson;",
+    "- life: where this is met in everyday life (1-2 sentences);",
+    "- tasks: 3-4 questions or exercises from the book's own questions where possible, each with a short correct answer {q,a};",
+    "- test: 5 multiple-choice questions {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right;",
+    "- homework: one clear homework task (an exercise from the book with its number if there is one);",
+    `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
+    "- sceneHint: one sentence telling the pupil what to try in that scene.",
+    'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":0}],"homework":"...","scene":"...","sceneHint":"..."}]}',
+    "Topics:",
+    ...topics.map((topic) => `n=${topic.n}: \xA7${topic.code} ${topic.title}${topic.page ? ` (PDF page ${topic.page})` : ""}`)
+  ].join("\n");
+}
+
+// src/lib/book-reader.ts
+var KEY = process.env.GEMINI_API_KEY ?? "";
+var BASE = "https://generativelanguage.googleapis.com";
+var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"])];
+var TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
+var bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
+async function uploadPdf(pdf, name) {
+  if (!bookReaderReady()) return null;
+  const start = await fetch(`${BASE}/upload/v1beta/files`, {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": KEY,
+      "X-Goog-Upload-Protocol": "resumable",
+      "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(pdf.length),
+      "X-Goog-Upload-Header-Content-Type": "application/pdf",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ file: { display_name: name.slice(0, 120) || "book.pdf" } }),
+    signal: AbortSignal.timeout(3e4)
+  });
+  const uploadUrl = start.headers.get("x-goog-upload-url");
+  if (!start.ok || !uploadUrl) return null;
+  const sent = await fetch(uploadUrl, {
+    method: "POST",
+    headers: { "Content-Length": String(pdf.length), "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" },
+    body: new Uint8Array(pdf),
+    signal: AbortSignal.timeout(45e3)
+  });
+  if (!sent.ok) return null;
+  const payload = await sent.json().catch(() => null);
+  const uri = payload?.file?.uri;
+  if (!uri) return null;
+  if (payload?.file?.state === "PROCESSING" && payload.file.name) {
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2e3));
+      const check = await fetch(`${BASE}/v1beta/${payload.file.name}`, { headers: { "x-goog-api-key": KEY }, signal: AbortSignal.timeout(1e4) }).catch(() => null);
+      const state = check?.ok ? (await check.json()).state : void 0;
+      if (state === "ACTIVE") break;
+      if (state === "FAILED") return null;
+    }
+  }
+  return { uri, until: new Date(Date.now() + 46 * 3600 * 1e3) };
+}
+async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
+  if (!bookReaderReady()) return { text: null, expired: false };
+  const deadline = Date.now() + TIMEOUT_MS;
+  for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left < 5e3) break;
+    try {
+      const response = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ file_data: { mime_type: "application/pdf", file_uri: fileUri } }, { text: prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: maxTokens,
+            responseMimeType: "application/json",
+            // Thinking makes each step much slower; the answer here is mostly reading.
+            ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}
+          }
+        }),
+        signal: AbortSignal.timeout(left)
+      });
+      if (response.status === 403 || response.status === 404) {
+        const body = await response.text();
+        if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
+        continue;
+      }
+      if (!response.ok) continue;
+      const payload = await response.json();
+      const text3 = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+      if (text3.trim()) return { text: text3, expired: false };
+    } catch {
+    }
+  }
+  return { text: null, expired: false };
+}
+
 // src/routes/school-books.ts
 var router13 = (0, import_express13.Router)();
 var viewerOf8 = (res) => res.locals.authenticatedUser;
 var everyRole6 = ["student", "teacher", "parent", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
-var isRecord12 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord13 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var clean = (value, max2) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max2) : "";
 var BOOK_PART_BYTES = 2.5 * 1024 * 1024;
 var BOOK_MAX_BYTES = 40 * 1024 * 1024;
@@ -58157,7 +58464,7 @@ router13.post("/schools/:schoolId/books", requireAuthenticatedRole("school_direc
     res.status(403).json({ error: "Only the director or deputy adds books." });
     return;
   }
-  const body = isRecord12(req.body) ? req.body : {};
+  const body = isRecord13(req.body) ? req.body : {};
   const title = clean(body.title, 160);
   if (title.length < 2) {
     res.status(400).json({ error: "Write the name of the book." });
@@ -58209,7 +58516,7 @@ router13.put("/schools/:schoolId/books/:bookId/parts/:position", requireAuthenti
     return;
   }
   const position = Number(req.params.position);
-  const data = isRecord12(req.body) && typeof req.body.data === "string" ? req.body.data : "";
+  const data = isRecord13(req.body) && typeof req.body.data === "string" ? req.body.data : "";
   if (!Number.isInteger(position) || position < 0 || position >= book.parts) {
     res.status(400).json({ error: "Wrong part." });
     return;
@@ -58266,6 +58573,184 @@ router13.delete("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("sc
   }
   await db.delete(schoolBooksTable).where(eq(schoolBooksTable.id, book.id));
   await writeAudit(schoolId, viewer.id, "book:remove", null, { title: book.title });
+  res.json({ ok: true });
+});
+var TOPICS_PER_STEP = 3;
+var running = /* @__PURE__ */ new Set();
+router13.get("/schools/:schoolId/book-plans", requireAuthenticatedRole(...everyRole6), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!await memberRole(viewerOf8(res), schoolId)) {
+    res.status(403).json({ error: "You are not in this school." });
+    return;
+  }
+  const rows = await db.select({
+    bookId: schoolBookPlansTable.bookId,
+    status: schoolBookPlansTable.status,
+    lessonsPerWeek: schoolBookPlansTable.lessonsPerWeek,
+    pages: schoolBookPlansTable.pages,
+    topics: schoolBookPlansTable.topics,
+    error: schoolBookPlansTable.error,
+    updatedAt: schoolBookPlansTable.updatedAt,
+    title: schoolBooksTable.title,
+    subject: schoolBooksTable.subject,
+    grade: schoolBooksTable.grade,
+    language: schoolBooksTable.language,
+    parts: schoolBooksTable.parts
+  }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(eq(schoolBookPlansTable.schoolId, schoolId));
+  res.json({ canBuild: bookReaderReady(), plans: rows });
+});
+async function managerBook(req, res) {
+  const schoolId = String(req.params.schoolId);
+  const book = await bookOf(schoolId, String(req.params.bookId));
+  if (!book) {
+    res.status(404).json({ error: "Book not found." });
+    return null;
+  }
+  if (!canManage3(await memberRole(viewerOf8(res), schoolId))) {
+    res.status(403).json({ error: "Only the director or deputy prepares lessons from a book." });
+    return null;
+  }
+  return book;
+}
+router13.post("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  if (book.kind !== "file" || book.status !== "ready") {
+    res.status(400).json({ error: "Lessons are prepared from a PDF file that is fully sent." });
+    return;
+  }
+  if (!bookReaderReady()) {
+    res.status(503).json({ error: "Reading books is not switched on yet." });
+    return;
+  }
+  const perWeek = Math.min(10, Math.max(1, Math.round(Number(isRecord13(req.body) ? req.body.lessonsPerWeek : 2)) || 2));
+  const viewer = viewerOf8(res);
+  const fresh = { status: "outline", lessonsPerWeek: perWeek, topics: [], error: null, createdBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() };
+  await db.insert(schoolBookPlansTable).values({ bookId: book.id, schoolId: book.schoolId, ...fresh }).onConflictDoUpdate({ target: schoolBookPlansTable.bookId, set: fresh });
+  await writeAudit(book.schoolId, viewer.id, "book:plan", null, { title: book.title });
+  res.status(201).json({ status: "outline", done: 0, total: 0 });
+});
+var fileIsFresh = (plan) => Boolean(plan.fileUri && plan.fileUntil && plan.fileUntil.getTime() > Date.now() + 10 * 60 * 1e3);
+async function ensureFile(plan, book) {
+  if (fileIsFresh(plan)) return plan.fileUri;
+  const parts = await db.select({ data: schoolBookPartsTable.data }).from(schoolBookPartsTable).where(eq(schoolBookPartsTable.bookId, book.id)).orderBy(asc(schoolBookPartsTable.position));
+  if (parts.length < book.parts) return null;
+  const pdf = Buffer.concat(parts.map((part) => Buffer.from(part.data, "base64")));
+  const stored = await uploadPdf(pdf, `${book.title}.pdf`);
+  if (!stored) return null;
+  await db.update(schoolBookPlansTable).set({ fileUri: stored.uri, fileUntil: stored.until, pages: countPdfPages(pdf) || plan.pages }).where(eq(schoolBookPlansTable.id, plan.id));
+  plan.fileUri = stored.uri;
+  plan.fileUntil = stored.until;
+  plan.pages = countPdfPages(pdf) || plan.pages;
+  return stored.uri;
+}
+async function ask(plan, book, prompt, maxTokens) {
+  let uri = await ensureFile(plan, book);
+  if (!uri) return null;
+  let answer = await askAboutPdf(uri, prompt, maxTokens);
+  if (answer.expired) {
+    plan.fileUntil = null;
+    uri = await ensureFile(plan, book);
+    if (!uri) return null;
+    answer = await askAboutPdf(uri, prompt, maxTokens);
+  }
+  return answer.text;
+}
+var progressOf = (topics) => ({ done: topics.filter((item) => item.ready).length, total: topics.length });
+router13.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  const [plan] = await db.select().from(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id)).limit(1);
+  if (!plan) {
+    res.status(404).json({ error: "Start preparing the lessons first." });
+    return;
+  }
+  if (plan.status === "ready") {
+    res.json({ status: "ready", ...progressOf(plan.topics) });
+    return;
+  }
+  if (running.has(book.id)) {
+    res.status(409).json({ error: "The book is being read now. Wait a little." });
+    return;
+  }
+  running.add(book.id);
+  try {
+    if (!fileIsFresh(plan)) {
+      if (!await ensureFile(plan, book)) {
+        res.status(502).json({ error: "The book could not be read now. Try again in a minute." });
+        return;
+      }
+      res.json({ status: plan.status === "failed" && plan.topics.length === 0 ? "outline" : plan.status, ...progressOf(plan.topics) });
+      return;
+    }
+    if (plan.status === "outline" || plan.status === "failed" && plan.topics.length === 0) {
+      const raw = await ask(plan, book, outlinePrompt(book), 24e3);
+      const topics2 = placeByQuarters(readOutline(parseJson(raw), book.id, plan.pages), plan.lessonsPerWeek);
+      if (topics2.length === 0) {
+        await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
+        return;
+      }
+      await db.update(schoolBookPlansTable).set({ status: "topics", topics: topics2, error: null, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+      res.json({ status: "topics", ...progressOf(topics2) });
+      return;
+    }
+    const topics = plan.topics;
+    const batch = topics.filter((item) => !item.ready).slice(0, TOPICS_PER_STEP);
+    if (batch.length) {
+      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 3e4));
+      const answers = isRecord13(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
+      let filled = 0;
+      for (const topic of batch) {
+        const answer = answers.find((item) => isRecord13(item) && Number(item.n) === topic.n);
+        if (fillTopic(topic, answer)) {
+          filled += 1;
+          delete topic.tried;
+          continue;
+        }
+        if (topic.tried) {
+          topic.ready = true;
+          delete topic.tried;
+        } else topic.tried = true;
+      }
+      if (filled === 0 && answers.length === 0) {
+        await db.update(schoolBookPlansTable).set({ topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        return;
+      }
+    }
+    const status = topics.every((item) => item.ready) ? "ready" : "topics";
+    await db.update(schoolBookPlansTable).set({ status, topics, error: null, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+    res.json({ status, ...progressOf(topics) });
+  } finally {
+    running.delete(book.id);
+  }
+});
+router13.put("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  const [plan] = await db.select().from(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id)).limit(1);
+  if (!plan) {
+    res.status(404).json({ error: "No plan yet." });
+    return;
+  }
+  const perWeek = Math.round(Number(isRecord13(req.body) ? req.body.lessonsPerWeek : NaN));
+  if (!Number.isInteger(perWeek) || perWeek < 1 || perWeek > 10) {
+    res.status(400).json({ error: "Lessons a week: from 1 to 10." });
+    return;
+  }
+  const topics = placeByQuarters(plan.topics, perWeek);
+  await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  res.json({ lessonsPerWeek: perWeek, topics });
+});
+router13.delete("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  await db.delete(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id));
   res.json({ ok: true });
 });
 var school_books_default = router13;
@@ -58706,7 +59191,7 @@ var perSession6 = (req) => {
   const token = req.cookies?.["eduverse.sid"];
   return typeof token === "string" && token ? `sid:${token.slice(0, 64)}` : `ip:${req.ip ?? "unknown"}`;
 };
-var isRecord13 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var TOPIC_RE2 = /^[a-z0-9][a-z0-9.\-]{1,39}$/;
 var str2 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
 var COURSE3 = book_topics_default;
@@ -58739,7 +59224,7 @@ function cleanAnswers(value) {
   if (!Array.isArray(value) || value.length > 80) return null;
   const out = [];
   for (const item of value) {
-    if (!isRecord13(item)) return null;
+    if (!isRecord14(item)) return null;
     const id = str2(item.id, 60);
     if (!id || typeof item.ok !== "boolean") return null;
     const answer = { id, ok: item.ok };
@@ -58764,7 +59249,7 @@ router17.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyR
 router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...everyRole8), saveLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   const stage = Number.parseInt(String(req.params.stage ?? ""), 10);
-  const body = isRecord13(req.body) ? req.body : {};
+  const body = isRecord14(req.body) ? req.body : {};
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
@@ -58834,17 +59319,17 @@ var MAX_IMAGE = 450 * 1024;
 var urlOk = (value) => /^https:\/\/[^\s"'<>]{4,600}$/.test(value);
 var imageOk = (value) => urlOk(value) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= MAX_IMAGE;
 function cleanContent(value) {
-  if (!isRecord13(value)) return null;
-  const intro = isRecord13(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
+  if (!isRecord14(value)) return null;
+  const intro = isRecord14(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
   const blocks = [];
   if (Array.isArray(value.blocks)) {
     for (const item of value.blocks.slice(0, 20)) {
-      if (!isRecord13(item)) return null;
+      if (!isRecord14(item)) return null;
       const id = str2(item.id, 40) || Math.random().toString(36).slice(2, 10);
       const title = str2(item.title, 140);
       if (item.kind === "text") {
-        const text2 = str2(item.text, 3e3);
-        if (text2) blocks.push({ id, kind: "text", title, text: text2 });
+        const text3 = str2(item.text, 3e3);
+        if (text3) blocks.push({ id, kind: "text", title, text: text3 });
       } else if (item.kind === "video" || item.kind === "model") {
         const url = str2(item.url, 600);
         if (!urlOk(url)) return null;
@@ -58859,7 +59344,7 @@ function cleanContent(value) {
   const questions = [];
   if (Array.isArray(value.questions)) {
     for (const item of value.questions.slice(0, 20)) {
-      if (!isRecord13(item)) return null;
+      if (!isRecord14(item)) return null;
       const prompt = str2(item.prompt, 500);
       const choices = Array.isArray(item.choices) ? item.choices.map((choice) => str2(choice, 200)).filter(Boolean).slice(0, 6) : [];
       const correct = Number(item.correct);
@@ -58899,7 +59384,7 @@ router17.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher",
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const content = cleanContent(isRecord13(req.body) ? req.body.content : null);
+  const content = cleanContent(isRecord14(req.body) ? req.body.content : null);
   if (!content) {
     res.status(400).json({ error: "Check the blocks: links must start with https://, pictures up to 450 KB, a question needs 2 answers." });
     return;
@@ -58910,7 +59395,7 @@ router17.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher",
 });
 function cleanLiveQuestion(value) {
   if (value === null) return null;
-  if (!isRecord13(value)) return void 0;
+  if (!isRecord14(value)) return void 0;
   const id = str2(value.id, 60);
   const prompt = str2(value.prompt, 500);
   const choices = Array.isArray(value.choices) ? value.choices.map((item) => str2(item, 200)).filter(Boolean).slice(0, 6) : [];
@@ -58990,7 +59475,7 @@ router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), 
 });
 router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord13(req.body) ? req.body : {};
+  const body = isRecord14(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const stage = Number(body.stage);
   const question = cleanLiveQuestion(body.question ?? null);
@@ -59017,7 +59502,7 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
 });
 router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord13(req.body) ? req.body : {};
+  const body = isRecord14(req.body) ? req.body : {};
   const choice = Number(body.choice);
   const questionId = str2(body.questionId, 60);
   if (!isValidUuid(classId) || !questionId || !Number.isInteger(choice) || choice < 0 || choice > 5) {
@@ -59045,10 +59530,10 @@ router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student
 });
 router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord13(req.body) ? req.body : {};
+  const body = isRecord14(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
-  const text2 = str2(body.text, 300);
-  if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !topicOf(topicKey) || text2.length < 2) {
+  const text3 = str2(body.text, 300);
+  if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !topicOf(topicKey) || text3.length < 2) {
     res.status(400).json({ error: "Write a question." });
     return;
   }
@@ -59063,16 +59548,16 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
     res.status(429).json({ error: "Wait until the teacher answers your questions." });
     return;
   }
-  const [row] = await db.insert(lessonLiveAsksTable).values({ classId, userId: viewer.id, topicKey, text: text2 }).returning({ id: lessonLiveAsksTable.id });
+  const [row] = await db.insert(lessonLiveAsksTable).values({ classId, userId: viewer.id, topicKey, text: text3 }).returning({ id: lessonLiveAsksTable.id });
   const teachers = (await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "teacher")))).map((item) => item.id);
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
     const title = topicOf(topicKey)?.topic.title ?? "";
-    await pushNotice(teachers, "messages", `\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text2}`.slice(0, 300), "/course");
+    await pushNotice(teachers, "messages", `\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `\u{1F64B} <b>${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}</b>
 \u{1F464} ${escapeHtml(pupil?.name ?? "")}${title ? `
 \u{1F4D6} ${escapeHtml(title)}` : ""}
-\u{1F4AC} ${escapeHtml(text2)}`);
+\u{1F4AC} ${escapeHtml(text3)}`);
   }
   res.status(201).json({ id: row?.id });
 });
@@ -59094,7 +59579,7 @@ router17.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole
 var ACTIONS = ["simple", "detail", "example", "word", "practice", "mistake", "review", "ask"];
 var SUBJECT_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
 router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
-  const body = isRecord13(req.body) ? req.body : {};
+  const body = isRecord14(req.body) ? req.body : {};
   const action = ACTIONS.find((item) => item === body.action);
   const found = topicOf(str2(body.topicKey, 40));
   if (!action || !found) {
@@ -59131,7 +59616,7 @@ init_inbox();
 var baseSubject = (subject) => subject.replace(/^(homework|behavior):/, "");
 var router18 = (0, import_express18.Router)();
 var viewerOf13 = (res) => res.locals.authenticatedUser;
-var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord15 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var str3 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
 var MANAGERS3 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var STAFF3 = ["teacher", ...MANAGERS3];
@@ -59461,7 +59946,7 @@ router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("p
   const viewer = viewerOf13(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
-  const input = isRecord14(req.body) ? req.body : {};
+  const input = isRecord15(req.body) ? req.body : {};
   const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
   const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
   const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
@@ -59552,9 +60037,9 @@ var monthsBetween2 = (start, end) => {
   const out = [];
   let [year, month] = start.split("-").map(Number);
   while (out.length < 240) {
-    const text2 = `${year}-${String(month).padStart(2, "0")}`;
-    out.push(text2);
-    if (text2 === end) break;
+    const text3 = `${year}-${String(month).padStart(2, "0")}`;
+    out.push(text3);
+    if (text3 === end) break;
     month += 1;
     if (month > 12) {
       month = 1;
@@ -59623,7 +60108,7 @@ router18.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS3
 router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const studentId = String(req.params.studentId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const monthlyFee = Math.round(Number(body.monthlyFee));
   const discountPercent = Math.round(Number(body.discountPercent ?? 0));
   const startMonth = str3(body.startMonth, 7);
@@ -59647,7 +60132,7 @@ router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticated
 });
 router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const studentId = str3(body.studentId, 40);
   const amount = Math.round(Number(body.amount));
   const month = str3(body.month, 7);
@@ -59684,7 +60169,7 @@ router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(..
 router18.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const paymentId = String(req.params.paymentId ?? "");
-  const reason = str3(isRecord14(req.body) ? req.body.reason : "", 300);
+  const reason = str3(isRecord15(req.body) ? req.body.reason : "", 300);
   if (!isValidUuid(schoolId) || !isValidUuid(paymentId) || reason.length < 3) {
     res.status(400).json({ error: "Write why the payment is cancelled." });
     return;
@@ -59765,7 +60250,7 @@ router18.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
 });
 router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const classId = str3(body.classId, 40);
   const date2 = str3(body.date, 10);
   const period = Number(body.period);
@@ -59800,7 +60285,7 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   const [slot] = await db.select({ teacherId: timetableSlotsTable.teacherId, subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(and(eq(timetableSlotsTable.classId, classId), eq(timetableSlotsTable.weekday, weekday), eq(timetableSlotsTable.period, period))).limit(1);
   const pupils = await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student")));
   const parents = pupils.length ? await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, pupils.map((item) => item.id))) : [];
-  const text2 = kind === "cancelled" ? "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : kind === "room" ? `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}` : "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F";
+  const text3 = kind === "cancelled" ? "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : kind === "room" ? `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}` : "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F";
   const day2 = date2.split("-").reverse().join(".");
   const what = `${day2}, ${period}-\u0439 \u0443\u0440\u043E\u043A${slot?.subject ? ` (${slot.subject})` : ""}`;
   const note = values.note ? `. ${values.note}` : "";
@@ -59808,7 +60293,7 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
     [...pupils.map((item) => item.id), ...parents.map((item) => item.id), ...slot?.teacherId && slot.teacherId !== teacherId ? [slot.teacherId] : []],
     "lessons",
     `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F \xB7 ${klass.name}`,
-    `${what}: ${text2}${note}`,
+    `${what}: ${text3}${note}`,
     "/schedule",
     { telegram: true }
   );

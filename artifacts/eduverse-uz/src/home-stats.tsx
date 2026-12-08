@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { customFetch } from '@workspace/api-client-react';
-import { AlertTriangle, Ban, CalendarCheck2, ClipboardCheck, GraduationCap, NotebookPen, Users } from 'lucide-react';
+import { Ban, CalendarCheck2, ClipboardCheck, GraduationCap, NotebookPen, Users } from 'lucide-react';
 import type { AppLanguage } from './localization';
 
 /**
  * A short row of numbers at the top of the overview, different for every role:
  * pupil — average mark, attendance, missed lessons; parent — the child's week;
- * teacher — work to check, pupils, average; director — attendance, average, work to check, pupils to watch.
+ * teacher — work to check, pupils, average; director — attendance, absent today, average, work to check.
  * Each number opens the page where it comes from. Nothing is shown until the numbers arrive.
  */
 const t = (language: AppLanguage, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
@@ -72,7 +72,6 @@ async function schoolTiles(language: AppLanguage, schoolId: string): Promise<Til
     { icon: <Ban size={16} />, label: t(language, 'Bugun yo‘q', 'Сегодня отсутствуют', 'Absent today'), value: String(totals.absentToday), path: '/attendance' },
     { icon: <GraduationCap size={16} />, label: t(language, 'O‘rtacha baho', 'Средняя оценка', 'Average mark'), value: totals.average !== null ? totals.average.toFixed(1) : '—', path: '/analytics' },
     { icon: <ClipboardCheck size={16} />, label: t(language, 'Tekshirilmagan ishlar', 'Не проверено работ', 'Unchecked work'), value: String(totals.unchecked), tone: totals.unchecked > 20 ? 'warn' : '', path: '/analytics' },
-    { icon: <AlertTriangle size={16} />, label: t(language, 'E’tibor kerak', 'Требуют внимания', 'Need attention'), value: String(totals.needAttention), tone: totals.needAttention ? 'bad' : 'good', path: '/analytics' },
   ];
 }
 

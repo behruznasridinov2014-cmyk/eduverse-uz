@@ -3,7 +3,7 @@ import './lesson-stages.css';
 import { createPortal } from 'react-dom';
 import { BellRing, Brain, Check, ChevronLeft, ChevronRight, Lightbulb, MessageCircleQuestion, Play, Presentation, RotateCcw, X } from 'lucide-react';
 import type { Language } from './school-data';
-import { COURSE, type CourseTopic } from './course-data';
+import { allCourseBooks, type CourseTopic } from './course-data';
 import { glossary, sentences } from './lesson-engine';
 import { LensRow, useSwipeTabs } from './glass-nav';
 import { Modal } from './ui/modal';
@@ -217,7 +217,7 @@ export function RepeatToday({ language }: { language: Language }) {
   const [open, setOpen] = useState<CourseTopic | null>(null);
   const due = list.filter((item) => item.due <= todayIso());
   if (!due.length) return null;
-  const topicOf = (key: string) => COURSE.flatMap((book) => book.topics).find((item) => item.key === key) ?? null;
+  const topicOf = (key: string) => allCourseBooks().flatMap((book) => book.topics).find((item) => item.key === key) ?? null;
   function done(key: string) { const next = list.filter((item) => item.key !== key); writeReminders(next); setList(next); setOpen(null); }
   return (
     <section className="panel repeat-today">

@@ -5,28 +5,30 @@ import type { Language } from './school-data';
 
 /*
  * «Подключение школы» — one path, the same for everybody:
- *   EDUVERSE: school + director  →  director: teachers → classes with a class teacher →
- *   pupils in the classes → a teacher for every subject → timetable  →  class teacher: parents.
+ *   EDUVERSE: school + director  →  director: classes → pupils → class teacher →
+ *   a teacher for every subject → timetable → books  →  class teacher: parents.
  * Every step shows from real numbers whether it is done; the first open step is the next one.
  * The director's steps open the right page; the owner only watches (the school does it itself).
  */
 
-type PathData = { teachers: number; classes: number; withHomeroom: number; pupils: number; withSubjects: number; slots: number; pupilsWithParent: number };
-export type PathTarget = 'add' | 'classes' | 'people' | 'schedule';
+type PathData = { teachers: number; classes: number; withHomeroom: number; pupils: number; withSubjects: number; slots: number; pupilsWithParent: number; books?: number };
+export type PathTarget = 'add' | 'classes' | 'people' | 'schedule' | 'books';
 
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
 
-type Step = { who: string; title: string; hint: string; done: boolean; target?: PathTarget; count?: string };
+type Step = { who: string; title: string; hint: string; done: boolean; target?: PathTarget; count?: string; optional?: boolean };
 
+/* The owner's order (8 Dec 2026): classes (7-Б, 7-Е) → pupils of a class → class teacher → subjects → timetable → books → parents. */
 function stepsOf(data: PathData, language: Language): Step[] {
   const school = t(language, 'Direktor', 'Директор', 'Director');
   return [
     { who: 'EDUVERSE', title: t(language, 'Maktab va direktor', 'Школа и директор', 'School and director'), hint: t(language, 'EDUVERSE yaratadi va direktorga login beradi.', 'Создаёт EDUVERSE и отдаёт директору логин.', 'EDUVERSE creates them and gives the director a login.'), done: true },
-    { who: school, title: t(language, 'O‘qituvchilarni qo‘shing', 'Добавьте учителей', 'Add teachers'), hint: t(language, 'F.I.Sh. va fanlari. Excel ro‘yxatidan ham bo‘ladi.', 'ФИО и предметы. Можно списком из Excel.', 'Name and subjects. A list from Excel works too.'), done: data.teachers > 0, target: 'add', count: String(data.teachers) },
-    { who: school, title: t(language, 'Sinflar va sinf rahbarlari', 'Классы и классные руководители', 'Classes and class teachers'), hint: t(language, 'Sinf, o‘qitish tili va sinf rahbari.', 'Класс, язык обучения и классный руководитель.', 'Class, teaching language and class teacher.'), done: data.classes > 0 && data.withHomeroom >= data.classes, target: 'classes', count: data.classes ? `${data.withHomeroom}/${data.classes}` : '0' },
-    { who: school, title: t(language, 'O‘quvchilar sinflarda', 'Ученики в классах', 'Pupils in classes'), hint: t(language, 'Ro‘yxatni qo‘shing va loginlarni chop eting.', 'Добавьте список и распечатайте логины.', 'Add the list and print the logins.'), done: data.pupils > 0, target: 'classes', count: String(data.pupils) },
-    { who: school, title: t(language, 'Har bir fanga o‘qituvchi', 'Учитель на каждый предмет', 'A teacher for every subject'), hint: t(language, 'Sinfda qaysi fanni kim o‘qitadi.', 'Кто ведёт какой предмет в классе.', 'Who teaches which subject in the class.'), done: data.classes > 0 && data.withSubjects >= data.classes, target: 'classes', count: data.classes ? `${data.withSubjects}/${data.classes}` : '0' },
+    { who: school, title: t(language, 'Sinflar', 'Классы', 'Classes'), hint: t(language, 'Masalan 7-B, 7-E — bir nechtasi birdan.', 'Например 7-Б, 7-Е — можно сразу несколько.', 'e.g. 7-B, 7-E — several at once.'), done: data.classes > 0, target: 'classes', count: String(data.classes) },
+    { who: school, title: t(language, 'O‘quvchilar ro‘yxati', 'Списки учеников', 'Pupil lists'), hint: t(language, 'Sinfni tanlab ro‘yxatni qo‘ying — loginlar o‘zi chiqadi.', 'Выберите класс и вставьте список — логины появятся сами.', 'Pick a class and paste the list; logins appear by themselves.'), done: data.pupils > 0, target: 'classes', count: String(data.pupils) },
+    { who: school, title: t(language, 'Sinf rahbarlari', 'Классные руководители', 'Class teachers'), hint: t(language, 'Har sinfga kurator. Ro‘yxatda yo‘q bo‘lsa — shu yerda qo‘shasiz.', 'Куратор для каждого класса. Нет в списке — добавите прямо там.', 'A curator for each class; add a missing teacher right there.'), done: data.classes > 0 && data.withHomeroom >= data.classes, target: 'classes', count: data.classes ? `${data.withHomeroom}/${data.classes}` : '0' },
+    { who: school, title: t(language, 'Fan o‘qituvchilari', 'Учителя по предметам', 'Subject teachers'), hint: t(language, 'Sinfda qaysi fanni kim o‘qitadi.', 'Кто ведёт какой предмет в классе.', 'Who teaches which subject in the class.'), done: data.classes > 0 && data.withSubjects >= data.classes, target: 'classes', count: data.classes ? `${data.withSubjects}/${data.classes}` : '0' },
     { who: school, title: t(language, 'Dars jadvali', 'Расписание', 'Timetable'), hint: t(language, 'Shundan keyin o‘qituvchi va o‘quvchilar darslarini ko‘radi.', 'После этого учителя и ученики видят свои уроки.', 'Then teachers and pupils see their lessons.'), done: data.slots > 0, target: 'schedule' },
+    { who: school, title: t(language, 'Maktab darsliklari', 'Учебники школы', 'School textbooks'), hint: t(language, 'PDF yoki havola — hamma «Darsliklar»da ko‘radi. Ixtiyoriy.', 'PDF или ссылка — все увидят в «Учебниках». По желанию.', 'PDF or link — everyone sees it in Textbooks. Optional.'), done: (data.books ?? 0) > 0, target: 'books', count: String(data.books ?? 0), optional: true },
     { who: t(language, 'Sinf rahbari', 'Классный руководитель', 'Class teacher'), title: t(language, 'Ota-onalarni ulash', 'Подключить родителей', 'Connect the parents'), hint: t(language, '«Mening sinfim»da ota-onani qo‘shadi va login beradi.', 'В «Мой класс» добавляет родителей и выдаёт им логины.', 'Adds parents in «My class» and gives them logins.'), done: data.pupils > 0 && data.pupilsWithParent >= data.pupils, target: 'people', count: data.pupils ? `${data.pupilsWithParent}/${data.pupils}` : undefined },
   ];
 }
@@ -43,8 +45,9 @@ export function SchoolSetupPath({ schoolId, language, onOpen, hideWhenDone = fal
   if (!data) return null;
   const steps = stepsOf(data, language);
   const done = steps.filter((step) => step.done).length;
-  if (hideWhenDone && done === steps.length) return null;
-  const next = steps.findIndex((step) => !step.done);
+  // Optional steps (books) do not keep the card on the director's home page.
+  if (hideWhenDone && steps.every((step) => step.done || step.optional)) return null;
+  const next = steps.findIndex((step) => !step.done && !step.optional);
   return (
     <section className="panel home-guide school-path" aria-label={t(language, 'Maktabni ulash', 'Подключение школы', 'Setting up the school')}>
       <div className="home-guide-head">
