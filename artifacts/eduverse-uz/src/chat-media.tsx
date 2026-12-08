@@ -77,7 +77,7 @@ export function VideoNote({ id, duration, language }: { id: string; duration: nu
   }
   useEffect(() => { if (src && playing) void video.current?.play().catch(() => setPlaying(false)); }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <button type="button" className={`chat-video ${playing ? 'is-playing' : ''}`} onClick={() => void toggle()} aria-label={t(language, 'Videoxabar', 'Видеосообщение', 'Video message')}>
+    <button type="button" className={`chat-video ${playing ? 'is-playing' : ''}`} onClick={() => void toggle()} aria-label={t(language, 'Videoxabarni ko‘rish', 'Смотреть видеосообщение', 'Play the video message')}>
       {src ? <video ref={video} src={src} playsInline onEnded={() => setPlaying(false)} /> : <span className="chat-video-cover"><Video size={26} /></span>}
       {!playing && <span className="chat-video-play"><Play size={20} /></span>}
       <small>{clock(duration)}</small>
