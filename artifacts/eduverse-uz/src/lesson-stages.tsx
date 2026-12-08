@@ -1007,10 +1007,10 @@ function ResultsStage(props: StageProps & {
 /* ------------------------------------------------------------------ */
 /* 7. Homework and personal learning                                    */
 /* ------------------------------------------------------------------ */
-const SUBJECT_RU: Record<CourseBook['subject'], string> = { physics: 'Физика', chemistry: 'Химия', biology: 'Биология', math: 'Математика' };
+const SUBJECT_RU: Record<CourseBook['subject'], string> = { physics: 'Физика', chemistry: 'Химия', biology: 'Биология', math: 'Математика', other: '' };
 async function giveHomework(classId: string, topic: CourseTopic, book: CourseBook, text: string) {
   const due = new Date(); due.setDate(due.getDate() + 1); due.setHours(23, 59, 0, 0);
-  await createAssignment(classId, { title: `§${topic.code} ${topic.title}`.slice(0, 160), subject: SUBJECT_RU[book.subject], description: text.slice(0, 4000), topicId: `course:${topic.key}`, topicTitle: `§${topic.code} ${topic.title}`.slice(0, 180), dueAt: due.toISOString() });
+  await createAssignment(classId, { title: `§${topic.code} ${topic.title}`.slice(0, 160), subject: book.school?.subject || SUBJECT_RU[book.subject], description: text.slice(0, 4000), topicId: `course:${topic.key}`, topicTitle: `§${topic.code} ${topic.title}`.slice(0, 180), dueAt: due.toISOString() });
 }
 
 function HomeworkStage({ topic, book, language, save, content, user, school, classId, isTeacher, stages, onOpen, ask }: StageProps & {

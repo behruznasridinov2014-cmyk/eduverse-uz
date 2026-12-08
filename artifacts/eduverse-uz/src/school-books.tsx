@@ -6,6 +6,7 @@ import { Select } from './ui/select';
 import { TEACHER_SUBJECTS } from './ui/config';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
+import { PlanButton, PlanView, usePlans } from './book-plan';
 
 const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -173,6 +174,18 @@ const subjectName = (language: Language, value: string) => {
 export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: string | undefined; language: Language; manage?: boolean }) {
   const { books, canManage, reload } = useSchoolBooks(schoolId);
   const [open, setOpen] = useState<SchoolBook | null>(null);
+  const { plans, canBuild, reload: reloadPlans } = usePlans(schoolId);
+  const [planOf, setPlanOf] = useState<string | null>(null);
+  // «Open in textbook» from a lesson: open that book on the topic's page.
+  useEffect(() => {
+    if (!books) return;
+    let wanted: { bookId?: string; page?: number } | null = null;
+    try { wanted = JSON.parse(localStorage.getItem('eduverse:open-school-book') ?? 'null'); localStorage.removeItem('eduverse:open-school-book'); } catch { /* private mode */ }
+    const book = wanted?.bookId ? books.find((item) => item.id === wanted!.bookId && item.status === 'ready' && item.kind === 'file') : undefined;
+    if (!book) return;
+    try { if (wanted?.page) localStorage.setItem(`eduverse:pdf-page:/school-books/${book.id}.pdf`, String(wanted.page)); } catch { /* private mode */ }
+    setOpen(book);
+  }, [books]);
   if (!schoolId || books === null) return manage ? <LoadingBlock language={language} /> : null;
   const editable = manage && canManage;
   if (!editable && books.length === 0) return null;
@@ -185,6 +198,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
     <section className="school-books">
       {editable && <AddBook schoolId={schoolId} language={language} onAdded={() => void reload()} />}
       <h2 className="home-section-title">{t(language, 'Maktab darsliklari', 'Учебники школы', 'School textbooks')} <span className="tag">{books.filter((book) => book.status === 'ready').length}</span></h2>
+      {planOf && plans.find((plan) => plan.bookId === planOf) && <PlanView schoolId={schoolId} plan={plans.find((plan) => plan.bookId === planOf)!} manage={editable} language={language} onClose={() => setPlanOf(null)} onChanged={() => void reloadPlans()} />}
       {open && <BookReader schoolId={schoolId} book={open} language={language} onClose={() => setOpen(null)} />}
       {books.length === 0
         ? <p className="muted">{t(language, 'Hali kitob yo‘q. Yuqorida qo‘shing — o‘qituvchilar, o‘quvchilar va ota-onalar «Darsliklar» bo‘limida ko‘radi.', 'Книг пока нет. Добавьте выше — учителя, ученики и родители увидят их в «Учебниках».', 'No books yet. Add one above: teachers, pupils and parents see them in «Textbooks».')}</p>
@@ -203,6 +217,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
                   : <button type="button" className="btn small primary" onClick={() => setOpen(book)}><BookOpen size={14} /> {t(language, 'Ochish', 'Открыть', 'Open')}</button>)}
                 {editable && <button type="button" className="btn small" onClick={() => void remove(book)} aria-label={t(language, 'O‘chirish', 'Удалить', 'Delete')}><Trash2 size={14} /></button>}
               </div>
+              {book.kind === 'file' && book.status === 'ready' && <div className="school-book-plan"><PlanButton schoolId={schoolId} bookId={book.id} plan={plans.find((plan) => plan.bookId === book.id)} canBuild={canBuild} manage={editable} language={language} onOpen={() => { setPlanOf(book.id); setTimeout(() => document.querySelector('.book-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} onChanged={() => void reloadPlans()} /></div>}
             </article>
           ))}
         </div>}

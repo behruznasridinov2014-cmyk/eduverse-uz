@@ -2,7 +2,7 @@ import { PracticeTest } from './practice-test';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { Check, RefreshCw, Sparkles, Trophy, X } from 'lucide-react';
-import { COURSE, SUBJECT_LABEL, type CourseBook, type CourseTopic } from './course-data';
+import { COURSE, SUBJECT_LABEL, allCourseBooks, type CourseBook, type CourseTopic } from './course-data';
 import { bookForLesson, statusOf, topicForLesson, useLessonCourses, useToday, type TodayLesson } from './today';
 import type { Language, SchoolData } from './school-data';
 import { Protected } from './ui/protect';
@@ -129,11 +129,11 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
       if (isToday && statusOf(lesson, now) === 'upcoming') return;
       const until = Date.parse(lesson.endsAt) + 24 * 3600000;
       if (!isToday && until < now) return;
-      const id = `${day}:${book.subject}`;
+      const id = `${day}:${(book.school?.subject ?? book.subject)}`;
       if (out.some((test) => test.id === id)) return;
       const topic = topicForLesson(lesson, courses[lesson.classId], day);
       if (!topic) return;
-      out.push({ id, day, subject: book.subject, classId: lesson.classId, book, topic, until, isToday });
+      out.push({ id, day, subject: (book.school?.subject ?? book.subject), classId: lesson.classId, book, topic, until, isToday });
     };
     for (const lesson of data.lessons) add(lesson, data.date, true);
     for (const lesson of data.prev?.lessons ?? []) add(lesson, data.prev!.date, false);
@@ -143,9 +143,9 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
       const covered = new Set((courses[anyLesson.classId]?.progress ?? []).map((item) => item.topicKey));
       const todaySubjects = new Set(data.lessons.map((lesson) => lesson.subject));
       const until = Date.parse(`${data.date}T23:59:59+05:00`);
-      for (const book of COURSE.filter((item) => item.grade === anyLesson.grade)) {
-        const id = `${data.date}:${book.subject}`;
-        if (todaySubjects.has(book.subject) || out.some((test) => test.id === id)) continue;
+      for (const book of allCourseBooks().filter((item) => item.grade === anyLesson.grade)) {
+        const id = `${data.date}:${(book.school?.subject ?? book.subject)}`;
+        if (todaySubjects.has((book.school?.subject ?? book.subject)) || out.some((test) => test.id === id)) continue;
         const last = book.topics.reduce((index, item, i) => (covered.has(item.key) ? i : index), -1);
         if (last < 0) continue;
         out.push({ id, day: data.date, subject: book.subject, classId: anyLesson.classId, book, topic: book.topics[last]!, until, isToday: true, review: true });

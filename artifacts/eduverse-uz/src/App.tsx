@@ -42,6 +42,7 @@ import { NotificationsBell, StatsSection } from './account';
 import { AnnouncementsPanel, AttendanceSummary, GradeJournal } from './extras';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { useSchoolData, type SchoolData } from './school-data';
+import { useSchoolCourse } from './school-course';
 import {
   SchoolScopeSummary,
   ServerAdminSchoolsPanel,
@@ -110,6 +111,8 @@ function App(){
   const [mobileOpen,setMobileOpen]=useState(false);
   const [theme,setTheme]=useTheme();
   const school=useSchoolData(auth.user,auth.status);
+  // The school's own textbooks with topics prepared from the PDF: loaded once, used by lessons, 3D and tests.
+  useSchoolCourse(auth.user?school.memberships[0]?.schoolId:undefined);
   // Hooks stay above every early return (sign-in pages, loading states).
   const mustChangePassword=useMustChangePassword(auth.user?.id??null);
   useEffect(()=>{

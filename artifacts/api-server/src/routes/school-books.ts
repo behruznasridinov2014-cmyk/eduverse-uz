@@ -1,10 +1,12 @@
 import { and, asc, count, eq } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
-import { db, schoolBookPartsTable, schoolBooksTable, schoolMembersTable, type AccountRole } from "@workspace/db";
+import { db, schoolBookPartsTable, schoolBookPlansTable, schoolBooksTable, schoolMembersTable, type AccountRole } from "@workspace/db";
 import { requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { isBookPart, readBookUrl } from "../lib/school-books";
+import { countPdfPages, fillTopic, outlinePrompt, parseJson, placeByQuarters, readOutline, topicsPrompt, type PlanTopic } from "../lib/book-plan";
+import { askAboutPdf, bookReaderReady, uploadPdf } from "../lib/book-reader";
 
 /**
  * The school's own textbooks. The director or deputy adds a book (a link to a PDF, or a PDF file
@@ -122,6 +124,156 @@ router.delete("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("scho
   if (!canManage(await memberRole(viewer, schoolId))) { res.status(403).json({ error: "Only the director or deputy removes books." }); return; }
   await db.delete(schoolBooksTable).where(eq(schoolBooksTable.id, book.id));
   await writeAudit(schoolId, viewer.id, "book:remove", null, { title: book.title });
+  res.json({ ok: true });
+});
+
+/* -------------------------------------------------------------------------- */
+/* Lesson plan from the book: the platform reads the PDF and prepares topics.   */
+/* -------------------------------------------------------------------------- */
+
+// Each request must end within the hosting limit (60 s), so a step does little: give the PDF, or
+// read the contents, or prepare three topics.
+const TOPICS_PER_STEP = 3;
+const running = new Set<string>();
+type Plan = typeof schoolBookPlansTable.$inferSelect;
+
+router.get("/schools/:schoolId/book-plans", requireAuthenticatedRole(...everyRole), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) { res.status(400).json({ error: "Invalid school." }); return; }
+  if (!(await memberRole(viewerOf(res), schoolId))) { res.status(403).json({ error: "You are not in this school." }); return; }
+  const rows = await db.select({
+    bookId: schoolBookPlansTable.bookId, status: schoolBookPlansTable.status, lessonsPerWeek: schoolBookPlansTable.lessonsPerWeek,
+    pages: schoolBookPlansTable.pages, topics: schoolBookPlansTable.topics, error: schoolBookPlansTable.error, updatedAt: schoolBookPlansTable.updatedAt,
+    title: schoolBooksTable.title, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade, language: schoolBooksTable.language, parts: schoolBooksTable.parts,
+  }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId))
+    .where(eq(schoolBookPlansTable.schoolId, schoolId));
+  res.json({ canBuild: bookReaderReady(), plans: rows });
+});
+
+async function managerBook(req: { params: Record<string, unknown> }, res: Response) {
+  const schoolId = String(req.params.schoolId);
+  const book = await bookOf(schoolId, String(req.params.bookId));
+  if (!book) { res.status(404).json({ error: "Book not found." }); return null; }
+  if (!canManage(await memberRole(viewerOf(res), schoolId))) { res.status(403).json({ error: "Only the director or deputy prepares lessons from a book." }); return null; }
+  return book;
+}
+
+/** Starts (or starts again) the plan of a book. The page then calls «step» until it is ready. */
+router.post("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  if (book.kind !== "file" || book.status !== "ready") { res.status(400).json({ error: "Lessons are prepared from a PDF file that is fully sent." }); return; }
+  if (!bookReaderReady()) { res.status(503).json({ error: "Reading books is not switched on yet." }); return; }
+  const perWeek = Math.min(10, Math.max(1, Math.round(Number(isRecord(req.body) ? req.body.lessonsPerWeek : 2)) || 2));
+  const viewer = viewerOf(res);
+  const fresh = { status: "outline", lessonsPerWeek: perWeek, topics: [], error: null, createdBy: viewer.id, updatedAt: new Date() };
+  await db.insert(schoolBookPlansTable).values({ bookId: book.id, schoolId: book.schoolId, ...fresh })
+    .onConflictDoUpdate({ target: schoolBookPlansTable.bookId, set: fresh });
+  await writeAudit(book.schoolId, viewer.id, "book:plan", null, { title: book.title });
+  res.status(201).json({ status: "outline", done: 0, total: 0 });
+});
+
+/** Gives the PDF to the reader when it has no fresh copy. */
+const fileIsFresh = (plan: Plan) => Boolean(plan.fileUri && plan.fileUntil && plan.fileUntil.getTime() > Date.now() + 10 * 60 * 1000);
+async function ensureFile(plan: Plan, book: typeof schoolBooksTable.$inferSelect): Promise<string | null> {
+  if (fileIsFresh(plan)) return plan.fileUri;
+  const parts = await db.select({ data: schoolBookPartsTable.data }).from(schoolBookPartsTable)
+    .where(eq(schoolBookPartsTable.bookId, book.id)).orderBy(asc(schoolBookPartsTable.position));
+  if (parts.length < book.parts) return null;
+  const pdf = Buffer.concat(parts.map((part) => Buffer.from(part.data, "base64")));
+  const stored = await uploadPdf(pdf, `${book.title}.pdf`);
+  if (!stored) return null;
+  await db.update(schoolBookPlansTable).set({ fileUri: stored.uri, fileUntil: stored.until, pages: countPdfPages(pdf) || plan.pages }).where(eq(schoolBookPlansTable.id, plan.id));
+  plan.fileUri = stored.uri; plan.fileUntil = stored.until; plan.pages = countPdfPages(pdf) || plan.pages;
+  return stored.uri;
+}
+
+async function ask(plan: Plan, book: typeof schoolBooksTable.$inferSelect, prompt: string, maxTokens: number): Promise<string | null> {
+  let uri = await ensureFile(plan, book);
+  if (!uri) return null;
+  let answer = await askAboutPdf(uri, prompt, maxTokens);
+  if (answer.expired) {
+    plan.fileUntil = null;
+    uri = await ensureFile(plan, book);
+    if (!uri) return null;
+    answer = await askAboutPdf(uri, prompt, maxTokens);
+  }
+  return answer.text;
+}
+
+const progressOf = (topics: PlanTopic[]) => ({ done: topics.filter((item) => item.ready).length, total: topics.length });
+
+/** One short step: first the table of contents, then a few topics at a time. */
+router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  const [plan] = await db.select().from(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id)).limit(1);
+  if (!plan) { res.status(404).json({ error: "Start preparing the lessons first." }); return; }
+  if (plan.status === "ready") { res.json({ status: "ready", ...progressOf(plan.topics as PlanTopic[]) }); return; }
+  if (running.has(book.id)) { res.status(409).json({ error: "The book is being read now. Wait a little." }); return; }
+  running.add(book.id);
+  try {
+    if (!fileIsFresh(plan)) {
+      // Giving a big PDF takes a while: it is a step of its own.
+      if (!(await ensureFile(plan, book))) { res.status(502).json({ error: "The book could not be read now. Try again in a minute." }); return; }
+      res.json({ status: plan.status === "failed" && (plan.topics as PlanTopic[]).length === 0 ? "outline" : plan.status, ...progressOf(plan.topics as PlanTopic[]) });
+      return;
+    }
+    if (plan.status === "outline" || (plan.status === "failed" && (plan.topics as PlanTopic[]).length === 0)) {
+      const raw = await ask(plan, book, outlinePrompt(book), 24000);
+      const topics = placeByQuarters(readOutline(parseJson(raw), book.id, plan.pages), plan.lessonsPerWeek);
+      if (topics.length === 0) {
+        await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
+        return;
+      }
+      await db.update(schoolBookPlansTable).set({ status: "topics", topics, error: null, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+      res.json({ status: "topics", ...progressOf(topics) });
+      return;
+    }
+    const topics = plan.topics as Array<PlanTopic & { tried?: boolean }>;
+    const batch = topics.filter((item) => !item.ready).slice(0, TOPICS_PER_STEP);
+    if (batch.length) {
+      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 30000));
+      const answers = isRecord(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
+      let filled = 0;
+      for (const topic of batch) {
+        const answer = answers.find((item) => isRecord(item) && Number(item.n) === topic.n);
+        if (fillTopic(topic, answer)) { filled += 1; delete topic.tried; continue; }
+        // A topic that came back empty twice stays with its title only: the plan goes on.
+        if (topic.tried) { topic.ready = true; delete topic.tried; } else topic.tried = true;
+      }
+      if (filled === 0 && answers.length === 0) {
+        await db.update(schoolBookPlansTable).set({ topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        return;
+      }
+    }
+    const status = topics.every((item) => item.ready) ? "ready" : "topics";
+    await db.update(schoolBookPlansTable).set({ status, topics, error: null, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+    res.json({ status, ...progressOf(topics) });
+  } finally {
+    running.delete(book.id);
+  }
+});
+
+/** Lessons a week changed: the topics are placed by quarters again. */
+router.put("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  const [plan] = await db.select().from(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id)).limit(1);
+  if (!plan) { res.status(404).json({ error: "No plan yet." }); return; }
+  const perWeek = Math.round(Number(isRecord(req.body) ? req.body.lessonsPerWeek : NaN));
+  if (!Number.isInteger(perWeek) || perWeek < 1 || perWeek > 10) { res.status(400).json({ error: "Lessons a week: from 1 to 10." }); return; }
+  const topics = placeByQuarters(plan.topics as PlanTopic[], perWeek);
+  await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  res.json({ lessonsPerWeek: perWeek, topics });
+});
+
+router.delete("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  await db.delete(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id));
   res.json({ ok: true });
 });
 

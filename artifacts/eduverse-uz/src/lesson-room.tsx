@@ -50,7 +50,7 @@ import {
 import { TopicModels } from './topic-library';
 import { LessonBoard, type BoardStroke } from './lesson-board';
 import { CourseScene3D, TopicBookPages } from './course';
-import { COURSE, courseTopicByKey } from './course-data';
+import { allCourseBooks, courseTopicByKey } from './course-data';
 import { useLessonPlanTopics } from './today';
 import { loadServerIceServers, useLessonMesh } from './lesson-mesh';
 import type { Language } from './school-data';
@@ -291,7 +291,7 @@ export function LessonRoomPage({
                 <label htmlFor="host-topic">{copy.chooseTopic}</label>
                 <Select id="host-topic" value={selectedTopicId} onChange={(event) => setSelectedTopicId(event.target.value)}>
                   <option value="">{copy.noTopic}</option>
-                  {plan ? planOptions(plan, selectedTopicId) : COURSE.map((book) => (
+                  {plan ? planOptions(plan, selectedTopicId) : allCourseBooks().map((book) => (
                     <optgroup key={book.id} label={book.title}>
                       {book.topics.map((item) => <option key={item.key} value={`course:${item.key}`}>§{item.code} {item.title}</option>)}
                     </optgroup>
@@ -858,7 +858,7 @@ function RoomView({
                   <label htmlFor="room-topic">{copy.chooseTopic}</label>
                   <Select id="room-topic" value={topic?.id ?? (courseKey ? `course:${courseKey}` : '')} onChange={(event) => void changeTopic(event.target.value)}>
                     <option value="">{copy.noTopic}</option>
-                    {plan ? planOptions(plan, topic?.id ?? (courseKey ? `course:${courseKey}` : '')) : COURSE.map((book) => (
+                    {plan ? planOptions(plan, topic?.id ?? (courseKey ? `course:${courseKey}` : '')) : allCourseBooks().map((book) => (
                       <optgroup key={book.id} label={book.title}>
                         {book.topics.map((item) => <option key={item.key} value={`course:${item.key}`}>§{item.code} {item.title}</option>)}
                       </optgroup>

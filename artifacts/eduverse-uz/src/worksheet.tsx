@@ -3,7 +3,7 @@ import { DateField } from './ui/date-field';
 import { Select } from './ui/select';
 import { createAssignment } from '@workspace/api-client-react';
 import { ClipboardList, Send, Sparkles } from 'lucide-react';
-import { COURSE } from './course-data';
+import { allCourseBooks } from './course-data';
 import type { Language, SchoolData } from './school-data';
 import { friendlyError } from './errors';
 import { dayLabel, lessonSubjectName, topicForLesson, upcomingTopics, useLessonCourses, useToday, bookForLesson } from './today';
@@ -22,6 +22,7 @@ const SUBJECT_EN: Record<string, string> = { physics: 'Physics', chemistry: 'Che
 type Picked = { id: string; topic: string; q: string; a: string };
 
 export function WorksheetBuilder({ school, language }: { school: SchoolData; language: Language }) {
+  const COURSE = allCourseBooks();
   const teachClasses = school.classes;
   const [classId, setClassId] = useState(teachClasses[0]?.id ?? '');
   const [bookId, setBookId] = useState(COURSE[0]?.id ?? '');
@@ -80,7 +81,7 @@ export function WorksheetBuilder({ school, language }: { school: SchoolData; lan
       const description = picked.map((item, index) => `${index + 1}. ${item.q}`).join('\n\n');
       await createAssignment(classId, {
         title: name.slice(0, 160),
-        subject: language === 'English' ? SUBJECT_EN[book.subject] : SUBJECT_RU[book.subject],
+        subject: book.school?.subject ?? (language === 'English' ? SUBJECT_EN[book.subject] : SUBJECT_RU[book.subject]),
         description,
         dueAt: due ? new Date(`${due}T20:00:00`).toISOString() : null,
         ...(slots && slot ? { topicId: `course:${slot.topic.key}`, topicTitle: `§${slot.topic.code} ${slot.topic.title}` } : {}),

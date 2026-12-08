@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { customFetch } from '@workspace/api-client-react';
 import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, CalendarCheck2, Clock3, DoorOpen, MonitorPlay, Sparkles, UserRound } from 'lucide-react';
 import { COURSE, SUBJECT_LABEL, type CourseBook, type CourseTopic } from './course-data';
+import { schoolBookFor } from './school-course';
 import type { Language } from './school-data';
 import { subjectLabel } from './ui/config';
 import { LoadingBlock } from './ui/loading';
@@ -52,7 +53,8 @@ export function lessonSubjectName(subject: string, language: Language): string {
 }
 
 export function bookForLesson(lesson: Pick<TodayLesson, 'subject' | 'grade'>): CourseBook | undefined {
-  return COURSE.find((book) => book.subject === lesson.subject && book.grade === lesson.grade)
+  // A book the school uploaded itself (and the platform prepared) comes first.
+  return schoolBookFor(lesson.subject, lesson.grade) ?? COURSE.find((book) => book.subject === lesson.subject && book.grade === lesson.grade)
     ?? COURSE.find((book) => book.subject === lesson.subject);
 }
 
