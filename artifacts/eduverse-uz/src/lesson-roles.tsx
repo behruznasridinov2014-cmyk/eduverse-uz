@@ -268,26 +268,28 @@ export function TeacherExplain({ topic, language, bookText }: { topic: CourseTop
     <div className="teach-explain">
       <section className="role-card teach teach-explain-main">
         <div className="role-card-head static"><Presentation size={17} /> <b>{t(language, 'Mavzuni sinfga tushuntiring', 'Объясните тему классу', 'Explain the topic to the class')}</b></div>
-        <p className="muted">{t(language,
-          'O‘quvchilar bu bosqichda sizni tinglaydi. Mavzuni ekranga chiqaring — keyin 3D ga o‘ting. «Sinf bilan birga» yoqilgan bo‘lsa, o‘quvchilar 3D va testni siz ochganingizda ko‘radi.',
-          'Ученики на этом шаге слушают вас. Выведите тему на экран — потом переходите к 3D. Если включено «Урок вместе с классом», ученики увидят 3D и тест, когда вы их откроете.',
-          'On this step the pupils listen to you. Put the topic on the screen, then go on to the 3D. With «Together with the class» on, pupils get the 3D and the test when you open them.')}</p>
+        <p className="muted">{t(language, 'O‘quvchilar sizni tinglaydi.', 'Ученики слушают вас.', 'The pupils listen to you.')}</p>
         <button type="button" className="btn primary role-play" onClick={() => setShowing(true)}><Play size={16} /> {t(language, `Ekranda ko‘rsatish · ${slides.length} slayd`, `Показать на экране · ${slides.length} слайдов`, `Show on the screen · ${slides.length} slides`)}</button>
       </section>
-      {(topic.hook || say.length > 0) && (
+      {(topic.hook || say.length > 0 || terms.length > 0) && (
+        <details className="ls-more-box teach-hints">
+          <summary className="btn small">{t(language, 'Nima deyish va doskaga yozish', 'Что сказать и что написать на доске', 'What to say and write on the board')}</summary>
+          {(topic.hook || say.length > 0) && (
         <section className="role-card teach">
           <div className="role-card-head static"><MessageCircleQuestion size={17} /> <b>{t(language, 'Nima deyish kerak', 'Что сказать классу', 'What to say')}</b></div>
           <ol className="explain3d-steps">
-            {topic.hook && <li><span className="explain3d-num">?</span><div><b>{t(language, 'Savol bilan boshlang', 'Начните с вопроса', 'Start with a question')}</b><p>{topic.hook}</p></div></li>}
-            {say.map((line, index) => <li key={index}><span className="explain3d-num">{index + 1}</span><div><p>{line}</p></div></li>)}
+                {topic.hook && <li><span className="explain3d-num">?</span><div><b>{t(language, 'Savol bilan boshlang', 'Начните с вопроса', 'Start with a question')}</b><p>{topic.hook}</p></div></li>}
+                {say.map((line, index) => <li key={index}><span className="explain3d-num">{index + 1}</span><div><p>{line}</p></div></li>)}
           </ol>
         </section>
-      )}
-      {terms.length > 0 && (
+          )}
+          {terms.length > 0 && (
         <section className="role-card teach">
           <div className="role-card-head static"><Lightbulb size={17} /> <b>{t(language, 'Doskaga yozing', 'Запишите на доске', 'Write on the board')}</b></div>
           <dl className="teach-terms">{terms.map((item) => <div key={item.term}><dt>{item.term}</dt><dd>{item.meaning}</dd></div>)}</dl>
         </section>
+          )}
+        </details>
       )}
       {bookText && <details className="ls-more-box"><summary className="btn small">{t(language, 'Mavzu matni to‘liq', 'Текст темы целиком', 'Full text of the topic')}</summary>{bookText}</details>}
       {showing && <PresentationView topic={topic} language={language} onClose={() => setShowing(false)} />}

@@ -411,6 +411,7 @@ type HonestCheck = {
   code: string;
   signals: Array<{ level: 'ok' | 'warn' | 'risk'; text: string }>;
   ai: boolean;
+  aiMade?: 'yes' | 'maybe' | 'no' | null;
   solution: 'correct' | 'partly' | 'wrong' | 'unreadable' | null;
   mistakes: Array<{ where: string; why: string }>;
   suggestedMark: number | null;
@@ -422,8 +423,37 @@ type HonestCheck = {
  * The honest check for the teacher: the code on the page, how the photo was taken, a picture made by
  * a neural network or a photo of another screen, on the task, the same handwriting — and the solution.
  */
+type AiMade = 'yes' | 'maybe' | 'no';
+// One request per assignment for the labels of all its works.
+const labelCache = new Map<string, Promise<Record<string, AiMade>>>();
+function loadAiLabels(assignmentId: string): Promise<Record<string, AiMade>> {
+  let pending = labelCache.get(assignmentId);
+  if (!pending) {
+    pending = customFetch<{ labels: Record<string, AiMade> }>(`/api/assignments/${assignmentId}/ai-labels`, { method: 'GET' })
+      .then((response) => response.labels ?? {})
+      .catch(() => ({}));
+    labelCache.set(assignmentId, pending);
+  }
+  return pending;
+}
+
+/** «Made by AI» label on a homework, like the «AI generated» label on Instagram. */
+export function AiMadeLabel({ value, language }: { value: AiMade; language: Language }) {
+  const tx = (uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
+  const text = value === 'yes' ? tx('Sun’iy intellekt yaratgan', 'Сделано ИИ', 'Made by AI')
+    : value === 'maybe' ? tx('Sun’iy intellekt bo‘lishi mumkin', 'Возможно, ИИ', 'Maybe AI')
+    : tx('O‘zi qilgan', 'Сделал сам', 'Done by the pupil');
+  return <span className={`ai-made-label is-${value}`} title={tx('Bu faqat maslahat', 'Это только подсказка', 'A hint only')}><span className="ai-made-mark" aria-hidden="true">{value === 'no' ? '✓' : '✦'}</span>{text}</span>;
+}
+
 export function HomeworkAiCheck({ assignmentId, studentId, language }: { assignmentId: string; studentId: string; language: Language }) {
   const [check, setCheck] = useState<HonestCheck | null>(null);
+  const [stored, setStored] = useState<AiMade | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadAiLabels(assignmentId).then((labels) => { if (alive) setStored(labels[studentId] ?? null); });
+    return () => { alive = false; };
+  }, [assignmentId, studentId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const tx = (uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
@@ -434,6 +464,7 @@ export function HomeworkAiCheck({ assignmentId, studentId, language }: { assignm
       const lang = language === 'Uzbek' ? 'uz' : language === 'English' ? 'en' : 'ru';
       const response = await customFetch<{ check: HonestCheck }>(`/api/assignments/${assignmentId}/submissions/${studentId}/ai-check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang }) });
       setCheck(response.check);
+      if (response.check.aiMade) { setStored(response.check.aiMade); labelCache.delete(assignmentId); }
     } catch {
       setError(tx('Tekshirib bo‘lmadi. Keyinroq urinib ko‘ring.', 'Не удалось проверить. Попробуйте позже.', 'Could not check. Try later.'));
     } finally {
@@ -450,11 +481,13 @@ export function HomeworkAiCheck({ assignmentId, studentId, language }: { assignm
       : check?.solution === 'wrong' ? tx('Xatolar bor', 'Есть ошибки', 'Has mistakes')
         : check?.solution === 'unreadable' ? tx('O‘qib bo‘lmadi', 'Не разобрать', 'Unreadable') : '';
   const icon = (level: string) => (level === 'ok' ? '✅' : level === 'risk' ? '⛔' : '⚠️');
+  const made = check?.aiMade ?? stored;
   return (
     <div className="ai-check">
+      {made && <AiMadeLabel value={made} language={language} />}
       {!check && (
         <button type="button" className="btn small" disabled={busy} onClick={() => void run()}>
-          🛡 {busy ? tx('Tekshirilmoqda…', 'Проверяем…', 'Checking…') : tx('Halol tekshiruv', 'Честная проверка', 'Honest check')}
+          ✦ {busy ? tx('Tekshirilmoqda…', 'Проверяем…', 'Checking…') : stored ? tx('Qayta tekshirish', 'Проверить ещё раз', 'Check again') : tx('Sun’iy intellekt qildimi? Tekshirish', 'Сделано ИИ? Проверить', 'Made by AI? Check')}
         </button>
       )}
       {check && (

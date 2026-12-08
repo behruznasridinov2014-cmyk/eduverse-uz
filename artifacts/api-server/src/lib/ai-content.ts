@@ -999,6 +999,8 @@ export async function checkPhotoIsAi(photos: string[], language: string): Promis
 type Tri = "yes" | "no" | "unsure";
 export type HonestAiCheck = {
   aiImage: Tri;
+  /** the text the pupil typed looks written by ChatGPT or another AI */
+  aiText: Tri | null;
   screenPhoto: Tri;
   codeFound: Tri;
   onTopic: Tri;
@@ -1033,9 +1035,10 @@ export async function honestHomeworkCheck(input: {
 4) onTopic — решение относится к заданию и предмету?
 5) sameHandwriting — если приложено ПОСЛЕДНЕЕ фото с подписью «прошлая работа», тот же ли это почерк? Если его нет — null.
 6) handwritten — написано от руки ручкой в тетради?
+6б) aiText — если ученик написал текст («Ученик написал: …»), похож ли он на ответ ChatGPT или другого ИИ? Признаки: слишком гладкий взрослый стиль, списки и заголовки, «Конечно!», «Вот решение», «Итак,», термины не по возрасту, идеальная грамотность у семиклассника, нет ошибок и живых слов. Если текста нет — null.
 7) solution — проверь решение по заданию: correct / partly / wrong / unreadable; mistakes — где ошибка и почему (коротко, без готового ответа); suggestedMark — оценка 1–10 или null.
 reasons — 2–4 самых важных наблюдения; advice — что спросить у ученика, чтобы убедиться, что он сделал сам.
-Это подсказка учителю, не обвинение. Если сомневаешься — ставь unsure. Пиши ${lang}, коротко. Ответ строго JSON: {"aiImage":"yes|no|unsure","screenPhoto":"yes|no|unsure","codeFound":"yes|no|unsure","onTopic":"yes|no|unsure","sameHandwriting":"yes|no|unsure"|null,"handwritten":true|false,"solution":"correct|partly|wrong|unreadable","mistakes":[{"where":"...","why":"..."}],"suggestedMark":1-10|null,"reasons":["..."],"advice":"..."}`,
+Это подсказка учителю, не обвинение. Если сомневаешься — ставь unsure. Пиши ${lang}, коротко. Ответ строго JSON: {"aiImage":"yes|no|unsure","screenPhoto":"yes|no|unsure","codeFound":"yes|no|unsure","onTopic":"yes|no|unsure","sameHandwriting":"yes|no|unsure"|null,"handwritten":true|false,"aiText":"yes|no|unsure"|null,"solution":"correct|partly|wrong|unreadable","mistakes":[{"where":"...","why":"..."}],"suggestedMark":1-10|null,"reasons":["..."],"advice":"..."}`,
     },
     {
       role: "user",
@@ -1052,6 +1055,7 @@ reasons — 2–4 самых важных наблюдения; advice — чт�
   const solution = ["correct", "partly", "wrong", "unreadable"].includes(String(parsed.solution)) ? String(parsed.solution) as HonestAiCheck["solution"] : "unreadable";
   return {
     aiImage: tri(parsed.aiImage),
+    aiText: input.explanation.trim().length >= 40 ? tri(parsed.aiText) : null,
     screenPhoto: tri(parsed.screenPhoto),
     codeFound: tri(parsed.codeFound),
     onTopic: tri(parsed.onTopic),
@@ -1064,6 +1068,29 @@ reasons — 2–4 самых важных наблюдения; advice — чт�
       : [],
     suggestedMark: parsed.suggestedMark === null || !Number.isFinite(markRaw) ? null : Math.max(1, Math.min(10, Math.round(markRaw))),
     reasons: Array.isArray(parsed.reasons) ? parsed.reasons.map((item) => str(item)).filter(Boolean).slice(0, 4) : [],
+    advice: str(parsed.advice).slice(0, 300),
+  };
+}
+
+/**
+ * A homework typed as text (no photos): was it written by ChatGPT or another AI?
+ * A hint for the teacher, never proof.
+ */
+export async function aiTextCheck(input: { subject: string; task: string; text: string; language: string }): Promise<{ aiText: Tri; reasons: string[]; advice: string } | null> {
+  if (!isAiConfigured() || input.text.trim().length < 40) return null;
+  const lang = input.language === "uz" ? "на узбекском (латиница)" : input.language === "en" ? "in English" : "по-русски";
+  const raw = await callModel([
+    {
+      role: "system",
+      content: `Ты помощник учителя 7 класса в Узбекистане. Ученик сдал домашнюю работу текстом. Определи, написал ли он сам или скопировал ответ ChatGPT / другого ИИ. Признаки ИИ: гладкий взрослый стиль, списки и заголовки, вводные «Конечно!», «Вот решение», «Итак,», термины не по возрасту, идеальная грамотность, ровная длина предложений, нет ошибок и живых слов. Признаки ученика: простые слова, ошибки, короткие фразы, своё мнение. Это подсказка, не обвинение: если сомневаешься — unsure. Пиши ${lang}, коротко. Ответ строго JSON: {"aiText":"yes|no|unsure","reasons":["2-3 коротких наблюдения"],"advice":"что спросить у ученика устно"}`,
+    },
+    { role: "user", content: `Предмет: ${input.subject.slice(0, 60)}. Задание: ${input.task.slice(0, 800)}. Текст ученика: «${input.text.slice(0, 2500)}»` },
+  ]);
+  const parsed = raw ? safeJsonObject(raw) : null;
+  if (!parsed) return null;
+  return {
+    aiText: tri(parsed.aiText),
+    reasons: Array.isArray(parsed.reasons) ? parsed.reasons.map((item) => str(item)).filter(Boolean).slice(0, 3) : [],
     advice: str(parsed.advice).slice(0, 300),
   };
 }

@@ -16,26 +16,22 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type R
 import { useLocaleDom } from './localization';
 import { Link, Redirect, useLocation } from 'wouter';
 import { authCopy, AuthLoadingPage, AuthStatusPage, getRoleLabel, LoginPage, ProfilePage } from './auth-pages';
+import { PublicLanding } from './public-home';
 import { useAuth } from './auth-context';
 import { AttendancePage } from './attendance-page';
 import { DirectorDashboard, ParentCabinet } from './cabinets';
 import { LessonPlanner, SchoolImport, UserAvatar, useMustChangePassword } from './school-tools';
 import { SchoolCalendarPanel } from './school-calendar';
-import { GradesPage } from './grades';
 import { OwnerOverview, TestModeToggle } from './owner-setup';
 import { AuditPanel, EnrollRequestPanel, MyRequestsPanel, OwnerRequestsPanel, SchoolPeoplePanel } from './school-requests';
 import { LoadingBlock } from './ui/loading';
-import { ClassJournal } from './journal';
 import { SchedulePage } from './schedule';
-import { CheckHomeworkPage } from './check-homework';
 import { UpdateBanner } from './update-check';
 import { LessonNowBar } from './lesson-now-bar';
 import { StudentPulse } from './student-home';
 import { RepeatToday } from './lesson-roles';
 import { TodayLessons } from './today';
 import { HomeStats } from './home-stats';
-import { MessagesPage, ParentWeekPanel, SchoolAnalyticsPage, TeacherDayPage, TimetableChangesPage } from './ecosystem';
-import { TimetableEditor } from './timetable-editor';
 import { NAV_ICON, IconJournal, IconPlan, IconHomework, IconClasses, IconTopic } from './nav-icons';
 import { GlassTabs, LensGroup, ThemeSwitch, useSwipeTabs, useTheme } from './glass-nav';
 import { NotificationsBell, StatsSection } from './account';
@@ -61,6 +57,15 @@ import {
   Wifi, X, ZoomIn, ZoomOut,
   Atom, BarChart3, BookMarked, CalendarClock, FlaskConical, ListChecks, MessageCircle, CalendarCheck2, LayoutDashboard, MonitorPlay, NotebookPen, PenTool, School, UserRound,
 } from 'lucide-react';
+// Pages that are not on the first screen load only when opened: the first page comes up faster.
+const GradesPage = lazy(() => import('./grades').then((m) => ({ default: m.GradesPage })));
+const ClassJournal = lazy(() => import('./journal').then((m) => ({ default: m.ClassJournal })));
+const CheckHomeworkPage = lazy(() => import('./check-homework').then((m) => ({ default: m.CheckHomeworkPage })));
+const MessagesPage = lazy(() => import('./ecosystem').then((m) => ({ default: m.MessagesPage })));
+const ParentWeekPanel = lazy(() => import('./ecosystem').then((m) => ({ default: m.ParentWeekPanel })));
+const SchoolAnalyticsPage = lazy(() => import('./ecosystem').then((m) => ({ default: m.SchoolAnalyticsPage })));
+const TeacherDayPage = lazy(() => import('./ecosystem').then((m) => ({ default: m.TeacherDayPage })));
+const TimetableChangesPage = lazy(() => import('./ecosystem').then((m) => ({ default: m.TimetableChangesPage })));
 const PdfViewer = lazy(() => import("./pdf-viewer").then((m) => ({ default: m.PdfViewer })));
 // Big pages load only when opened, so the first screen (sign-in, overview) appears faster.
 const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default: m.LessonRoomPage })));
@@ -141,6 +146,7 @@ function App(){
   const routeMatch=location.match(/^\/read\/([^/]+)/);const book=routeMatch?BOOKS.find(b=>b.id===routeMatch[1]):undefined;
   const lessonRoomMatch=location.match(/^\/lesson(?:\/([^/]+))?/);const lessonTopicId=lessonRoomMatch?.[1];
   const progressValue=(bookId:string)=>progress[bookId]??1;
+  if(location==='/home')return <PublicLanding language={lang} onLanguageChange={setLang} signedIn={hasLocalSession}/>;
   if(location==='/'&&auth.status==='loading')return <AuthLoadingPage language={lang} onLanguageChange={setLang}/>;
   if(location==='/'&&!hasLocalSession)return <LoginPage language={lang} onLanguageChange={setLang} onSuccess={()=>navigate('/dashboard')}/>;
   if(location==='/login'||location==='/register'){

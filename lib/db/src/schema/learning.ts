@@ -615,3 +615,18 @@ export const lessonLiveAsksTable = pgTable("lesson_live_asks", {
 }, (table) => [
   index("lesson_live_asks_class_topic_idx").on(table.classId, table.topicKey),
 ]);
+
+/**
+ * How far the teacher has taken a class through a topic on the class board (3 = 3D, 5 = test,
+ * 7 = homework, the lesson is over). A pupil cannot open the test or the homework before the
+ * teacher does. One row per class and topic, the stage only grows.
+ */
+export const lessonLiveOpenedTable = pgTable("lesson_live_opened", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+  topicKey: text("topic_key").notNull(),
+  stage: integer("stage").notNull().default(3),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("lesson_live_opened_unique").on(table.classId, table.topicKey),
+]);

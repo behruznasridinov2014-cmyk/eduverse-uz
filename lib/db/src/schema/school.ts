@@ -238,3 +238,17 @@ export const schoolBookPlansTable = pgTable("school_book_plans", {
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("school_book_plans_book_unique").on(table.bookId), index("school_book_plans_school_idx").on(table.schoolId)]);
+
+/**
+ * The «made by AI?» label of a homework (like the «AI generated» label on Instagram): the result
+ * of the teacher's last check, so the label stays on the work. yes / maybe / no.
+ */
+export const submissionAiLabelsTable = pgTable("submission_ai_labels", {
+  submissionId: uuid("submission_id").primaryKey().references(() => assignmentSubmissionsTable.id, { onDelete: "cascade" }),
+  assignmentId: uuid("assignment_id").notNull().references(() => assignmentsTable.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("submission_ai_labels_assignment_idx").on(table.assignmentId),
+]);

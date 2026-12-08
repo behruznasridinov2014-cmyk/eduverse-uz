@@ -141,31 +141,25 @@ function SecuritySection({ language }: { language: Language }) {
       <PasswordChange language={language} />
       <GoogleLinkPanel language={language} />
       <section className="panel">
-        <div className="section-head"><h2><MonitorSmartphone size={16} /> {tx(language, 'Faol qurilmalar', 'Активные устройства', 'Active devices')} · {active.length}</h2>
-          {active.length > 1 && <button type="button" className="btn small danger" onClick={() => void revokeOthers()}>{tx(language, 'Hamma qurilmalardan chiqish', 'Выйти со всех устройств', 'Sign out everywhere')}</button>}</div>
+        <div className="section-head"><h2><MonitorSmartphone size={16} /> {tx(language, 'Qayerda kirilgan', 'Где вы вошли', 'Where you are signed in')} · {active.length}</h2>
+          {active.length > 1 && <button type="button" className="btn small danger" onClick={() => void revokeOthers()}>{tx(language, 'Boshqalaridan chiqish', 'Выйти на остальных', 'Sign out the others')}</button>}</div>
         <div className="device-list">
           {active.map((item) => (
             <div key={item.id} className={`device-row ${item.current ? 'current' : ''}`}>
               <MonitorSmartphone size={18} />
-              <span><b>{item.device}</b><small>{item.ip ?? ''} · {tx(language, 'faol', 'активность', 'active')} {ago(item.lastSeenAt, language)}</small></span>
+              <span><b>{item.device}</b><small>{ago(item.lastSeenAt, language)}</small></span>
               {item.current ? <span className="tag green">{tx(language, 'Shu qurilma', 'Это устройство', 'This device')}</span> : <button type="button" className="btn small" onClick={() => void revoke(item.id)}>{tx(language, 'Chiqish', 'Выйти', 'Sign out')}</button>}
             </div>
           ))}
         </div>
         {message && <div className="notice success">{message}</div>}
+        {prefs && <GlassSwitch checked={prefs.newDevice} onChange={(value) => void changePrefs({ newDevice: value })} label={tx(language, 'Yangi qurilmadan kirsa, xabar bering', 'Сообщать о входе с нового устройства', 'Tell me about a new device')} />}
         <details className="login-history">
           <summary>{tx(language, 'Kirishlar tarixi', 'История входов', 'Sign-in history')} · {sessions.length}</summary>
           <div className="device-list">
-            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{item.device}{item.ip ? ` · ${item.ip}` : ''}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
+            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{item.device}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
           </div>
         </details>
-      </section>
-      <section className="panel">
-        {prefs && <GlassSwitch checked={prefs.newDevice} onChange={(value) => void changePrefs({ newDevice: value })} label={tx(language, 'Yangi qurilmadan kirish haqida xabar', 'Уведомлять о входе с нового устройства', 'Alert on a new device')} hint={tx(language, 'Kimdir boshqa telefon yoki kompyuterdan kirsa, qo‘ng‘iroqchada xabar paydo bo‘ladi.', 'Если кто-то войдёт с другого телефона или компьютера, в колокольчике появится уведомление.', 'A bell notice appears when someone signs in from another device.')} />}
-      </section>
-      <section className="panel">
-        <h2>{tx(language, 'Boshqa qurilmada kirish', 'Вход на другом устройстве', 'Sign in on another device')}</h2>
-        <p className="muted">{tx(language, 'Kompyuterdagi kirish sahifasida QR kodni oching va uni shu telefon bilan skanerlang.', 'Откройте QR-код на странице входа на компьютере и отсканируйте его этим телефоном.', 'Open the QR code on the sign-in page of a computer and scan it with this phone.')}</p>
         <div className="profile-buttons"><QrScannerButton language={language} className="btn" /></div>
       </section>
     </>

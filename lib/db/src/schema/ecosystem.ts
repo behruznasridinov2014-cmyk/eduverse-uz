@@ -16,6 +16,10 @@ export const familyMessagesTable = pgTable("family_messages", {
   teacherId: uuid("teacher_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   fromId: uuid("from_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
+  /** text, voice (voice message) or video (round video note), like in Telegram */
+  kind: text("kind").notNull().default("text"),
+  /** length of a voice or video message, seconds */
+  duration: integer("duration"),
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -98,3 +102,9 @@ export const lessonDayTopicsTable = pgTable("lesson_day_topics", {
   setBy: uuid("set_by").references(() => usersTable.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("lesson_day_topics_class_date_period_unique").on(table.classId, table.date, table.period)]);
+
+/** The sound or video of a voice message / video note (kept apart so the chat list stays light). */
+export const familyMessageMediaTable = pgTable("family_message_media", {
+  messageId: uuid("message_id").primaryKey().references(() => familyMessagesTable.id, { onDelete: "cascade" }),
+  data: text("data").notNull(),
+});

@@ -17,6 +17,7 @@ import {
 } from '@workspace/api-client-react';
 import {
   CalendarCheck,
+  Box,
   Check,
   CircleAlert,
   Clock3,
@@ -51,6 +52,7 @@ const subjectLabel = (language: Language, value: string) => {
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
 import { PupilModal } from './school-panels';
+import { requestClass3D } from './class-3d';
 
 type MarkStatus = Exclude<AttendanceStatus, 'unmarked'>;
 
@@ -141,7 +143,7 @@ const COPY: Record<Language, Record<string, string>> = {
 };
 
 /** `lesson` locks the page to one lesson of today's timetable: its class and subject. */
-export function AttendancePage({ user, language, lesson }: { user: User; language: Language; lesson?: { classId: string; subject: string } }) {
+export function AttendancePage({ user, language, lesson, onOpen3D }: { user: User; language: Language; lesson?: { classId: string; subject: string }; onOpen3D?: () => void }) {
   const copy = COPY[language];
   const isTeacher = user.role === 'teacher' || user.role === 'school_director' || user.role === 'school_admin';
   const isManager = user.role === 'school_director' || user.role === 'school_admin';
@@ -234,12 +236,12 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
     setRecords((current) => current.map((record) => (record.studentId === studentId ? { ...record, status } : record)));
   }
 
-  async function save() {
-    if (!classId) return;
-    const payload = records
+  async function save(rows: AttendanceRecord[] = records): Promise<boolean> {
+    if (!classId) return false;
+    const payload = rows
       .filter((record) => record.status !== 'unmarked')
       .map((record) => ({ studentId: record.studentId, status: record.status as MarkStatus, note: record.note }));
-    if (payload.length === 0) return;
+    if (payload.length === 0) return false;
     setSaving(true);
     setError('');
     try {
@@ -247,11 +249,25 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
       setNotice(`${copy.saved}: ${subjectLabel(language, subject)}`);
       setSavedLesson(true);
       await load();
+      return true;
     } catch (requestError) {
       setError(describe(requestError, language));
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+  // «Done → 3D for the class»: whoever is not marked is present, save, and the class gets the 3D.
+  async function finishAnd3D() {
+    const rows = records.map((record) => (record.status === 'unmarked' ? { ...record, status: 'present' as const } : record));
+    setRecords(rows);
+    const ok = rows.length === 0 || await save(rows);
+    if (!ok) return;
+    const book = SUBJECTS.find((item) => item.value === subject)?.book;
+    if (onOpen3D) { requestClass3D(); onOpen3D(); return; }
+    try { localStorage.setItem('eduverse:course-class', classId); if (book) localStorage.setItem('eduverse:course-subject', book); } catch { /* private mode */ }
+    requestClass3D();
+    navigate('/course');
   }
 
 
@@ -303,6 +319,9 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
         {editable && <button type="button" className="btn primary" disabled={saving || records.length === 0} onClick={() => void save()}>
           {saving ? <RefreshCw className="school-spin" size={15} /> : <Check size={15} />}
           {copy.save}
+        </button>}
+        {editable && user.role === 'teacher' && <button type="button" className="btn primary attendance-3d-btn" disabled={saving} onClick={() => void finishAnd3D()} title={language === 'Русский' ? 'Кто не отмечен — присутствует' : language === 'English' ? 'Whoever is not marked is present' : 'Belgilanmaganlar — keldi'}>
+          <Box size={15} /> {language === 'Русский' ? 'Готово → 3D классу' : language === 'English' ? 'Done → 3D for the class' : 'Tayyor → 3D sinfga'}
         </button>}
       </div>
       {user.role === 'teacher' && today.data && hasTimetable && !lessonIsNow && (() => {
@@ -358,9 +377,10 @@ export function AttendancePage({ user, language, lesson }: { user: User; languag
         return (
           <button type="button" className="btn primary attendance-topic-btn" onClick={() => {
             try { localStorage.setItem('eduverse:course-class', classId); localStorage.setItem('eduverse:course-subject', book); } catch { /* private mode */ }
-            navigate('/course');
+            if (user.role === 'teacher') requestClass3D();
+            if (onOpen3D) onOpen3D(); else navigate('/course');
           }}>
-            {language === 'Русский' ? 'Открыть сегодняшнюю тему урока' : language === 'English' ? 'Open today’s lesson topic' : 'Bugungi dars mavzusini ochish'} · {subjectLabel(language, subject)}
+            {user.role === 'teacher' ? (language === 'Русский' ? 'Открыть 3D классу' : language === 'English' ? 'Open the 3D for the class' : '3D ni sinfga ochish') : (language === 'Русский' ? 'Открыть сегодняшнюю тему урока' : language === 'English' ? 'Open today’s lesson topic' : 'Bugungi dars mavzusini ochish')} · {subjectLabel(language, subject)}
           </button>
         );
       })()}

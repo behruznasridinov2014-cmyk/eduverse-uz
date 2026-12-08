@@ -42684,7 +42684,7 @@ var init_auth = __esm({
 });
 
 // ../../lib/db/src/schema/school.ts
-var schoolMemberRoleEnum, classMemberRoleEnum, assignmentStatusEnum, lessonModeEnum, schoolsTable, schoolBillingPaymentsTable, schoolMembersTable, classesTable, classMembersTable, classSubjectTeachersTable, assignmentsTable, assignmentSubmissionsTable, submissionFilesTable, lessonsTable, personDocumentsTable, schoolBooksTable, schoolBookPartsTable, schoolBookPlansTable;
+var schoolMemberRoleEnum, classMemberRoleEnum, assignmentStatusEnum, lessonModeEnum, schoolsTable, schoolBillingPaymentsTable, schoolMembersTable, classesTable, classMembersTable, classSubjectTeachersTable, assignmentsTable, assignmentSubmissionsTable, submissionFilesTable, lessonsTable, personDocumentsTable, schoolBooksTable, schoolBookPartsTable, schoolBookPlansTable, submissionAiLabelsTable;
 var init_school = __esm({
   "../../lib/db/src/schema/school.ts"() {
     "use strict";
@@ -42889,11 +42889,20 @@ var init_school = __esm({
       createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [uniqueIndex("school_book_plans_book_unique").on(table.bookId), index("school_book_plans_school_idx").on(table.schoolId)]);
+    submissionAiLabelsTable = pgTable("submission_ai_labels", {
+      submissionId: uuid("submission_id").primaryKey().references(() => assignmentSubmissionsTable.id, { onDelete: "cascade" }),
+      assignmentId: uuid("assignment_id").notNull().references(() => assignmentsTable.id, { onDelete: "cascade" }),
+      studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+      label: text("label").notNull(),
+      checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      index("submission_ai_labels_assignment_idx").on(table.assignmentId)
+    ]);
   }
 });
 
 // ../../lib/db/src/schema/learning.ts
-var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable;
+var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable, lessonLiveOpenedTable;
 var init_learning = __esm({
   "../../lib/db/src/schema/learning.ts"() {
     "use strict";
@@ -43409,11 +43418,20 @@ var init_learning = __esm({
     }, (table) => [
       index("lesson_live_asks_class_topic_idx").on(table.classId, table.topicKey)
     ]);
+    lessonLiveOpenedTable = pgTable("lesson_live_opened", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+      topicKey: text("topic_key").notNull(),
+      stage: integer("stage").notNull().default(3),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      uniqueIndex("lesson_live_opened_unique").on(table.classId, table.topicKey)
+    ]);
   }
 });
 
 // ../../lib/db/src/schema/ecosystem.ts
-var familyMessagesTable, tuitionPlansTable, tuitionPaymentsTable, timetableChangesTable, lessonDayTopicsTable;
+var familyMessagesTable, tuitionPlansTable, tuitionPaymentsTable, timetableChangesTable, lessonDayTopicsTable, familyMessageMediaTable;
 var init_ecosystem = __esm({
   "../../lib/db/src/schema/ecosystem.ts"() {
     "use strict";
@@ -43428,6 +43446,10 @@ var init_ecosystem = __esm({
       teacherId: uuid("teacher_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
       fromId: uuid("from_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
       body: text("body").notNull(),
+      /** text, voice (voice message) or video (round video note), like in Telegram */
+      kind: text("kind").notNull().default("text"),
+      /** length of a voice or video message, seconds */
+      duration: integer("duration"),
       readAt: timestamp("read_at", { withTimezone: true }),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
@@ -43498,6 +43520,10 @@ var init_ecosystem = __esm({
       setBy: uuid("set_by").references(() => usersTable.id, { onDelete: "set null" }),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [uniqueIndex("lesson_day_topics_class_date_period_unique").on(table.classId, table.date, table.period)]);
+    familyMessageMediaTable = pgTable("family_message_media", {
+      messageId: uuid("message_id").primaryKey().references(() => familyMessagesTable.id, { onDelete: "cascade" }),
+      data: text("data").notNull()
+    });
   }
 });
 
@@ -43520,6 +43546,7 @@ __export(schema_exports, {
   classesTable: () => classesTable,
   coursePaceTable: () => coursePaceTable,
   courseProgressTable: () => courseProgressTable,
+  familyMessageMediaTable: () => familyMessageMediaTable,
   familyMessagesTable: () => familyMessagesTable,
   journalMarksTable: () => journalMarksTable,
   labReportsTable: () => labReportsTable,
@@ -43527,6 +43554,7 @@ __export(schema_exports, {
   lessonDayTopicsTable: () => lessonDayTopicsTable,
   lessonLiveAnswersTable: () => lessonLiveAnswersTable,
   lessonLiveAsksTable: () => lessonLiveAsksTable,
+  lessonLiveOpenedTable: () => lessonLiveOpenedTable,
   lessonLivePresenceTable: () => lessonLivePresenceTable,
   lessonLiveTable: () => lessonLiveTable,
   lessonModeEnum: () => lessonModeEnum,
@@ -43557,6 +43585,7 @@ __export(schema_exports, {
   schoolsTable: () => schoolsTable,
   sessionsTable: () => sessionsTable,
   subjectsTable: () => subjectsTable,
+  submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
@@ -43603,6 +43632,7 @@ __export(src_exports, {
   courseProgressTable: () => courseProgressTable,
   databaseIsConfigured: () => databaseIsConfigured,
   db: () => db,
+  familyMessageMediaTable: () => familyMessageMediaTable,
   familyMessagesTable: () => familyMessagesTable,
   journalMarksTable: () => journalMarksTable,
   labReportsTable: () => labReportsTable,
@@ -43610,6 +43640,7 @@ __export(src_exports, {
   lessonDayTopicsTable: () => lessonDayTopicsTable,
   lessonLiveAnswersTable: () => lessonLiveAnswersTable,
   lessonLiveAsksTable: () => lessonLiveAsksTable,
+  lessonLiveOpenedTable: () => lessonLiveOpenedTable,
   lessonLivePresenceTable: () => lessonLivePresenceTable,
   lessonLiveTable: () => lessonLiveTable,
   lessonModeEnum: () => lessonModeEnum,
@@ -43641,6 +43672,7 @@ __export(src_exports, {
   schoolsTable: () => schoolsTable,
   sessionsTable: () => sessionsTable,
   subjectsTable: () => subjectsTable,
+  submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
@@ -43978,6 +44010,7 @@ var init_inbox = __esm({
 var ai_content_exports = {};
 __export(ai_content_exports, {
   SUPPORTED_SUBJECTS: () => SUPPORTED_SUBJECTS,
+  aiTextCheck: () => aiTextCheck,
   analyzeHomework: () => analyzeHomework,
   answerTutorQuestion: () => answerTutorQuestion,
   checkPhotoIsAi: () => checkPhotoIsAi,
@@ -44594,9 +44627,10 @@ async function honestHomeworkCheck(input) {
 4) onTopic \u2014 \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043E\u0442\u043D\u043E\u0441\u0438\u0442\u0441\u044F \u043A \u0437\u0430\u0434\u0430\u043D\u0438\u044E \u0438 \u043F\u0440\u0435\u0434\u043C\u0435\u0442\u0443?
 5) sameHandwriting \u2014 \u0435\u0441\u043B\u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u043E \u041F\u041E\u0421\u041B\u0415\u0414\u041D\u0415\u0415 \u0444\u043E\u0442\u043E \u0441 \u043F\u043E\u0434\u043F\u0438\u0441\u044C\u044E \xAB\u043F\u0440\u043E\u0448\u043B\u0430\u044F \u0440\u0430\u0431\u043E\u0442\u0430\xBB, \u0442\u043E\u0442 \u0436\u0435 \u043B\u0438 \u044D\u0442\u043E \u043F\u043E\u0447\u0435\u0440\u043A? \u0415\u0441\u043B\u0438 \u0435\u0433\u043E \u043D\u0435\u0442 \u2014 null.
 6) handwritten \u2014 \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043E \u043E\u0442 \u0440\u0443\u043A\u0438 \u0440\u0443\u0447\u043A\u043E\u0439 \u0432 \u0442\u0435\u0442\u0440\u0430\u0434\u0438?
+6\u0431) aiText \u2014 \u0435\u0441\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A \u043D\u0430\u043F\u0438\u0441\u0430\u043B \u0442\u0435\u043A\u0441\u0442 (\xAB\u0423\u0447\u0435\u043D\u0438\u043A \u043D\u0430\u043F\u0438\u0441\u0430\u043B: \u2026\xBB), \u043F\u043E\u0445\u043E\u0436 \u043B\u0438 \u043E\u043D \u043D\u0430 \u043E\u0442\u0432\u0435\u0442 ChatGPT \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0418\u0418? \u041F\u0440\u0438\u0437\u043D\u0430\u043A\u0438: \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u0433\u043B\u0430\u0434\u043A\u0438\u0439 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0439 \u0441\u0442\u0438\u043B\u044C, \u0441\u043F\u0438\u0441\u043A\u0438 \u0438 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0438, \xAB\u041A\u043E\u043D\u0435\u0447\u043D\u043E!\xBB, \xAB\u0412\u043E\u0442 \u0440\u0435\u0448\u0435\u043D\u0438\u0435\xBB, \xAB\u0418\u0442\u0430\u043A,\xBB, \u0442\u0435\u0440\u043C\u0438\u043D\u044B \u043D\u0435 \u043F\u043E \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u0443, \u0438\u0434\u0435\u0430\u043B\u044C\u043D\u0430\u044F \u0433\u0440\u0430\u043C\u043E\u0442\u043D\u043E\u0441\u0442\u044C \u0443 \u0441\u0435\u043C\u0438\u043A\u043B\u0430\u0441\u0441\u043D\u0438\u043A\u0430, \u043D\u0435\u0442 \u043E\u0448\u0438\u0431\u043E\u043A \u0438 \u0436\u0438\u0432\u044B\u0445 \u0441\u043B\u043E\u0432. \u0415\u0441\u043B\u0438 \u0442\u0435\u043A\u0441\u0442\u0430 \u043D\u0435\u0442 \u2014 null.
 7) solution \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043F\u043E \u0437\u0430\u0434\u0430\u043D\u0438\u044E: correct / partly / wrong / unreadable; mistakes \u2014 \u0433\u0434\u0435 \u043E\u0448\u0438\u0431\u043A\u0430 \u0438 \u043F\u043E\u0447\u0435\u043C\u0443 (\u043A\u043E\u0440\u043E\u0442\u043A\u043E, \u0431\u0435\u0437 \u0433\u043E\u0442\u043E\u0432\u043E\u0433\u043E \u043E\u0442\u0432\u0435\u0442\u0430); suggestedMark \u2014 \u043E\u0446\u0435\u043D\u043A\u0430 1\u201310 \u0438\u043B\u0438 null.
 reasons \u2014 2\u20134 \u0441\u0430\u043C\u044B\u0445 \u0432\u0430\u0436\u043D\u044B\u0445 \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u044F; advice \u2014 \u0447\u0442\u043E \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0443 \u0443\u0447\u0435\u043D\u0438\u043A\u0430, \u0447\u0442\u043E\u0431\u044B \u0443\u0431\u0435\u0434\u0438\u0442\u044C\u0441\u044F, \u0447\u0442\u043E \u043E\u043D \u0441\u0434\u0435\u043B\u0430\u043B \u0441\u0430\u043C.
-\u042D\u0442\u043E \u043F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044E, \u043D\u0435 \u043E\u0431\u0432\u0438\u043D\u0435\u043D\u0438\u0435. \u0415\u0441\u043B\u0438 \u0441\u043E\u043C\u043D\u0435\u0432\u0430\u0435\u0448\u044C\u0441\u044F \u2014 \u0441\u0442\u0430\u0432\u044C unsure. \u041F\u0438\u0448\u0438 ${lang}, \u043A\u043E\u0440\u043E\u0442\u043A\u043E. \u041E\u0442\u0432\u0435\u0442 \u0441\u0442\u0440\u043E\u0433\u043E JSON: {"aiImage":"yes|no|unsure","screenPhoto":"yes|no|unsure","codeFound":"yes|no|unsure","onTopic":"yes|no|unsure","sameHandwriting":"yes|no|unsure"|null,"handwritten":true|false,"solution":"correct|partly|wrong|unreadable","mistakes":[{"where":"...","why":"..."}],"suggestedMark":1-10|null,"reasons":["..."],"advice":"..."}`
+\u042D\u0442\u043E \u043F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044E, \u043D\u0435 \u043E\u0431\u0432\u0438\u043D\u0435\u043D\u0438\u0435. \u0415\u0441\u043B\u0438 \u0441\u043E\u043C\u043D\u0435\u0432\u0430\u0435\u0448\u044C\u0441\u044F \u2014 \u0441\u0442\u0430\u0432\u044C unsure. \u041F\u0438\u0448\u0438 ${lang}, \u043A\u043E\u0440\u043E\u0442\u043A\u043E. \u041E\u0442\u0432\u0435\u0442 \u0441\u0442\u0440\u043E\u0433\u043E JSON: {"aiImage":"yes|no|unsure","screenPhoto":"yes|no|unsure","codeFound":"yes|no|unsure","onTopic":"yes|no|unsure","sameHandwriting":"yes|no|unsure"|null,"handwritten":true|false,"aiText":"yes|no|unsure"|null,"solution":"correct|partly|wrong|unreadable","mistakes":[{"where":"...","why":"..."}],"suggestedMark":1-10|null,"reasons":["..."],"advice":"..."}`
     },
     {
       role: "user",
@@ -44613,6 +44647,7 @@ reasons \u2014 2\u20134 \u0441\u0430\u043C\u044B\u0445 \u0432\u0430\u0436\u043D\
   const solution = ["correct", "partly", "wrong", "unreadable"].includes(String(parsed.solution)) ? String(parsed.solution) : "unreadable";
   return {
     aiImage: tri(parsed.aiImage),
+    aiText: input.explanation.trim().length >= 40 ? tri(parsed.aiText) : null,
     screenPhoto: tri(parsed.screenPhoto),
     codeFound: tri(parsed.codeFound),
     onTopic: tri(parsed.onTopic),
@@ -44622,6 +44657,24 @@ reasons \u2014 2\u20134 \u0441\u0430\u043C\u044B\u0445 \u0432\u0430\u0436\u043D\
     mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes.filter((item) => typeof item === "object" && item !== null).map((item) => ({ where: str(item.where).slice(0, 120), why: str(item.why).slice(0, 300) })).filter((item) => item.why).slice(0, 5) : [],
     suggestedMark: parsed.suggestedMark === null || !Number.isFinite(markRaw) ? null : Math.max(1, Math.min(10, Math.round(markRaw))),
     reasons: Array.isArray(parsed.reasons) ? parsed.reasons.map((item) => str(item)).filter(Boolean).slice(0, 4) : [],
+    advice: str(parsed.advice).slice(0, 300)
+  };
+}
+async function aiTextCheck(input) {
+  if (!isAiConfigured() || input.text.trim().length < 40) return null;
+  const lang = input.language === "uz" ? "\u043D\u0430 \u0443\u0437\u0431\u0435\u043A\u0441\u043A\u043E\u043C (\u043B\u0430\u0442\u0438\u043D\u0438\u0446\u0430)" : input.language === "en" ? "in English" : "\u043F\u043E-\u0440\u0443\u0441\u0441\u043A\u0438";
+  const raw = await callModel([
+    {
+      role: "system",
+      content: `\u0422\u044B \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A \u0443\u0447\u0438\u0442\u0435\u043B\u044F 7 \u043A\u043B\u0430\u0441\u0441\u0430 \u0432 \u0423\u0437\u0431\u0435\u043A\u0438\u0441\u0442\u0430\u043D\u0435. \u0423\u0447\u0435\u043D\u0438\u043A \u0441\u0434\u0430\u043B \u0434\u043E\u043C\u0430\u0448\u043D\u044E\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0442\u0435\u043A\u0441\u0442\u043E\u043C. \u041E\u043F\u0440\u0435\u0434\u0435\u043B\u0438, \u043D\u0430\u043F\u0438\u0441\u0430\u043B \u043B\u0438 \u043E\u043D \u0441\u0430\u043C \u0438\u043B\u0438 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043B \u043E\u0442\u0432\u0435\u0442 ChatGPT / \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0418\u0418. \u041F\u0440\u0438\u0437\u043D\u0430\u043A\u0438 \u0418\u0418: \u0433\u043B\u0430\u0434\u043A\u0438\u0439 \u0432\u0437\u0440\u043E\u0441\u043B\u044B\u0439 \u0441\u0442\u0438\u043B\u044C, \u0441\u043F\u0438\u0441\u043A\u0438 \u0438 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0438, \u0432\u0432\u043E\u0434\u043D\u044B\u0435 \xAB\u041A\u043E\u043D\u0435\u0447\u043D\u043E!\xBB, \xAB\u0412\u043E\u0442 \u0440\u0435\u0448\u0435\u043D\u0438\u0435\xBB, \xAB\u0418\u0442\u0430\u043A,\xBB, \u0442\u0435\u0440\u043C\u0438\u043D\u044B \u043D\u0435 \u043F\u043E \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u0443, \u0438\u0434\u0435\u0430\u043B\u044C\u043D\u0430\u044F \u0433\u0440\u0430\u043C\u043E\u0442\u043D\u043E\u0441\u0442\u044C, \u0440\u043E\u0432\u043D\u0430\u044F \u0434\u043B\u0438\u043D\u0430 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0439, \u043D\u0435\u0442 \u043E\u0448\u0438\u0431\u043E\u043A \u0438 \u0436\u0438\u0432\u044B\u0445 \u0441\u043B\u043E\u0432. \u041F\u0440\u0438\u0437\u043D\u0430\u043A\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: \u043F\u0440\u043E\u0441\u0442\u044B\u0435 \u0441\u043B\u043E\u0432\u0430, \u043E\u0448\u0438\u0431\u043A\u0438, \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0444\u0440\u0430\u0437\u044B, \u0441\u0432\u043E\u0451 \u043C\u043D\u0435\u043D\u0438\u0435. \u042D\u0442\u043E \u043F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430, \u043D\u0435 \u043E\u0431\u0432\u0438\u043D\u0435\u043D\u0438\u0435: \u0435\u0441\u043B\u0438 \u0441\u043E\u043C\u043D\u0435\u0432\u0430\u0435\u0448\u044C\u0441\u044F \u2014 unsure. \u041F\u0438\u0448\u0438 ${lang}, \u043A\u043E\u0440\u043E\u0442\u043A\u043E. \u041E\u0442\u0432\u0435\u0442 \u0441\u0442\u0440\u043E\u0433\u043E JSON: {"aiText":"yes|no|unsure","reasons":["2-3 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0445 \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u044F"],"advice":"\u0447\u0442\u043E \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0443 \u0443\u0447\u0435\u043D\u0438\u043A\u0430 \u0443\u0441\u0442\u043D\u043E"}`
+    },
+    { role: "user", content: `\u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${input.subject.slice(0, 60)}. \u0417\u0430\u0434\u0430\u043D\u0438\u0435: ${input.task.slice(0, 800)}. \u0422\u0435\u043A\u0441\u0442 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: \xAB${input.text.slice(0, 2500)}\xBB` }
+  ]);
+  const parsed = raw ? safeJsonObject(raw) : null;
+  if (!parsed) return null;
+  return {
+    aiText: tri(parsed.aiText),
+    reasons: Array.isArray(parsed.reasons) ? parsed.reasons.map((item) => str(item)).filter(Boolean).slice(0, 3) : [],
     advice: str(parsed.advice).slice(0, 300)
   };
 }
@@ -54621,7 +54674,8 @@ router5.post(
     });
     const signals = photoSignals2({ metas, givenAt: info?.createdAt ?? /* @__PURE__ */ new Date(0), others: otherHashes });
     const images = files.map((row) => row.data).filter((data) => data.startsWith("data:image/"));
-    const { honestHomeworkCheck: honestHomeworkCheck2 } = await Promise.resolve().then(() => (init_ai_content(), ai_content_exports));
+    const { honestHomeworkCheck: honestHomeworkCheck2, aiTextCheck: aiTextCheck2 } = await Promise.resolve().then(() => (init_ai_content(), ai_content_exports));
+    const textOnly = !images.length && (submission.content ?? "").trim().length >= 40 ? await aiTextCheck2({ subject: info?.subject ?? "", task: `${info?.title ?? ""}. ${info?.description ?? ""}`, text: submission.content ?? "", language: lang }) : null;
     const ai = images.length ? await honestHomeworkCheck2({
       subject: info?.subject ?? "",
       task: `${info?.title ?? ""}. ${info?.description ?? ""}`,
@@ -54644,6 +54698,19 @@ router5.post(
       if (ai.sameHandwriting === "no") add("risk", "\u041F\u043E\u0447\u0435\u0440\u043A \u043D\u0435 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 \u043F\u0440\u043E\u0448\u043B\u044B\u0435 \u0440\u0430\u0431\u043E\u0442\u044B \u0443\u0447\u0435\u043D\u0438\u043A\u0430.", "Husnixat oldingi ishlariga o\u2018xshamaydi.", "The handwriting differs from earlier work.");
       else if (ai.sameHandwriting === "yes") add("ok", "\u041F\u043E\u0447\u0435\u0440\u043A \u043A\u0430\u043A \u0432 \u043F\u0440\u043E\u0448\u043B\u044B\u0445 \u0440\u0430\u0431\u043E\u0442\u0430\u0445.", "Husnixat oldingi ishlardagidek.", "Same handwriting as earlier work.");
       if (!ai.handwritten) add("warn", "\u041D\u0430\u043F\u0438\u0441\u0430\u043D\u043E \u043D\u0435 \u043E\u0442 \u0440\u0443\u043A\u0438.", "Qo\u2018lda yozilmagan.", "Not handwritten.");
+      if (ai.aiText === "yes") add("risk", "\u0422\u0435\u043A\u0441\u0442 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 \u043E\u0442\u0432\u0435\u0442 ChatGPT \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0418\u0418.", "Matn ChatGPT yoki boshqa sun\u2019iy intellekt javobiga o\u2018xshaydi.", "The text looks written by ChatGPT or another AI.");
+      else if (ai.aiText === "unsure") add("warn", "\u0422\u0435\u043A\u0441\u0442, \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u043D\u0430\u043F\u0438\u0441\u0430\u043D \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E \u0418\u0418.", "Matn sun\u2019iy intellekt yordamida yozilgan bo\u2018lishi mumkin.", "The text may be written with AI.");
+    }
+    if (textOnly) {
+      if (textOnly.aiText === "yes") add("risk", "\u0422\u0435\u043A\u0441\u0442 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 \u043E\u0442\u0432\u0435\u0442 ChatGPT \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0418\u0418.", "Matn ChatGPT yoki boshqa sun\u2019iy intellekt javobiga o\u2018xshaydi.", "The text looks written by ChatGPT or another AI.");
+      else if (textOnly.aiText === "unsure") add("warn", "\u0422\u0435\u043A\u0441\u0442, \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u043D\u0430\u043F\u0438\u0441\u0430\u043D \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E \u0418\u0418.", "Matn sun\u2019iy intellekt yordamida yozilgan bo\u2018lishi mumkin.", "The text may be written with AI.");
+      else add("ok", "\u0422\u0435\u043A\u0441\u0442 \u043F\u043E\u0445\u043E\u0436 \u043D\u0430 \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043D\u044B\u0439 \u0441\u0430\u043C\u0438\u043C \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u043C.", "Matn o\u2018quvchining o\u2018zi yozganga o\u2018xshaydi.", "The text looks written by the pupil.");
+    }
+    const aiVotes = [ai?.aiImage, ai?.aiText, textOnly?.aiText].filter((value) => Boolean(value));
+    const aiMade = !aiVotes.length ? null : aiVotes.includes("yes") ? "yes" : aiVotes.includes("unsure") ? "maybe" : "no";
+    if (aiMade) {
+      await db.insert(submissionAiLabelsTable).values({ submissionId: submission.id, assignmentId, studentId, label: aiMade, checkedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: submissionAiLabelsTable.submissionId, set: { label: aiMade, checkedAt: /* @__PURE__ */ new Date() } }).catch(() => {
+      });
     }
     const risks = signals.filter((item) => item.level === "risk").length;
     const warns = signals.filter((item) => item.level === "warn").length;
@@ -54653,14 +54720,35 @@ router5.post(
         verdict,
         code,
         signals: signals.map((item) => ({ level: item.level, text: item[lang] })),
-        ai: Boolean(ai),
+        ai: Boolean(ai || textOnly),
+        aiMade,
         solution: ai?.solution ?? null,
         mistakes: ai?.mistakes ?? [],
         suggestedMark: ai?.suggestedMark ?? null,
-        reasons: ai?.reasons ?? [],
-        advice: ai?.advice ?? ""
+        reasons: ai?.reasons ?? textOnly?.reasons ?? [],
+        advice: ai?.advice ?? textOnly?.advice ?? ""
       }
     });
+  }
+);
+router5.get(
+  "/assignments/:assignmentId/ai-labels",
+  requireAuthenticatedRole("teacher", ...SCHOOL_MANAGEMENT_ROLES),
+  async (req, res) => {
+    if (!requireUuidParams(res, "assignmentId")) return;
+    const assignmentId = String(req.params.assignmentId);
+    const context = await authorizeAssignment(currentUser(res), assignmentId);
+    if (!context) {
+      res.status(404).json({ error: "Assignment not found." });
+      return;
+    }
+    if (!context.authorization.canReview) {
+      forbidden(res, "Only the teacher sees these labels.");
+      return;
+    }
+    const rows = await db.select({ studentId: submissionAiLabelsTable.studentId, label: submissionAiLabelsTable.label }).from(submissionAiLabelsTable).where(eq(submissionAiLabelsTable.assignmentId, assignmentId)).catch(() => []);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ labels: Object.fromEntries(rows.map((row) => [row.studentId, row.label])) });
   }
 );
 router5.post(
@@ -56223,7 +56311,7 @@ async function importPeople(schoolId, rows, actorId) {
     return id;
   };
   const created = [];
-  const skipped = [];
+  const skipped2 = [];
   const studentIdsByName = /* @__PURE__ */ new Map();
   const ordered = [...rows.filter((row) => row.role !== "parent"), ...rows.filter((row) => row.role === "parent")];
   for (const row of ordered) {
@@ -56240,7 +56328,7 @@ async function importPeople(schoolId, rows, actorId) {
           continue;
         }
       }
-      skipped.push({ name: row.name, reason: "exists" });
+      skipped2.push({ name: row.name, reason: "exists" });
       continue;
     }
     const password = readablePassword2();
@@ -56268,7 +56356,7 @@ async function importPeople(schoolId, rows, actorId) {
       }
     }
     if (!account) {
-      skipped.push({ name: row.name, reason: "duplicate" });
+      skipped2.push({ name: row.name, reason: "duplicate" });
       continue;
     }
     await db.insert(schoolMembersTable).values({ schoolId, userId: account.id, role: row.role }).onConflictDoNothing();
@@ -56284,11 +56372,11 @@ async function importPeople(schoolId, rows, actorId) {
         childId = existing?.id;
       }
       if (childId) await db.insert(parentLinksTable).values({ parentId: account.id, studentId: childId, createdBy: actorId }).onConflictDoNothing();
-      else skipped.push({ name: row.name, reason: "child-not-found" });
+      else skipped2.push({ name: row.name, reason: "child-not-found" });
     }
     created.push({ role: row.role, name: account.username, className: row.className ?? "", login: account.login, password, phone: row.phone ?? "", userId: account.id });
   }
-  return { created, skipped };
+  return { created, skipped: skipped2 };
 }
 router8.post(
   "/schools/:schoolId/import",
@@ -59376,7 +59464,14 @@ router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), 
     });
   }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json(await liveView(classId, access2.edit, viewer.id));
+  const topicKey = typeof req.query.topic === "string" && TOPIC_RE2.test(req.query.topic) ? req.query.topic : "";
+  const view = await liveView(classId, access2.edit, viewer.id);
+  let opened = 0;
+  if (topicKey) {
+    const [row] = await db.select({ stage: lessonLiveOpenedTable.stage }).from(lessonLiveOpenedTable).where(and(eq(lessonLiveOpenedTable.classId, classId), eq(lessonLiveOpenedTable.topicKey, topicKey))).limit(1).catch(() => []);
+    opened = row?.stage ?? 0;
+  }
+  res.json({ ...view, opened });
 });
 router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
@@ -59396,6 +59491,13 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
   }
   const values = { teacherId: viewer.id, topicKey, stage, question, reveal: body.reveal === true, active: body.active !== false, updatedAt: /* @__PURE__ */ new Date() };
   await db.insert(lessonLiveTable).values({ classId, ...values }).onConflictDoUpdate({ target: lessonLiveTable.classId, set: values });
+  if (values.active) {
+    await db.insert(lessonLiveOpenedTable).values({ classId, topicKey, stage, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({
+      target: [lessonLiveOpenedTable.classId, lessonLiveOpenedTable.topicKey],
+      set: { stage: sql`GREATEST(${lessonLiveOpenedTable.stage}, ${stage})`, updatedAt: /* @__PURE__ */ new Date() }
+    }).catch(() => {
+    });
+  }
   res.json(await liveView(classId, true, viewer.id));
 });
 router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
@@ -59781,7 +59883,7 @@ router18.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher")
   const messages = await db.select().from(familyMessagesTable).where(viewer.role === "parent" ? eq(familyMessagesTable.parentId, viewer.id) : eq(familyMessagesTable.teacherId, viewer.id)).orderBy(desc(familyMessagesTable.createdAt)).limit(1e3);
   const summary = (parentId, teacherId, studentId) => {
     const rows = messages.filter((row) => row.parentId === parentId && row.teacherId === teacherId && row.studentId === studentId);
-    return { last: rows[0] ? { body: rows[0].body.slice(0, 140), at: rows[0].createdAt, mine: rows[0].fromId === viewer.id } : null, unread: rows.filter((row) => row.fromId !== viewer.id && !row.readAt).length };
+    return { last: rows[0] ? { body: rows[0].body.slice(0, 140), at: rows[0].createdAt, mine: rows[0].fromId === viewer.id, read: Boolean(rows[0].readAt), kind: rows[0].kind } : null, unread: rows.filter((row) => row.fromId !== viewer.id && !row.readAt).length };
   };
   if (viewer.role === "parent") {
     const children = await db.select({ id: usersTable.id, name: usersTable.username }).from(parentLinksTable).innerJoin(usersTable, eq(usersTable.id, parentLinksTable.studentId)).where(eq(parentLinksTable.parentId, viewer.id));
@@ -59833,16 +59935,29 @@ router18.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("pa
     return;
   }
   const where = and(eq(familyMessagesTable.parentId, parentId), eq(familyMessagesTable.teacherId, teacherId), eq(familyMessagesTable.studentId, studentId));
-  const rows = await db.select({ id: familyMessagesTable.id, body: familyMessagesTable.body, fromId: familyMessagesTable.fromId, createdAt: familyMessagesTable.createdAt, readAt: familyMessagesTable.readAt }).from(familyMessagesTable).where(where).orderBy(desc(familyMessagesTable.createdAt)).limit(200);
+  const rows = await db.select({ id: familyMessagesTable.id, body: familyMessagesTable.body, fromId: familyMessagesTable.fromId, createdAt: familyMessagesTable.createdAt, readAt: familyMessagesTable.readAt, kind: familyMessagesTable.kind, duration: familyMessagesTable.duration }).from(familyMessagesTable).where(where).orderBy(desc(familyMessagesTable.createdAt)).limit(200);
   await db.update(familyMessagesTable).set({ readAt: /* @__PURE__ */ new Date() }).where(and(where, isNull(familyMessagesTable.readAt), sql`${familyMessagesTable.fromId} <> ${viewer.id}`));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ messages: rows.reverse().map((row) => ({ ...row, mine: row.fromId === viewer.id })) });
 });
+var MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime|x-matroska)(;codecs=[\w.,"-]+)?;base64$/;
+var MEDIA_MAX = 3e6;
 router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
   const viewer = viewerOf13(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
-  const body = str3(isRecord15(req.body) ? req.body.body : "", 2e3);
+  const input = isRecord15(req.body) ? req.body : {};
+  const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
+  const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
+  const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
+  const marker = media.indexOf(";base64,");
+  const comma = marker > 0 ? marker + 7 : -1;
+  const head = comma > 0 ? media.slice(0, comma) : "";
+  if (kind !== "text" && (media.length > MEDIA_MAX || !MEDIA_HEAD.test(head) || !head.startsWith(kind === "voice" ? "data:audio/" : "data:video/") || !/^[A-Za-z0-9+/=]+$/.test(media.slice(comma + 1)))) {
+    res.status(400).json({ error: kind === "voice" ? "The voice message is too long or broken." : "The video is too long or broken." });
+    return;
+  }
+  const body = kind === "voice" ? "\u{1F3A4}" : kind === "video" ? "\u{1F4F9}" : str3(input.body, 2e3);
   if (!isValidUuid(studentId) || !isValidUuid(otherId) || body.length < 1) {
     res.status(400).json({ error: "Write a message." });
     return;
@@ -59853,10 +59968,27 @@ router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("p
     res.status(403).json({ error: "This conversation is not available." });
     return;
   }
-  const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body }).returning();
+  const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body, kind, duration }).returning();
+  if (kind !== "text") await db.insert(familyMessageMediaTable).values({ messageId: row.id, data: media });
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  await pushNotice([otherId], "messages", `\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${me?.name ?? ""}`, body.slice(0, 200), "/messages", { telegram: true });
-  res.status(201).json({ message: { id: row.id, body: row.body, fromId: row.fromId, createdAt: row.createdAt, mine: true } });
+  const preview = kind === "voice" ? `\u{1F3A4} \u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : kind === "video" ? `\u{1F4F9} \u0412\u0438\u0434\u0435\u043E\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : body.slice(0, 200);
+  await pushNotice([otherId], "messages", `\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
+  res.status(201).json({ message: { id: row.id, body: row.body, fromId: row.fromId, createdAt: row.createdAt, kind, duration, readAt: null, mine: true } });
+});
+router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf13(res);
+  const messageId = String(req.params.messageId ?? "");
+  if (!isValidUuid(messageId)) {
+    res.status(400).json({ error: "Invalid message." });
+    return;
+  }
+  const [row] = await db.select({ parentId: familyMessagesTable.parentId, teacherId: familyMessagesTable.teacherId, data: familyMessageMediaTable.data }).from(familyMessagesTable).innerJoin(familyMessageMediaTable, eq(familyMessageMediaTable.messageId, familyMessagesTable.id)).where(eq(familyMessagesTable.id, messageId)).limit(1);
+  if (!row || row.parentId !== viewer.id && row.teacherId !== viewer.id) {
+    res.status(404).json({ error: "Not found." });
+    return;
+  }
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.json({ data: row.data });
 });
 router18.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"), async (req, res) => {
   const viewer = viewerOf13(res);
@@ -60198,6 +60330,7 @@ init_pg_core();
 init_src();
 init_src();
 init_logger2();
+import { createHash as createHash5 } from "node:crypto";
 var dialect = new PgDialect();
 var quote = (name) => `"${name.replace(/"/g, '""')}"`;
 var literal = (value) => `'${value.replace(/'/g, "''")}'`;
@@ -60245,11 +60378,13 @@ async function syncIdentities() {
     }
   }
 }
+var skipped = 0;
 async function run(statement, fatal = false) {
   try {
     await pool.query(statement);
   } catch (error) {
     if (fatal) throw error;
+    skipped += 1;
     logger.warn({ err: error, statement: statement.slice(0, 160) }, "schema sync statement skipped");
   }
 }
@@ -60345,10 +60480,42 @@ async function syncConstraints() {
   }
 }
 var pending = null;
+function codeFingerprint() {
+  const parts = [];
+  for (const value of Object.values(src_exports)) {
+    if (is(value, PgTable)) {
+      const config = getTableConfig(value);
+      parts.push(`t:${config.name}:${config.columns.map((column) => `${column.name}/${column.getSQLType()}/${column.notNull ? 1 : 0}`).join(",")}`);
+      parts.push(`i:${config.indexes.map((index2) => index2.config.name ?? "").join(",")}`);
+      parts.push(`u:${config.uniqueConstraints.map((item) => item.getName() ?? "").join(",")}`);
+      parts.push(`f:${config.foreignKeys.map((item) => item.getName()).join(",")}`);
+    } else if (isPgEnum(value)) {
+      const item = value;
+      parts.push(`e:${item.enumName}:${item.enumValues.join(",")}`);
+    }
+  }
+  parts.sort();
+  return createHash5("sha256").update(`v1|${parts.join("|")}`).digest("hex").slice(0, 32);
+}
+async function storedFingerprint() {
+  try {
+    const { rows } = await pool.query('SELECT fingerprint FROM "_schema_sync" WHERE id = 1');
+    return rows[0]?.fingerprint ?? null;
+  } catch {
+    return null;
+  }
+}
+async function saveFingerprint(fingerprint) {
+  await run('CREATE TABLE IF NOT EXISTS "_schema_sync" (id integer PRIMARY KEY, fingerprint text NOT NULL, synced_at timestamptz NOT NULL DEFAULT now())');
+  await run(`INSERT INTO "_schema_sync" (id, fingerprint) VALUES (1, ${literal(fingerprint)}) ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, synced_at = now()`);
+}
 function ensureSchema() {
   if (!databaseIsConfigured()) return Promise.resolve();
   if (!pending) {
     pending = (async () => {
+      const fingerprint = codeFingerprint();
+      if (await storedFingerprint() === fingerprint) return;
+      skipped = 0;
       await syncEnums();
       const { created } = await syncTables();
       await syncIdentities();
@@ -60356,6 +60523,7 @@ function ensureSchema() {
       await pool.query('DROP INDEX IF EXISTS "attendance_class_student_date_unique"');
       await pool.query('DROP INDEX IF EXISTS "users_username_normalized_unique"');
       if (created.length) logger.info({ tables: created }, "schema sync created missing tables");
+      if (skipped === 0) await saveFingerprint(fingerprint);
     })().catch((error) => {
       pending = null;
       throw error;

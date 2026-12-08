@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { is, SQL } from "drizzle-orm";
 import { PgDialect, PgTable, getTableConfig, isPgEnum, type AnyPgColumn, type PgEnum } from "drizzle-orm/pg-core";
 import * as schema from "@workspace/db";
@@ -74,11 +75,13 @@ async function syncIdentities(): Promise<void> {
   }
 }
 
+let skipped = 0;
 async function run(statement: string, fatal = false): Promise<void> {
   try {
     await pool.query(statement);
   } catch (error) {
     if (fatal) throw error;
+    skipped += 1;
     logger.warn({ err: error, statement: statement.slice(0, 160) }, "schema sync statement skipped");
   }
 }
@@ -187,11 +190,51 @@ async function syncConstraints(): Promise<void> {
 
 let pending: Promise<void> | null = null;
 
+/**
+ * A short fingerprint of the schema in the code (tables, columns, indexes, enum values).
+ * When the database already has this fingerprint, a new server instance skips the sync:
+ * one quick query instead of seven, so the first page after a pause opens faster.
+ */
+function codeFingerprint(): string {
+  const parts: string[] = [];
+  for (const value of Object.values(schema) as unknown[]) {
+    if (is(value, PgTable)) {
+      const config = getTableConfig(value);
+      parts.push(`t:${config.name}:${config.columns.map((column) => `${column.name}/${column.getSQLType()}/${column.notNull ? 1 : 0}`).join(",")}`);
+      parts.push(`i:${config.indexes.map((index) => index.config.name ?? "").join(",")}`);
+      parts.push(`u:${config.uniqueConstraints.map((item) => item.getName() ?? "").join(",")}`);
+      parts.push(`f:${config.foreignKeys.map((item) => item.getName()).join(",")}`);
+    } else if (isPgEnum(value)) {
+      const item = value as PgEnum<[string, ...string[]]>;
+      parts.push(`e:${item.enumName}:${item.enumValues.join(",")}`);
+    }
+  }
+  parts.sort();
+  return createHash("sha256").update(`v1|${parts.join("|")}`).digest("hex").slice(0, 32);
+}
+
+async function storedFingerprint(): Promise<string | null> {
+  try {
+    const { rows } = await pool.query<{ fingerprint: string }>('SELECT fingerprint FROM "_schema_sync" WHERE id = 1');
+    return rows[0]?.fingerprint ?? null;
+  } catch {
+    return null; // the table is not there yet
+  }
+}
+
+async function saveFingerprint(fingerprint: string): Promise<void> {
+  await run('CREATE TABLE IF NOT EXISTS "_schema_sync" (id integer PRIMARY KEY, fingerprint text NOT NULL, synced_at timestamptz NOT NULL DEFAULT now())');
+  await run(`INSERT INTO "_schema_sync" (id, fingerprint) VALUES (1, ${literal(fingerprint)}) ON CONFLICT (id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, synced_at = now()`);
+}
+
 /** Memoised per server instance; a failure is retried by the next request. */
 export function ensureSchema(): Promise<void> {
   if (!databaseIsConfigured()) return Promise.resolve();
   if (!pending) {
     pending = (async () => {
+      const fingerprint = codeFingerprint();
+      if ((await storedFingerprint()) === fingerprint) return;
+      skipped = 0;
       await syncEnums();
       const { created } = await syncTables();
       await syncIdentities();
@@ -202,6 +245,8 @@ export function ensureSchema(): Promise<void> {
       // Users: the same full name is allowed (the login is unique, not the name).
       await pool.query('DROP INDEX IF EXISTS "users_username_normalized_unique"');
       if (created.length) logger.info({ tables: created }, "schema sync created missing tables");
+      // Something did not apply: no fingerprint, so the next server instance tries again.
+      if (skipped === 0) await saveFingerprint(fingerprint);
     })().catch((error) => {
       pending = null;
       throw error;
