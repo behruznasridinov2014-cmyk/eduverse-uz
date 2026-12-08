@@ -268,3 +268,33 @@ tr.is-clickable:hover td, li.is-clickable:hover { background: var(--ev-primary-s
 .my-bill-rows{display:grid;gap:6px;width:100%;margin:8px 0 4px;padding-top:12px;border-top:1px solid var(--line,#eee)}
 .my-bill-rows span{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .eco-hint { margin: -4px 0 10px; font-size: 13px; }
+
+/* Telegram-like chat: read ticks, voice messages, round video notes */
+.eco-bubble time { display: inline-flex; align-items: center; gap: 3px; float: right; margin: 4px 0 0 10px; font-size: 11px; opacity: .8; }
+.chat-ticks { flex: none; }
+.chat-ticks.is-read { color: #7FD3FF; }
+.eco-bubble:not(.mine) .chat-ticks.is-read, .eco-last .chat-ticks.is-read { color: var(--sky-deep); }
+.eco-last { display: inline-flex; align-items: center; gap: 4px; }
+.eco-compose { position: relative; align-items: flex-end; }
+.chat-media-btn { flex: none; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.chat-recording { position: absolute; inset: 6px 10px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 16px; background: var(--surface-3); border: 1px solid var(--line-2); }
+.chat-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); animation: chat-blink 1s infinite; flex: none; }
+.chat-rec-hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.chat-rec-preview { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); width: 200px; height: 200px; border-radius: 50%; object-fit: cover; border: 3px solid var(--ev-primary); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .55); background: #000; }
+.chat-rec-error { position: absolute; bottom: calc(100% + 4px); left: 12px; font-size: 12.5px; color: var(--bad); font-weight: 600; }
+@keyframes chat-blink { 50% { opacity: .25; } }
+.chat-voice { display: flex; align-items: center; gap: 10px; min-width: 210px; }
+.chat-play { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--ev-primary); color: #fff; }
+.eco-bubble.mine .chat-play { background: #fff; color: var(--ev-primary); }
+.chat-wave { flex: 1; height: 26px; display: flex; align-items: center; gap: 2px; }
+.chat-wave i { flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; opacity: .35; }
+.chat-wave i.on { opacity: 1; }
+.chat-voice small { font-size: 12px; opacity: .85; font-variant-numeric: tabular-nums; }
+.eco-bubble.is-video { background: transparent !important; border: 0 !important; padding: 0; }
+.eco-bubble.is-video time { float: none; display: flex; justify-content: flex-end; color: var(--text-3); }
+.chat-video { position: relative; width: 200px; height: 200px; border-radius: 50%; overflow: hidden; padding: 0; border: 3px solid var(--ev-primary-line); background: var(--surface-3); cursor: pointer; display: block; }
+.chat-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chat-video-cover { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ev-primary); }
+.chat-video-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .45); color: #fff; }
+.chat-video small { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: rgba(0, 0, 0, .5); color: #fff; font-size: 11.5px; }
+@media (max-width: 520px) { .chat-video, .chat-rec-preview { width: 170px; height: 170px; } .chat-voice { min-width: 170px; } }

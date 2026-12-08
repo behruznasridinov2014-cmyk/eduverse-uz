@@ -20,6 +20,7 @@ import { ClassPupilsModal, PupilModal } from './school-panels';
  * parent ↔ teacher messages, the parent's weekly report, tuition payments and timetable changes.
  */
 const subj = (subject: string, language: Language) => (subject ? lessonSubjectName(subject, language) : '');
+import { MediaRecorderBar, ReadTicks, VideoNote, VoiceBubble, rememberMedia, type MediaKind } from './chat-media';
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
 const sum = (value: number) => `${value.toLocaleString('ru-RU')} ${'сум'}`;
 const shortDate = (value: string) => { const d = new Date(`${value.slice(0, 10)}T12:00:00`); return Number.isNaN(d.getTime()) ? value : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -448,8 +449,8 @@ export function TeacherDayPage({ language, onOpen }: { language: Language; onOpe
 /* ------------------------------------------------------------------ */
 /* 3. Messages: parents ↔ teachers                                      */
 /* ------------------------------------------------------------------ */
-type Thread = { studentId: string; studentName: string; otherId: string; otherName: string; subtitle: string; last: { body: string; at: string; mine: boolean } | null; unread: number };
-type Message = { id: string; body: string; fromId: string; createdAt: string; mine: boolean };
+type Thread = { studentId: string; studentName: string; otherId: string; otherName: string; subtitle: string; last: { body: string; at: string; mine: boolean; read?: boolean; kind?: string } | null; unread: number };
+type Message = { id: string; body: string; fromId: string; createdAt: string; mine: boolean; readAt?: string | null; kind?: 'text' | 'voice' | 'video'; duration?: number | null };
 
 export function MessagesPage({ user, language }: { user: User; language: Language }) {
   const threads = useLoad<{ threads: Thread[] }>('/api/me/family-threads');
@@ -478,7 +479,7 @@ export function MessagesPage({ user, language }: { user: User; language: Languag
                   <span className="eco-thread-text">
                     <b>{item.otherName}</b>
                     <small>{isParent ? `${item.studentName} · ${item.subtitle}` : `${t(language, 'O‘quvchi', 'Ученик', 'Pupil')}: ${item.studentName} · ${item.subtitle}`}</small>
-                    {item.last && <small className="muted">{item.last.mine ? `${t(language, 'Siz', 'Вы', 'You')}: ` : ''}{item.last.body}</small>}
+                    {item.last && <small className="muted eco-last">{item.last.mine && <ReadTicks read={Boolean(item.last.read)} language={language} />}{item.last.kind === 'voice' ? `🎤 ${t(language, 'Ovozli xabar', 'Голосовое сообщение', 'Voice message')}` : item.last.kind === 'video' ? `📹 ${t(language, 'Videoxabar', 'Видеосообщение', 'Video message')}` : item.last.body}</small>}
                   </span>
                   {item.unread > 0 && <span className="eco-unread">{item.unread}</span>}
                 </button>
@@ -511,21 +512,29 @@ function Conversation({ thread, language, onBack, onSent }: { thread: Thread; la
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 8000);
     return () => window.clearInterval(timer);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function post(payload: Record<string, unknown>, media?: string) {
+    setBusy(true); setSendError(null);
+    try {
+      const response = await customFetch<{ message: Message }>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (media) rememberMedia(response.message.id, media);
+      setData({ messages: [...(data?.messages ?? []), response.message] });
+      onSent();
+      return true;
+    } catch (requestError) {
+      setSendError(requestError);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function send(event: FormEvent) {
     event.preventDefault();
     const body = text.trim();
     if (!body || busy) return;
-    setBusy(true); setSendError(null);
-    try {
-      const response = await customFetch<{ message: Message }>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
-      setData({ messages: [...(data?.messages ?? []), response.message] });
-      setText('');
-      onSent();
-    } catch (requestError) {
-      setSendError(requestError);
-    } finally {
-      setBusy(false);
-    }
+    if (await post({ body })) setText('');
+  }
+  async function sendMedia(kind: MediaKind, media: string, duration: number) {
+    await post({ kind, media, duration }, media);
   }
   return (
     <>
@@ -538,9 +547,11 @@ function Conversation({ thread, language, onBack, onSent }: { thread: Thread; la
         {error ? <ErrorNote error={error} language={language} /> : !data ? <LoadingBlock language={language} /> : data.messages.length === 0
           ? <p className="muted eco-empty">{t(language, 'Hali xabar yo‘q. Birinchi bo‘lib yozing.', 'Сообщений пока нет. Напишите первым.', 'No messages yet. Write first.')}</p>
           : data.messages.map((message) => (
-            <div key={message.id} className={`eco-bubble ${message.mine ? 'mine' : ''}`}>
-              <p>{message.body}</p>
-              <time>{new Date(message.createdAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
+            <div key={message.id} className={`eco-bubble ${message.mine ? 'mine' : ''} ${message.kind === 'video' ? 'is-video' : ''}`}>
+              {message.kind === 'voice' ? <VoiceBubble id={message.id} duration={message.duration ?? 1} language={language} />
+                : message.kind === 'video' ? <VideoNote id={message.id} duration={message.duration ?? 1} language={language} />
+                : <p>{message.body}</p>}
+              <time>{new Date(message.createdAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{message.mine && <ReadTicks read={Boolean(message.readAt)} language={language} />}</time>
             </div>
           ))}
         <div ref={bottom} />
@@ -548,7 +559,9 @@ function Conversation({ thread, language, onBack, onSent }: { thread: Thread; la
       {sendError ? <ErrorNote error={sendError} language={language} /> : null}
       <form className="eco-compose" onSubmit={send}>
         <textarea className="input" rows={2} value={text} maxLength={2000} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(event); } }} placeholder={t(language, 'Xabar…', 'Сообщение…', 'Message…')} />
-        <button type="submit" className="btn primary" disabled={busy || !text.trim()} aria-label={t(language, 'Yuborish', 'Отправить', 'Send')}><Send size={16} /></button>
+        {text.trim()
+          ? <button type="submit" className="btn primary" disabled={busy} aria-label={t(language, 'Yuborish', 'Отправить', 'Send')}><Send size={16} /></button>
+          : <MediaRecorderBar language={language} disabled={busy} onSend={sendMedia} />}
       </form>
     </>
   );

@@ -8,6 +8,7 @@ import {
   classesTable,
   db,
   familyMessagesTable,
+  familyMessageMediaTable,
   journalMarksTable,
   parentLinksTable,
   schoolMembersTable,
@@ -368,7 +369,7 @@ router.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher"), 
     .orderBy(desc(familyMessagesTable.createdAt)).limit(1000);
   const summary = (parentId: string, teacherId: string, studentId: string) => {
     const rows = messages.filter((row) => row.parentId === parentId && row.teacherId === teacherId && row.studentId === studentId);
-    return { last: rows[0] ? { body: rows[0].body.slice(0, 140), at: rows[0].createdAt, mine: rows[0].fromId === viewer.id } : null, unread: rows.filter((row) => row.fromId !== viewer.id && !row.readAt).length };
+    return { last: rows[0] ? { body: rows[0].body.slice(0, 140), at: rows[0].createdAt, mine: rows[0].fromId === viewer.id, read: Boolean(rows[0].readAt), kind: rows[0].kind } : null, unread: rows.filter((row) => row.fromId !== viewer.id && !row.readAt).length };
   };
   if (viewer.role === "parent") {
     const children = await db.select({ id: usersTable.id, name: usersTable.username }).from(parentLinksTable)
@@ -421,26 +422,56 @@ router.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("pare
   const { parentId, teacherId } = threadParties(viewer, otherId);
   if (!(await threadAllowed(parentId, teacherId, studentId))) { res.status(403).json({ error: "This conversation is not available." }); return; }
   const where = and(eq(familyMessagesTable.parentId, parentId), eq(familyMessagesTable.teacherId, teacherId), eq(familyMessagesTable.studentId, studentId));
-  const rows = await db.select({ id: familyMessagesTable.id, body: familyMessagesTable.body, fromId: familyMessagesTable.fromId, createdAt: familyMessagesTable.createdAt, readAt: familyMessagesTable.readAt })
+  const rows = await db.select({ id: familyMessagesTable.id, body: familyMessagesTable.body, fromId: familyMessagesTable.fromId, createdAt: familyMessagesTable.createdAt, readAt: familyMessagesTable.readAt, kind: familyMessagesTable.kind, duration: familyMessagesTable.duration })
     .from(familyMessagesTable).where(where).orderBy(desc(familyMessagesTable.createdAt)).limit(200);
   await db.update(familyMessagesTable).set({ readAt: new Date() }).where(and(where, isNull(familyMessagesTable.readAt), sql`${familyMessagesTable.fromId} <> ${viewer.id}`));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ messages: rows.reverse().map((row) => ({ ...row, mine: row.fromId === viewer.id })) });
 });
 
+// Voice messages and round video notes, like in Telegram: up to 2 minutes of voice, 1 minute of video.
+const MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime)(;codecs=[\w.,"-]+)?;base64$/;
+const MEDIA_MAX = 3_000_000; // characters of base64 (~2.2 MB)
+
 router.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
   const viewer = viewerOf(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
-  const body = str(isRecord(req.body) ? req.body.body : "", 2000);
+  const input = isRecord(req.body) ? req.body : {};
+  const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
+  const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
+  const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
+  const comma = media.indexOf(",");
+  const head = comma > 0 ? media.slice(0, comma) : "";
+  if (kind !== "text" && (media.length > MEDIA_MAX || !MEDIA_HEAD.test(head) || !head.startsWith(kind === "voice" ? "data:audio/" : "data:video/") || !/^[A-Za-z0-9+/=]+$/.test(media.slice(comma + 1)))) {
+    res.status(400).json({ error: kind === "voice" ? "The voice message is too long or broken." : "The video is too long or broken." });
+    return;
+  }
+  const body = kind === "voice" ? "🎤" : kind === "video" ? "📹" : str(input.body, 2000);
   if (!isValidUuid(studentId) || !isValidUuid(otherId) || body.length < 1) { res.status(400).json({ error: "Write a message." }); return; }
   const { parentId, teacherId } = threadParties(viewer, otherId);
   const allowed = await threadAllowed(parentId, teacherId, studentId);
   if (!allowed) { res.status(403).json({ error: "This conversation is not available." }); return; }
-  const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body }).returning();
+  const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body, kind, duration }).returning();
+  if (kind !== "text") await db.insert(familyMessageMediaTable).values({ messageId: row!.id, data: media });
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  await pushNotice([otherId], "messages", `Сообщение · ${me?.name ?? ""}`, body.slice(0, 200), "/messages", { telegram: true });
-  res.status(201).json({ message: { id: row!.id, body: row!.body, fromId: row!.fromId, createdAt: row!.createdAt, mine: true } });
+  const preview = kind === "voice" ? `🎤 Голосовое сообщение · ${duration} с` : kind === "video" ? `📹 Видеосообщение · ${duration} с` : body.slice(0, 200);
+  await pushNotice([otherId], "messages", `Сообщение · ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
+  res.status(201).json({ message: { id: row!.id, body: row!.body, fromId: row!.fromId, createdAt: row!.createdAt, kind, duration, readAt: null, mine: true } });
+});
+
+/** The sound or video of one voice message / video note (only the two people of the chat). */
+router.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf(res);
+  const messageId = String(req.params.messageId ?? "");
+  if (!isValidUuid(messageId)) { res.status(400).json({ error: "Invalid message." }); return; }
+  const [row] = await db.select({ parentId: familyMessagesTable.parentId, teacherId: familyMessagesTable.teacherId, data: familyMessageMediaTable.data })
+    .from(familyMessagesTable)
+    .innerJoin(familyMessageMediaTable, eq(familyMessageMediaTable.messageId, familyMessagesTable.id))
+    .where(eq(familyMessagesTable.id, messageId)).limit(1);
+  if (!row || (row.parentId !== viewer.id && row.teacherId !== viewer.id)) { res.status(404).json({ error: "Not found." }); return; }
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.json({ data: row.data });
 });
 
 /** The parent's weekly report about one child. */
