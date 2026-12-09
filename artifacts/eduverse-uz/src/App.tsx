@@ -271,6 +271,7 @@ function App(){
         <Suspense fallback={<LoadingBlock language={lang}/>}>
         {forbidden&&auth.user?<RoleBlocked language={lang} role={auth.user.role} goHome={()=>navigate('/dashboard')}/>
         :location==='/profile'&&auth.user?<ProfilePage user={auth.user} language={lang} onSignedOut={()=>navigate('/')}/>
+        :(location==='/'||location==='/dashboard')&&auth.user&&OWNER_HOME_ROLES.includes(auth.user.role)?<Redirect to="/admin"/>
         :location==='/'||location==='/dashboard'?<RoleOverviewPage user={auth.user!} school={school} language={lang} onOpen={navigate}/>
         :location==='/teacher'&&auth.user?<TeacherPage school={school} user={auth.user} language={lang} onOpen={navigate}/>
         :location==='/parent'&&auth.user?<ParentPage language={lang} onOpen={navigate}/>
@@ -301,7 +302,7 @@ function App(){
         :<NotFound language={lang} goHome={()=>navigate('/dashboard')}/>}
         </Suspense>
       </div>
-      {userRole&&<nav className="tabbar-dock" aria-label="Mobile navigation">
+      {userRole&&MOBILE_NAV[userRole].length>1&&<nav className="tabbar-dock" aria-label="Mobile navigation">
         <GlassTabs className="tabbar" ariaLabel="Mobile navigation" activeKey={MOBILE_NAV[userRole].find(label=>{const item=NAV_ITEMS.find(entry=>entry.label===label);return item&&active(item.href)})??null}
           onSelect={label=>{const item=NAV_ITEMS.find(entry=>entry.label===label);if(item)navigate(item.href)}}
           items={MOBILE_NAV[userRole].map(label=>{const Icon=NAV_ICON[label];return{key:label,label:NAV_SHORT[lang][label]??navLabel(lang,label),icon:Icon?<Icon size={25}/>:null}})}/>
@@ -332,15 +333,17 @@ const NAV_ITEMS:NavItem[]=[
   {label:'Analytics',href:'/analytics',icon:BarChart3,tone:'violet'},
   {label:'Changes',href:'/changes',icon:CalendarClock,tone:'pink'},
 ];
+/** The platform's own admins have no separate home: «Управление» already shows the overview (owner, 9 Dec 2026). */
+const OWNER_HOME_ROLES:User['role'][]=['education_admin','ministry_admin','platform_superadmin'];
 const ROLE_NAV:Record<User['role'],string[]>={
   student:['Overview','Schedule','Lesson room','Trainer','Chemistry lab','Homework','My grades','Textbook library'],
   teacher:['Overview','My day','Schedule','Check homework','Messages','Teacher workspace','Textbook library'],
   parent:['Overview','Schedule','Family view','Messages','Textbook library'],
   school_director:['Overview','School insights','Classes','Schedule','Attendance','Changes','Analytics'],
   school_admin:['Overview','School insights','Classes','Schedule','Attendance','Changes','Analytics'],
-  education_admin:['Overview','Administration'],
-  ministry_admin:['Overview','Administration'],
-  platform_superadmin:['Overview','Administration'],
+  education_admin:['Administration'],
+  ministry_admin:['Administration'],
+  platform_superadmin:['Administration'],
 };
 /** Phone bottom bar: the five most used sections of each role (the rest are in the ☰ menu). */
 const MOBILE_NAV:Record<User['role'],string[]>={
@@ -349,9 +352,9 @@ const MOBILE_NAV:Record<User['role'],string[]>={
   parent:['Overview','Family view','Messages','Textbook library'],
   school_director:['Overview','School insights','Classes','Schedule','Attendance'],
   school_admin:['Overview','School insights','Classes','Schedule','Attendance'],
-  education_admin:['Overview','Administration'],
-  ministry_admin:['Overview','Administration'],
-  platform_superadmin:['Overview','Administration'],
+  education_admin:['Administration'],
+  ministry_admin:['Administration'],
+  platform_superadmin:['Administration'],
 };
 const NAV_SHORT:Record<Lang,Record<string,string>>={
   Uzbek:{'Check homework':'Vazifalar',Schedule:'Jadval',Support:'Yordam','My grades':'Baholar',Trainer:'Trenajyor',Overview:'Bosh sahifa','Lesson room':'Dars','Topics & 3D':'Mavzu','Chemistry lab':'3D','Attendance':'Davomat','Teacher workspace':'Kabinet',Homework:'Vazifalar','Textbook library':'Kitoblar','Interactive board':'Doska','Family view':'Oila','School insights':'Maktab',Classes:'Sinflar',Administration:'Boshqaruv','My day':'Kunim',Messages:'Xabarlar',Analytics:'Tahlil',Finance:'To‘lov',Changes:'O‘zgarish'},
