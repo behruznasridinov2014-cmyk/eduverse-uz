@@ -973,6 +973,9 @@ export function LoginPage({ language, onLanguageChange, onSuccess }: AuthPagePro
         </form>
       ) : (
         <>
+          {auth.accountNotice?.kind === 'school-off' && (
+            <div className="notice" role="alert">{language === 'Uzbek' ? 'Maktab vaqtincha o‘chirilgan. EDUVERSE ma’muriyatiga murojaat qiling.' : language === 'Русский' ? 'Школа временно отключена. Свяжитесь с администрацией EDUVERSE.' : 'The school is switched off for now. Contact the EDUVERSE administration.'}</div>
+          )}
           {auth.accountNotice?.kind === 'signed-out' && (
             <div className="notice" role="status">{language === 'Uzbek' ? 'Boshqa oynada hisobdan chiqildi. Qaytadan kiring.' : language === 'Русский' ? 'В другой вкладке выполнен выход. Войдите снова.' : 'You were signed out in another tab. Please sign in again.'}</div>
           )}

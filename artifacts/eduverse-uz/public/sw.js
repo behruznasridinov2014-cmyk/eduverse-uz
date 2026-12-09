@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eduverse-uz-shell-v3';
+const CACHE_NAME = 'eduverse-uz-shell-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -18,6 +18,22 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).pathname.startsWith('/api')) return;
+
+  // Files under /assets/ and fonts have the version in their name and never change: take them
+  // from the phone's cache right away, without asking the network first.
+  const path = new URL(request.url).pathname;
+  if (path.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })),
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(request).then((response) => {

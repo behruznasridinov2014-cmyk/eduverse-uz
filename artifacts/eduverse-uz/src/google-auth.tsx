@@ -36,6 +36,7 @@ export function GoogleSignInButton({ language }: { language: AppLanguage }) {
   const notice = reason === 'notlinked'
     ? t(language, 'Bu Google hisob hech kimga bog‘lanmagan. Avval login va parol bilan kiring, profilda «Google’ni bog‘lash»ni bosing.', 'Этот Google-аккаунт ни к кому не привязан. Сначала войдите по логину и паролю, затем в профиле нажмите «Привязать Google».', 'This Google account is not linked. Sign in with your login first, then link Google in the profile.')
     : reason === 'blocked' ? t(language, 'Hisob maktab tomonidan yopilgan.', 'Аккаунт закрыт школой.', 'The account is closed by the school.')
+    : reason === 'schooloff' ? t(language, 'Maktab vaqtincha o‘chirilgan. EDUVERSE ma’muriyatiga murojaat qiling.', 'Школа временно отключена. Свяжитесь с администрацией EDUVERSE.', 'The school is switched off for now. Contact the EDUVERSE administration.')
       : reason === 'error' ? t(language, 'Google orqali kirib bo‘lmadi. Qayta urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте ещё раз.', 'Google sign-in failed. Try again.') : '';
   if (!status?.enabled) return notice ? <p className="auth-note">{notice}</p> : null;
   return (

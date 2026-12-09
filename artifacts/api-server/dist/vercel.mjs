@@ -42711,6 +42711,11 @@ var init_school = __esm({
       /** Test mode set by the owner: today's lessons are open at any time (for trying the lesson). */
       lessonsAnyTime: boolean("lessons_any_time").notNull().default(false),
       planUntil: timestamp("plan_until", { withTimezone: true }),
+      /**
+       * Set by the owner when the school is switched off (e.g. it has not paid): nothing is deleted,
+       * but its people cannot sign in until the owner switches it on again. null = the school works.
+       */
+      disabledAt: timestamp("disabled_at", { withTimezone: true }),
       /** What the school pays the owner each month (sum, cash). 0 = not set. */
       monthlyFee: integer("monthly_fee").notNull().default(0),
       /** First month that is charged, "YYYY-MM". */
@@ -45286,6 +45291,15 @@ function isActiveTelegramBindNonce(input) {
 // src/routes/auth.ts
 var SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1e3;
 var ACCOUNT_BLOCKED = ["expelled", "transferred", "disabled"];
+var SCHOOL_OFF_MESSAGE = "The school is switched off for now. Contact the EDUVERSE administration.";
+var OWNER_ACCOUNT_ROLES = ["platform_superadmin", "education_admin", "ministry_admin"];
+var schoolOffFor = (userId) => sql`(exists (select 1 from school_members sm where sm.user_id = ${userId}) and not exists (select 1 from school_members sm join schools s on s.id = sm.school_id where sm.user_id = ${userId} and s.disabled_at is null))`;
+async function schoolIsOff(userId, role) {
+  if (OWNER_ACCOUNT_ROLES.includes(role)) return false;
+  const result = await db.execute(sql`select ${schoolOffFor(userId)} as off`);
+  const row = result.rows[0];
+  return Boolean(row?.off);
+}
 var SHORT_SESSION_MS = 12 * 60 * 60 * 1e3;
 var isProduction2 = process.env.NODE_ENV === "production";
 var allowPublicRegistration = process.env.EDUVERSE_ALLOW_PUBLIC_REGISTRATION === "1";
@@ -45465,7 +45479,7 @@ function clearSessionCookie(res) {
 async function authenticatedUserForRequest(req) {
   const token = readSessionToken(req);
   if (!token) return null;
-  const [user3] = await db.select({ account: usersTable }).from(sessionsTable).innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id)).where(
+  const [user3] = await db.select({ account: usersTable, schoolOff: schoolOffFor(usersTable.id) }).from(sessionsTable).innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id)).where(
     and(
       eq(sessionsTable.tokenHash, hashSessionToken(token)),
       isNull(sessionsTable.revokedAt),
@@ -45473,6 +45487,7 @@ async function authenticatedUserForRequest(req) {
     )
   ).limit(1);
   if (user3 && ACCOUNT_BLOCKED.includes(user3.account.status)) return null;
+  if (user3 && user3.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user3.account.role)) return null;
   return user3?.account ?? null;
 }
 function challengeTokenFrom(value) {
@@ -45498,7 +45513,8 @@ function requireAuthenticatedRole(...allowedRoles) {
       role: usersTable.role,
       sessionId: sessionsTable.id,
       lastSeenAt: sessionsTable.lastSeenAt,
-      device: sessionsTable.device
+      device: sessionsTable.device,
+      schoolOff: schoolOffFor(usersTable.id)
     }).from(sessionsTable).innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id)).where(
       and(
         eq(sessionsTable.tokenHash, hashSessionToken(token)),
@@ -45509,6 +45525,10 @@ function requireAuthenticatedRole(...allowedRoles) {
     if (!user3) {
       clearSessionCookie(res);
       res.status(401).json({ error: "Authentication required." });
+      return;
+    }
+    if (user3.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user3.role)) {
+      res.status(401).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
       return;
     }
     if (!allowedRoles.includes(user3.role)) {
@@ -45636,6 +45656,10 @@ router.post(
       res.status(403).json({ error: "This account is closed by the school. Contact the school administration." });
       return;
     }
+    if (await schoolIsOff(user3.id, user3.role)) {
+      res.status(403).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
+      return;
+    }
     if (user3.twoFactorEnabled) {
       if (!user3.twoFactorSecret) {
         res.status(503).json({ error: "Two-factor authentication is not configured correctly." });
@@ -45710,7 +45734,9 @@ router.get("/auth/me", async (req, res) => {
     username: usersTable.username,
     login: usersTable.login,
     role: usersTable.role,
-    createdAt: usersTable.createdAt
+    createdAt: usersTable.createdAt,
+    status: usersTable.status,
+    schoolOff: schoolOffFor(usersTable.id)
   }).from(sessionsTable).innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id)).where(
     and(
       eq(sessionsTable.tokenHash, hashSessionToken(token)),
@@ -45723,7 +45749,17 @@ router.get("/auth/me", async (req, res) => {
     res.status(401).json({ error: "Authentication required." });
     return;
   }
-  res.json({ user: user3 });
+  if (ACCOUNT_BLOCKED.includes(user3.status)) {
+    clearSessionCookie(res);
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  if (user3.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user3.role)) {
+    res.status(401).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
+    return;
+  }
+  const { status: _status, schoolOff: _schoolOff, ...visible } = user3;
+  res.json({ user: visible });
 });
 router.post("/auth/logout", requireAllowedOrigin, async (req, res) => {
   const token = readSessionToken(req);
@@ -46514,6 +46550,10 @@ router.get("/auth/google/callback", loginAddressLimiter, async (req, res) => {
   }
   if (ACCOUNT_BLOCKED.includes(user3.status)) {
     res.redirect(302, "/login?google=blocked");
+    return;
+  }
+  if (await schoolIsOff(user3.id, user3.role)) {
+    res.redirect(302, "/login?google=schooloff");
     return;
   }
   if (user3.twoFactorEnabled) {
@@ -57496,7 +57536,7 @@ router10.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRo
   res.json({ on });
 });
 router10.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
-  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, createdAt: schoolsTable.createdAt }).from(schoolsTable);
+  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, disabledAt: schoolsTable.disabledAt, createdAt: schoolsTable.createdAt }).from(schoolsTable);
   const ids = schools.map((school2) => school2.id);
   const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
   const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
@@ -57510,6 +57550,7 @@ router10.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async 
       district: school2.district,
       isDemo: school2.isDemo,
       lessonsAnyTime: school2.lessonsAnyTime,
+      disabledAt: school2.disabledAt ? school2.disabledAt.toISOString() : null,
       createdAt: school2.createdAt ? school2.createdAt.toISOString() : null,
       director: director ? { name: director.name, phone: director.phone ?? null } : null,
       deputies: own.filter((row) => row.role === "school_admin").length,
@@ -57520,6 +57561,57 @@ router10.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async 
   }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ schools: rows });
+});
+router10.put("/admin/schools/:schoolId/active", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!isRecord9(req.body) || typeof req.body.active !== "boolean") {
+    res.status(400).json({ error: "active must be true or false." });
+    return;
+  }
+  const active = req.body.active;
+  const [row] = await db.update(schoolsTable).set({ disabledAt: active ? null : /* @__PURE__ */ new Date(), updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolsTable.id, schoolId)).returning({ id: schoolsTable.id, disabledAt: schoolsTable.disabledAt });
+  if (!row) {
+    res.status(404).json({ error: "School not found." });
+    return;
+  }
+  await writeAudit(schoolId, viewerOf5(res).id, active ? "school-on" : "school-off", null, {});
+  res.json({ active, disabledAt: row.disabledAt ? row.disabledAt.toISOString() : null });
+});
+router10.delete("/admin/schools/:schoolId", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  const [school2] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolId)).limit(1);
+  if (!school2) {
+    res.status(404).json({ error: "School not found." });
+    return;
+  }
+  const typed = isRecord9(req.body) && typeof req.body.confirmName === "string" ? req.body.confirmName.trim() : "";
+  if (typed !== school2.name.trim()) {
+    res.status(400).json({ error: "Type the school name exactly to delete it." });
+    return;
+  }
+  const members = (await db.select({ userId: schoolMembersTable.userId }).from(schoolMembersTable).where(eq(schoolMembersTable.schoolId, schoolId))).map((row) => row.userId);
+  const elsewhere = new Set(members.length ? (await db.select({ userId: schoolMembersTable.userId }).from(schoolMembersTable).where(and(inArray(schoolMembersTable.userId, members), notInArray(schoolMembersTable.schoolId, [schoolId])))).map((row) => row.userId) : []);
+  const onlyHere = members.filter((id) => !elsewhere.has(id));
+  try {
+    await db.transaction(async (tx) => {
+      await tx.delete(schoolsTable).where(eq(schoolsTable.id, schoolId));
+      if (onlyHere.length) await tx.delete(usersTable).where(and(inArray(usersTable.id, onlyHere), notInArray(usersTable.role, [...OWNER_ROLES])));
+    });
+  } catch (error) {
+    logger.error({ err: error, schoolId }, "school delete failed");
+    res.status(409).json({ error: "The school could not be deleted: some of its records are still used elsewhere." });
+    return;
+  }
+  await writeAudit(null, viewerOf5(res).id, "school-delete", null, { schoolId, name: school2.name, people: onlyHere.length });
+  res.json({ deleted: true, people: onlyHere.length });
 });
 router10.get("/admin/plans", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, plan: schoolsTable.plan, planUntil: schoolsTable.planUntil, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, monthlyFee: schoolsTable.monthlyFee, billingStart: schoolsTable.billingStart, billingCurrency: schoolsTable.billingCurrency, billingDay: schoolsTable.billingDay, billingContact: schoolsTable.billingContact, billingPhone: schoolsTable.billingPhone }).from(schoolsTable);

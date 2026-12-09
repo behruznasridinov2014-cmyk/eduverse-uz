@@ -218,3 +218,35 @@
 .landing-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--ev-primary-soft);color:var(--ev-primary)}
 .landing-contact{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:var(--ev-r-md);background:var(--ev-primary-soft);color:var(--text);font-size:14.5px}
 .landing-contact svg{flex:none;color:var(--ev-primary)}
+
+/* Owner: switch a school off / delete it (owner-setup.tsx SchoolAccessPanel), Apple-style grouped list + alert */
+.school-access { display: grid; gap: 8px; max-width: 640px; }
+.ios-group { background: var(--surface, #fff); border-radius: 14px; padding: 0 16px; box-shadow: 0 0 0 0.5px rgba(60, 60, 67, 0.18); }
+.ios-group .glass-switch-row { padding: 13px 0; }
+.ios-group .glass-switch-text { display: grid; gap: 2px; }
+.ios-group .glass-switch-text small { color: var(--text-3, #8e8e93); font-size: 13px; }
+.ios-footnote { margin: 0 16px 14px; font-size: 13px; line-height: 1.4; color: var(--text-3, #8e8e93); }
+.ios-row-button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 0; border: 0; background: none; font: inherit; font-size: 16px; cursor: pointer; }
+.ios-row-button.destructive, .ios-alert-actions .destructive { color: #ff3b30; }
+.ios-row-button:disabled { opacity: .5; cursor: default; }
+.ios-alert-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.32); animation: ios-fade .18s ease-out; }
+.ios-alert { width: min(300px, 100%); border-radius: 14px; overflow: hidden; background: #f6f6f8; isolation: isolate; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); text-align: center; animation: ios-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
+.ios-alert-body { padding: 19px 16px 15px; display: grid; gap: 6px; }
+.ios-alert-body h4 { margin: 0; font-size: 17px; font-weight: 600; color: #1c1c1e; }
+.ios-alert-body p { margin: 0; font-size: 13px; line-height: 1.38; color: #1c1c1e; }
+.ios-alert-body input { margin-top: 10px; width: 100%; box-sizing: border-box; padding: 7px 8px; font: inherit; font-size: 14px; border-radius: 7px; border: 0.5px solid rgba(60, 60, 67, 0.3); background: #fff; color: #1c1c1e; }
+.ios-alert-body input:focus { outline: 2px solid rgba(0, 122, 255, 0.45); outline-offset: 0; }
+.ios-alert-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 0.5px solid rgba(60, 60, 67, 0.29); }
+.ios-alert-actions button { padding: 12px 8px; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; background: #f6f6f8; font: inherit; font-size: 17px; color: #007aff; cursor: pointer; }
+.ios-alert-actions button + button { border-left: 0.5px solid rgba(60, 60, 67, 0.29); font-weight: 600; }
+.ios-alert-actions button:disabled { opacity: 1; color: rgba(255, 59, 48, 0.35); cursor: default; }
+.ios-alert-actions button:active:not(:disabled) { background: rgba(0, 0, 0, 0.06); }
+@keyframes ios-fade { from { opacity: 0; } }
+@keyframes ios-pop { from { opacity: 0; transform: scale(1.12); } }
+html[data-theme="night"] .ios-group { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
+html[data-theme="night"] .ios-alert { background: #2c2c2e; }
+html[data-theme="night"] .ios-alert-body h4, html[data-theme="night"] .ios-alert-body p { color: #f2f2f7; }
+html[data-theme="night"] .ios-alert-body input { background: rgba(0, 0, 0, 0.35); color: #f2f2f7; border-color: rgba(255, 255, 255, 0.15); }
+html[data-theme="night"] .ios-alert-actions button { color: #0a84ff; background: #2c2c2e; }
+html[data-theme="night"] .ios-row-button.destructive, html[data-theme="night"] .ios-alert-actions .destructive { color: #ff453a; }
+@media (prefers-reduced-motion: reduce) { .ios-alert, .ios-alert-backdrop { animation: none; } }

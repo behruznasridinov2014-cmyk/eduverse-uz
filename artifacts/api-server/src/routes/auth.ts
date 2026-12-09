@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, or, sql, type AnyColumn } from "drizzle-orm";
 import { createHash, randomBytes } from "node:crypto";
 import {
   Router,
@@ -59,6 +59,21 @@ import {
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 /** Study statuses that cannot sign in (graduates keep access). */
 const ACCOUNT_BLOCKED = ["expelled", "transferred", "disabled"];
+
+/**
+ * The owner switched the school off (it has not paid): its people cannot use EDUVERSE,
+ * but nothing is deleted. A person is shut out only when every school they belong to is off,
+ * and the platform's own admins never are.
+ */
+export const SCHOOL_OFF_MESSAGE = "The school is switched off for now. Contact the EDUVERSE administration.";
+const OWNER_ACCOUNT_ROLES: AccountRole[] = ["platform_superadmin", "education_admin", "ministry_admin"];
+const schoolOffFor = (userId: AnyColumn | string) => sql<boolean>`(exists (select 1 from school_members sm where sm.user_id = ${userId}) and not exists (select 1 from school_members sm join schools s on s.id = sm.school_id where sm.user_id = ${userId} and s.disabled_at is null))`;
+export async function schoolIsOff(userId: string, role: AccountRole): Promise<boolean> {
+  if (OWNER_ACCOUNT_ROLES.includes(role)) return false;
+  const result = await db.execute(sql`select ${schoolOffFor(userId)} as off`);
+  const row = (result as unknown as { rows: Array<{ off: boolean }> }).rows[0];
+  return Boolean(row?.off);
+}
 /** Without “remember me” the cookie dies with the browser; the server copy lives at most 12 hours. */
 const SHORT_SESSION_MS = 12 * 60 * 60 * 1000;
 const isProduction = process.env.NODE_ENV === "production";
@@ -331,7 +346,7 @@ async function authenticatedUserForRequest(req: Request): Promise<User | null> {
   const token = readSessionToken(req);
   if (!token) return null;
   const [user] = await db
-    .select({ account: usersTable })
+    .select({ account: usersTable, schoolOff: schoolOffFor(usersTable.id) })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
     .where(
@@ -344,6 +359,8 @@ async function authenticatedUserForRequest(req: Request): Promise<User | null> {
     .limit(1);
   // Expelled, transferred or disabled accounts lose access at once.
   if (user && ACCOUNT_BLOCKED.includes(user.account.status)) return null;
+  // A switched-off school: its people are signed out until the owner switches it on.
+  if (user && user.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user.account.role)) return null;
   return user?.account ?? null;
 }
 
@@ -378,6 +395,7 @@ export function requireAuthenticatedRole(
         sessionId: sessionsTable.id,
         lastSeenAt: sessionsTable.lastSeenAt,
         device: sessionsTable.device,
+        schoolOff: schoolOffFor(usersTable.id),
       })
       .from(sessionsTable)
       .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
@@ -393,6 +411,12 @@ export function requireAuthenticatedRole(
     if (!user) {
       clearSessionCookie(res);
       res.status(401).json({ error: "Authentication required." });
+      return;
+    }
+
+    if (user.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user.role)) {
+      // The session stays: when the school is switched on again it simply works.
+      res.status(401).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
       return;
     }
 
@@ -564,6 +588,10 @@ router.post(
       res.status(403).json({ error: "This account is closed by the school. Contact the school administration." });
       return;
     }
+    if (await schoolIsOff(user.id, user.role)) {
+      res.status(403).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
+      return;
+    }
 
     if (user.twoFactorEnabled) {
       if (!user.twoFactorSecret) {
@@ -658,6 +686,8 @@ router.get("/auth/me", async (req, res) => {
       login: usersTable.login,
       role: usersTable.role,
       createdAt: usersTable.createdAt,
+      status: usersTable.status,
+      schoolOff: schoolOffFor(usersTable.id),
     })
     .from(sessionsTable)
     .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
@@ -675,8 +705,19 @@ router.get("/auth/me", async (req, res) => {
     res.status(401).json({ error: "Authentication required." });
     return;
   }
+  if (ACCOUNT_BLOCKED.includes(user.status)) {
+    clearSessionCookie(res);
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  if (user.schoolOff && !OWNER_ACCOUNT_ROLES.includes(user.role)) {
+    // The cookie stays: once the owner switches the school on, the same sign-in works again.
+    res.status(401).json({ error: SCHOOL_OFF_MESSAGE, code: "school_off" });
+    return;
+  }
 
-  res.json({ user });
+  const { status: _status, schoolOff: _schoolOff, ...visible } = user;
+  res.json({ user: visible });
 });
 
 router.post("/auth/logout", requireAllowedOrigin, async (req, res) => {
@@ -1696,6 +1737,7 @@ router.get("/auth/google/callback", loginAddressLimiter, async (req, res) => {
   const [user] = await db.select().from(usersTable).where(eq(usersTable.googleSub, claims.sub)).limit(1);
   if (!user) { res.redirect(302, "/login?google=notlinked"); return; }
   if (ACCOUNT_BLOCKED.includes(user.status)) { res.redirect(302, "/login?google=blocked"); return; }
+  if (await schoolIsOff(user.id, user.role)) { res.redirect(302, "/login?google=schooloff"); return; }
   // With two-factor protection on, Google alone is not enough: sign in with the password and the code.
   if (user.twoFactorEnabled) { res.redirect(302, "/login?google=twofactor"); return; }
 

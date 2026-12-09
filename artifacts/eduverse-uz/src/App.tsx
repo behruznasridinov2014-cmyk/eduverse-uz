@@ -18,14 +18,9 @@ import { Link, Redirect, useLocation } from 'wouter';
 import { authCopy, AuthLoadingPage, AuthStatusPage, getRoleLabel, LoginPage, ProfilePage } from './auth-pages';
 import { PublicLanding } from './public-home';
 import { useAuth } from './auth-context';
-import { AttendancePage } from './attendance-page';
 import { DirectorDashboard, ParentCabinet } from './cabinets';
 import { LessonPlanner, SchoolImport, UserAvatar, useMustChangePassword } from './school-tools';
-import { SchoolCalendarPanel } from './school-calendar';
-import { OwnerOverview, TestModeToggle } from './owner-setup';
-import { AuditPanel, EnrollRequestPanel, MyRequestsPanel, OwnerRequestsPanel, SchoolPeoplePanel } from './school-requests';
 import { LoadingBlock } from './ui/loading';
-import { SchedulePage } from './schedule';
 import { UpdateBanner } from './update-check';
 import { LessonNowBar } from './lesson-now-bar';
 import { StudentPulse } from './student-home';
@@ -35,19 +30,9 @@ import { HomeStats } from './home-stats';
 import { NAV_ICON, IconJournal, IconPlan, IconHomework, IconClasses, IconTopic } from './nav-icons';
 import { GlassTabs, LensGroup, ThemeSwitch, useSwipeTabs, useTheme } from './glass-nav';
 import { NotificationsBell, StatsSection } from './account';
-import { AnnouncementsPanel, AttendanceSummary, GradeJournal } from './extras';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { useSchoolData, type SchoolData } from './school-data';
 import { useSchoolCourse } from './school-course';
-import {
-  SchoolScopeSummary,
-  ServerAdminSchoolsPanel,
-  ServerClassesPanel,
-  ServerSchoolOverview,
-  ServerTeachingPanel,
-  ServerAccountsPanel,
-  ServerTopicAssignPanel,
-} from './school-panels';
 import {
   Activity, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, CheckCircle2, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, Clock3, Download, Eraser, FileText,
@@ -58,6 +43,46 @@ import {
   Atom, BarChart3, BookMarked, CalendarClock, FlaskConical, ListChecks, MessageCircle, CalendarCheck2, LayoutDashboard, MonitorPlay, NotebookPen, PenTool, School, UserRound,
 } from 'lucide-react';
 // Pages that are not on the first screen load only when opened: the first page comes up faster.
+// Pages and panels that are not needed to draw the sign-in or home screen: each loads when it is opened,
+// and for a signed-in person they are fetched quietly after the first screen (see preloadPages).
+const pageLoaders = {
+  attendance: () => import('./attendance-page'),
+  calendar: () => import('./school-calendar'),
+  owner: () => import('./owner-setup'),
+  requests: () => import('./school-requests'),
+  schedule: () => import('./schedule'),
+  extras: () => import('./extras'),
+  panels: () => import('./school-panels'),
+};
+let pagesPreloaded = false;
+function preloadPages() {
+  if (pagesPreloaded) return;
+  pagesPreloaded = true;
+  const run = () => { for (const load of Object.values(pageLoaders)) void load().catch(() => {}); };
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 2500 }); else window.setTimeout(run, 1200);
+}
+const AttendancePage = lazy(() => pageLoaders.attendance().then((m) => ({ default: m.AttendancePage })));
+const SchoolCalendarPanel = lazy(() => pageLoaders.calendar().then((m) => ({ default: m.SchoolCalendarPanel })));
+const OwnerOverview = lazy(() => pageLoaders.owner().then((m) => ({ default: m.OwnerOverview })));
+const TestModeToggle = lazy(() => pageLoaders.owner().then((m) => ({ default: m.TestModeToggle })));
+const SchoolAccessPanel = lazy(() => pageLoaders.owner().then((m) => ({ default: m.SchoolAccessPanel })));
+const AuditPanel = lazy(() => pageLoaders.requests().then((m) => ({ default: m.AuditPanel })));
+const EnrollRequestPanel = lazy(() => pageLoaders.requests().then((m) => ({ default: m.EnrollRequestPanel })));
+const MyRequestsPanel = lazy(() => pageLoaders.requests().then((m) => ({ default: m.MyRequestsPanel })));
+const OwnerRequestsPanel = lazy(() => pageLoaders.requests().then((m) => ({ default: m.OwnerRequestsPanel })));
+const SchoolPeoplePanel = lazy(() => pageLoaders.requests().then((m) => ({ default: m.SchoolPeoplePanel })));
+const SchedulePage = lazy(() => pageLoaders.schedule().then((m) => ({ default: m.SchedulePage })));
+const AnnouncementsPanel = lazy(() => pageLoaders.extras().then((m) => ({ default: m.AnnouncementsPanel })));
+const AttendanceSummary = lazy(() => pageLoaders.extras().then((m) => ({ default: m.AttendanceSummary })));
+const GradeJournal = lazy(() => pageLoaders.extras().then((m) => ({ default: m.GradeJournal })));
+const SchoolScopeSummary = lazy(() => pageLoaders.panels().then((m) => ({ default: m.SchoolScopeSummary })));
+const ServerAdminSchoolsPanel = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerAdminSchoolsPanel })));
+const ServerClassesPanel = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerClassesPanel })));
+const ServerSchoolOverview = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerSchoolOverview })));
+const ServerTeachingPanel = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerTeachingPanel })));
+const ServerAccountsPanel = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerAccountsPanel })));
+const ServerTopicAssignPanel = lazy(() => pageLoaders.panels().then((m) => ({ default: m.ServerTopicAssignPanel })));
 const GradesPage = lazy(() => import('./grades').then((m) => ({ default: m.GradesPage })));
 const ClassJournal = lazy(() => import('./journal').then((m) => ({ default: m.ClassJournal })));
 const CheckHomeworkPage = lazy(() => import('./check-homework').then((m) => ({ default: m.CheckHomeworkPage })));
@@ -74,7 +99,7 @@ const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.Tra
 const HomeroomPanel = lazy(() => import('./homeroom').then((m) => ({ default: m.HomeroomPanel })));
 const SchoolBooks = lazy(() => import('./school-books').then((m) => ({ default: m.SchoolBooks })));
 const ClassSetup = lazy(() => import('./class-setup').then((m) => ({ default: m.ClassSetup })));
-const OwnerSchoolWizard = lazy(() => import('./owner-setup').then((m) => ({ default: m.OwnerSchoolWizard })));
+const OwnerSchoolWizard = lazy(() => pageLoaders.owner().then((m) => ({ default: m.OwnerSchoolWizard })));
 const LabPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LabPage })));
 const LessonDayPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LessonDayPage })));
 const LessonPreviewPage = lazy(() => import('./today-pages').then((m) => ({ default: m.LessonPreviewPage })));
@@ -108,6 +133,7 @@ function App(){
   useLocaleDom(lang,location);
   useEffect(()=>{localStorage.removeItem('eduverse:role')},[]);
   useEffect(()=>{document.body.dataset.role=auth.user?.role??''},[auth.user?.role]);
+  useEffect(()=>{if(auth.user)preloadPages()},[auth.user]);
   const [progress,setProgress]=useSavedState<Record<string,number>>('reading-progress',{});
   const [saved,setSaved]=useSavedState<string[]>('bookmarks',[]);
   const [notes,setNotes]=useSavedState<Record<string,string>>('notes',{});
@@ -647,6 +673,7 @@ function AdminPage({role,language}:{role:User['role'];language:Lang}){
      <details ref={peopleRef} className="panel admin-more" open={peopleOpen} onToggle={event=>setPeopleOpen((event.currentTarget as HTMLDetailsElement).open)}><summary><b>{text('People of the school','Люди школы','Maktab odamlari')}</b></summary>{peopleOpen&&<SchoolPeoplePanel key={setup.id} schoolId={setup.id} language={language} mode="owner"/>}</details>
      <details className="panel admin-more"><summary><b>{text('Whole school from one list (Excel, Word)','Вся школа одним списком (Excel, Word)','Butun maktab bitta ro‘yxatdan (Excel, Word)')}</b></summary><SchoolImport key={`import-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></details>
      <details className="panel admin-more"><summary><b>{text('Show a lesson (test mode)','Показ урока (тестовый режим)','Darsni ko‘rsatish (sinov rejimi)')}</b></summary><TestModeToggle key={`test-${setup.id}`} schoolId={setup.id} language={language}/></details>
+     <details className="panel admin-more"><summary><b>{text('Switch off or delete the school','Отключить или удалить школу','Maktabni o‘chirish yoki yo‘q qilish')}</b></summary><SchoolAccessPanel key={`access-${setup.id}`} schoolId={setup.id} language={language} onDeleted={()=>{setSetup(null);setSchoolsRevision(v=>v+1);setTab('overview')}}/></details>
      <details className="panel admin-more"><summary><b>{text('History','История','Tarix')}</b></summary><AuditPanel key={`audit-${setup.id}`} schoolId={setup.id} language={language}/></details>
     </div>}
   </div></>;
