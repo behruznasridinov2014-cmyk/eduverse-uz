@@ -619,15 +619,15 @@ function studioItems(subject: string): StudioItem[] {
     chem: [
       { id: 'build', label: L('Molekula yig‘ish', 'Собрать молекулу', 'Build a molecule'), hint: L('Atomlardan modda yasang', 'Соберите вещество из атомов', 'Make a substance from atoms'), icon: '⚛' },
       { id: 'react', label: L('Reaksiya', 'Реакция', 'Reaction'), hint: L('Ikki moddani aralashtiring', 'Смешайте два вещества', 'Mix two substances'), icon: '⚗' },
-      { id: 'web', label: L('Internetdan 3D', '3D из интернета', '3D from the internet'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🌐' },
+      { id: 'web', label: L('Batafsil 3D', 'Подробные 3D', 'Detailed 3D'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🧩' },
     ],
     phys: [
       { id: 'collision', label: L('Mashinalar to‘qnashuvi', 'Столкновение машин', 'Car crash'), hint: L('Massa, tezlik, impuls', 'Масса, скорость, импульс', 'Mass, speed, momentum'), icon: '🚗' },
       { id: 'pendulum', label: L('Mayatnik', 'Маятник', 'Pendulum'), hint: L('Davr va energiya', 'Период и энергия', 'Period and energy'), icon: '⏱' },
       { id: 'circuit', label: L('Elektr zanjiri', 'Электрическая цепь', 'Electric circuit'), hint: L('Om qonuni', 'Закон Ома', 'Ohm’s law'), icon: '⚡' },
-      { id: 'web', label: L('Internetdan 3D', '3D из интернета', '3D from the internet'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🌐' },
+      { id: 'web', label: L('Batafsil 3D', 'Подробные 3D', 'Detailed 3D'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🧩' },
     ],
-    math: [{ id: 'solids', label: L('Geometrik jismlar', 'Геометрические тела', 'Solids'), hint: L('Kub, prizma, silindr…', 'Куб, призма, цилиндр…', 'Cube, prism, cylinder…'), icon: '⬢' }, { id: 'web', label: L('Internetdan 3D', '3D из интернета', '3D from the internet'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🌐' }],
+    math: [{ id: 'solids', label: L('Geometrik jismlar', 'Геометрические тела', 'Solids'), hint: L('Kub, prizma, silindr…', 'Куб, призма, цилиндр…', 'Cube, prism, cylinder…'), icon: '⬢' }, { id: 'web', label: L('Batafsil 3D', 'Подробные 3D', 'Detailed 3D'), hint: L('Murakkab haqiqiy modellar', 'Сложные настоящие модели', 'Detailed real models'), icon: '🧩' }],
     bio: [{ id: 'web', label: L('Tayyor 3D modellar', 'Готовые 3D-модели', 'Ready 3D models'), hint: L('Yurak, skelet va boshqalar', 'Сердце, скелет и другие', 'Heart, skeleton and more'), icon: '🔎' }],
     geo: [{ id: 'web', label: L('Tayyor 3D modellar', 'Готовые 3D-модели', 'Ready 3D models'), hint: L('Yer, vulqon va boshqalar', 'Земля, вулкан и другие', 'Earth, volcano and more'), icon: '🔎' }],
   };

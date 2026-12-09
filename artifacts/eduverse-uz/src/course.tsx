@@ -1,3 +1,4 @@
+import { webModelQuery } from './web-models';
 import { LessonTopicText } from './lesson-topic-text';
 import './scenes.css';
 import { DateField } from './ui/date-field';
@@ -130,8 +131,14 @@ export function CourseScene3D({ scene, language }: { scene: CourseScene; languag
   if (scene.kind === 'none') {
     return <div className="panel course-no-scene"><p className="muted">{t(language, 'Bu mavzu uchun 3D yo‘q. Darslikdagi rasm va mavzu matni bilan ishlang.', 'Для этой темы нет 3D. Работайте с рисунками учебника и текстом темы.', 'There is no 3D for this topic. Use the textbook pictures and the topic text.')}</p></div>;
   }
-  return <SceneShell language={language}><SceneView scene={scene} language={language} /></SceneShell>;
+  const query = webModelQuery(scene);
+  return <>
+    <SceneShell language={language}><SceneView scene={scene} language={language} /></SceneShell>
+    {query && <Suspense fallback={null}><QueryModels query={query} language={language} /></Suspense>}
+  </>;
 }
+
+const QueryModels = lazy(() => import('./topic-library').then((m) => ({ default: m.QueryModels })));
 
 function SceneView({ scene, language }: { scene: CourseScene; language: Language }) {
   switch (scene.kind) {

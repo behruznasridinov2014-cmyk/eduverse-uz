@@ -77,7 +77,6 @@ type Copy = {
   modelsHint: string;
   modelsSearching: string;
   modelsEmpty: string;
-  modelsSearch: string;
   videoTitle: string;
   videoHint: string;
   videoBadge: string;
@@ -121,11 +120,10 @@ const COPY: Record<Language, Copy> = {
     classLabel: 'Класс',
     noClasses: 'Нет привязанных классов — тема будет доступна всем.',
     factsHidden: 'Факты скрыты. Нажмите на иконку, чтобы прочитать.',
-    modelsTitle: '3D-модели из интернета',
+    modelsTitle: 'Подробные 3D-модели',
     modelsHint: 'Настоящие 3D-модели — их можно вращать мышкой и рассматривать.',
-    modelsSearching: 'Ищем 3D-модели по теме…',
-    modelsEmpty: 'По этой теме сейчас нет готовых моделей.',
-    modelsSearch: 'Открыть поиск в Sketchfab',
+    modelsSearching: 'Загружаем 3D-модели…',
+    modelsEmpty: 'По этой теме пока нет моделей.',
     videoTitle: 'Видео по теме',
     videoHint: 'Смотрите объяснение прямо здесь или найдите больше видео ниже.',
     videoBadge: 'Видео',
@@ -167,11 +165,10 @@ const COPY: Record<Language, Copy> = {
     classLabel: 'Sinf',
     noClasses: 'Bog‘langan sinf yo‘q — mavzu hammaga ochiq bo‘ladi.',
     factsHidden: 'Faktlar yashirilgan. O‘qish uchun belgini bosing.',
-    modelsTitle: 'Internetdan 3D-modellar',
+    modelsTitle: 'Batafsil 3D-modellar',
     modelsHint: 'Haqiqiy 3D-modellar — sich ularni aylantirib ko‘rishingiz mumkin.',
     modelsSearching: 'Mavzu bo‘yicha 3D-modellar izlanmoqda…',
-    modelsEmpty: 'Bu mavzu uchun tayyor modellar yo‘q.',
-    modelsSearch: 'Sketchfab’da qidirishni ochish',
+    modelsEmpty: 'Bu mavzu uchun hozircha modellar yo‘q.',
     videoTitle: 'Mavzu bo‘yicha video',
     videoHint: 'Tushuntirishni shu yerda ko‘ring yoki quyida ko‘proq videolar toping.',
     videoBadge: 'Video',
@@ -213,11 +210,10 @@ const COPY: Record<Language, Copy> = {
     classLabel: 'Class',
     noClasses: 'No linked class — the topic is open to everyone.',
     factsHidden: 'Facts are hidden. Tap the icon to read them.',
-    modelsTitle: '3D models from the internet',
+    modelsTitle: 'Detailed 3D models',
     modelsHint: 'Real 3D models — you can turn them with the mouse and look around.',
     modelsSearching: 'Looking for 3D models on this topic…',
     modelsEmpty: 'There are no ready-made models for this topic yet.',
-    modelsSearch: 'Open the Sketchfab search',
     videoTitle: 'Video on the topic',
     videoHint: 'Watch the explanation right here or find more videos below.',
     videoBadge: 'Video',
@@ -524,30 +520,46 @@ const MODEL_QUERIES: Record<string, string> = {
 };
 
 /** The same web 3D models, reusable in the live lesson. */
-export function TopicModels({ topic, language }: { topic: LessonTopic; language: Language }) {
-  return <Models3dPanel topic={topic} copy={COPY[language]} />;
+export function TopicModels({ topic, language, query }: { topic: LessonTopic; language: Language; query?: string }) {
+  return <Models3dPanel topic={topic} copy={COPY[language]} query={query} />;
 }
 
-function Models3dPanel({ topic, copy }: { topic: LessonTopic; copy: Copy }) {
+/** Detailed 3D models by search words alone (under our own lesson scenes). */
+export function QueryModels({ query, language }: { query: string; language: Language }) {
+  const topic = { subject: '', title: '', visual3d: null } as unknown as LessonTopic;
+  return <Models3dPanel topic={topic} copy={COPY[language]} query={query} />;
+}
+
+/** Found models per search words - a lesson page does not search twice. */
+const MODELS_CACHE = new Map<string, Model3d[]>();
+
+/** Player without its own info/hint overlays (ignored where not allowed). */
+function playerUrl(url: string) {
+  return `${url}${url.includes('?') ? '&' : '?'}autostart=1&ui_infos=0&ui_watermark=0&ui_hint=0&ui_related=0&ui_help=0`;
+}
+
+function Models3dPanel({ topic, copy, query: preset }: { topic: LessonTopic; copy: Copy; query?: string }) {
   // The kind of the 3D object is an English keyword ("globe", "ocean",
   // "volcano"...) - it finds far better models than the Russian title.
   const kind = topic.visual3d?.kind ?? '';
   const title = `${topic.subject} ${topic.title}`.trim();
   const [models, setModels] = useState<Model3d[]>([]);
   const [activeUid, setActiveUid] = useState("");
-  const [searchUrl, setSearchUrl] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     const load = async () => {
-      const queries = [MODEL_QUERIES[kind] ?? kind, title].filter(Boolean);
+      const queries = [preset, MODEL_QUERIES[kind] ?? kind, title].filter(Boolean) as string[];
       for (const query of queries) {
-        const response = await search3dModels({ query }).catch(() => null);
-        if (!active) return;
-        const list = response?.models ?? [];
-        if (response?.searchUrl) setSearchUrl(response.searchUrl);
+        let list = MODELS_CACHE.get(query);
+        if (!list) {
+          const response = await search3dModels({ query }).catch(() => null);
+          if (!active) return;
+          list = response?.models ?? [];
+          if (response) MODELS_CACHE.set(query, list);
+        }
         if (list.length > 0) {
           setModels(list);
           setActiveUid(list[0]?.uid ?? "");
@@ -563,7 +575,7 @@ function Models3dPanel({ topic, copy }: { topic: LessonTopic; copy: Copy }) {
     return () => {
       active = false;
     };
-  }, [kind, title]);
+  }, [kind, title, preset]);
 
   if (loading) {
     return (
@@ -583,11 +595,6 @@ function Models3dPanel({ topic, copy }: { topic: LessonTopic; copy: Copy }) {
           <h2><Box size={16} /> {copy.modelsTitle}</h2>
         </div>
         <p className="muted">{copy.modelsEmpty}</p>
-        {searchUrl && (
-          <a className="btn" href={searchUrl} target="_blank" rel="noreferrer">
-            <ExternalLink size={13} /> {copy.modelsSearch}
-          </a>
-        )}
       </section>
     );
   }
@@ -605,13 +612,12 @@ function Models3dPanel({ topic, copy }: { topic: LessonTopic; copy: Copy }) {
         <div className="topic-models3d-stage">
           <iframe
             title={active.name}
-            src={active.embedUrl}
+            src={playerUrl(active.embedUrl)}
             allow="autoplay; fullscreen; xr-spatial-tracking"
             allowFullScreen
           />
           <p className="muted topic-models3d-caption">
             <b>{active.name}</b>
-            {active.author ? ` · ${active.author}` : ''}
           </p>
         </div>
         <div className="topic-models3d-list">
