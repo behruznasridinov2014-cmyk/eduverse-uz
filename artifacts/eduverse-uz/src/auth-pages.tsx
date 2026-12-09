@@ -845,7 +845,6 @@ function AuthFrame({
           <span><b>EDUVERSE-UZ</b><small>LEARNING SPACE</small></span>
         </Link>
         <div className="auth-header-actions">
-          <Link href="/home" className="auth-home-link"><ArrowLeft size={15}/>{copy.home}</Link>
           <label className="auth-language">
             <span className="sr-only">{copy.language}</span>
             <Select value={language} aria-label={authCopy(language).language} options={LANGUAGES.map((item) => ({ value: item.value, label: item.label }))} onChange={(_event, value) => onLanguageChange(value as AppLanguage)} />
