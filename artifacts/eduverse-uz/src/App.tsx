@@ -154,7 +154,7 @@ function App(){
   const userRole=auth.user?.role;
   // A pupil sees the online lesson only while a teacher has it open for their class.
   const openRoom=useOpenRoom(userRole==='student'&&auth.status==='authenticated');
-  const visible=userRole?ROLE_NAV[userRole].filter(label=>label!=='Lesson room'||(userRole==='student'&&openRoom)).map(label=>NAV_ITEMS.find(item=>item.label===label)).filter((item):item is NavItem=>Boolean(item)):[];
+  const visible=userRole?ROLE_NAV[userRole].filter(label=>label!=='Lesson room'||userRole==='teacher'||(userRole==='student'&&openRoom)).map(label=>NAV_ITEMS.find(item=>item.label===label)).filter((item):item is NavItem=>Boolean(item)):[];
   const active=(href:string)=>href==='/dashboard'?(location==='/'||location==='/dashboard'):location===href||location.startsWith(href+'/');
   // Phone bottom bar: a page opened from a tab to the right slides in from the right (and back from the left).
   const bottomIndex=(path:string)=>userRole?MOBILE_NAV[userRole].findIndex(label=>{const item=NAV_ITEMS.find(entry=>entry.label===label);return Boolean(item&&(item.href==='/dashboard'?(path==='/'||path==='/dashboard'):path===item.href||path.startsWith(item.href+'/')))}):-1;
@@ -334,7 +334,7 @@ const NAV_ITEMS:NavItem[]=[
 ];
 const ROLE_NAV:Record<User['role'],string[]>={
   student:['Overview','Schedule','Lesson room','Trainer','Chemistry lab','Homework','My grades','Textbook library'],
-  teacher:['Overview','My day','Schedule','Check homework','Messages','Teacher workspace','Textbook library'],
+  teacher:['Overview','My day','Lesson room','Schedule','Check homework','Messages','Teacher workspace','Textbook library'],
   parent:['Overview','Schedule','Family view','Messages','Textbook library'],
   school_director:['Overview','School insights','Classes','Schedule','Attendance','Changes','Analytics'],
   school_admin:['Overview','School insights','Classes','Schedule','Attendance','Changes','Analytics'],
