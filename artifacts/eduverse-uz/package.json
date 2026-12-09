@@ -75,6 +75,9 @@
     "zod": "catalog:"
   },
   "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/literata": "^5.3.1",
     "jsqr": "1.4.0",
     "pdfjs-dist": "4.10.38"
   }

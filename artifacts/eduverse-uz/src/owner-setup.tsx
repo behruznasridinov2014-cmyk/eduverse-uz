@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createSchool, customFetch } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Power, Printer, School, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Printer, School, Trash2, UserPlus, Users } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { GlassSwitch } from './glass-nav';
+import './account.css';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
@@ -399,35 +402,41 @@ export function SchoolAccessPanel({ schoolId, language, onDeleted }: { schoolId:
   const off = Boolean(row.disabledAt);
   const people = row.deputies + row.teachers + row.students + (row.director ? 1 : 0);
   const nameMatches = typed.trim() === row.name.trim();
+  const since = row.disabledAt ? new Date(row.disabledAt).toLocaleDateString('ru-RU') : '';
   return (
     <div className="school-access">
-      <div className={`notice ${off ? '' : 'soft'}`} role="status">
-        {off
-          ? t(language, `Maktab o‘chirilgan (${new Date(row.disabledAt!).toLocaleDateString('ru-RU')}). Odamlar kira olmaydi, ma’lumotlar saqlangan.`, `Школа отключена (с ${new Date(row.disabledAt!).toLocaleDateString('ru-RU')}). Люди не могут войти, все данные сохранены.`, `The school is switched off (since ${new Date(row.disabledAt!).toLocaleDateString('en-GB')}). People cannot sign in; all data is kept.`)
-          : t(language, 'Maktab ishlayapti.', 'Школа работает.', 'The school is working.')}
+      <div className="ios-group">
+        <GlassSwitch
+          checked={!off}
+          disabled={busy}
+          onChange={(value) => void setActive(value)}
+          label={off ? t(language, 'Maktab o‘chirilgan', 'Школа отключена', 'School is switched off') : t(language, 'Maktab ishlayapti', 'Школа работает', 'School is working')}
+          hint={off ? t(language, `${since} dan · odamlar kira olmaydi`, `с ${since} · люди не могут войти`, `since ${since} · people cannot sign in`) : t(language, 'Hamma kira oladi', 'Все могут входить', 'Everyone can sign in')}
+        />
       </div>
-      <p className="muted">{t(language, 'O‘chirilsa, direktor, o‘qituvchilar, o‘quvchilar va ota-onalar «Maktab vaqtincha o‘chirilgan» xabarini ko‘radi. Baholar, davomat va hamma narsa saqlanadi. Qayta yoqsangiz, hammasi avvalgidek ishlaydi.', 'Если отключить, директор, учителя, ученики и родители увидят «Школа временно отключена». Оценки, посещаемость и всё остальное сохранятся. Включите снова — всё заработает как раньше.', 'When switched off, the director, teachers, pupils and parents see “The school is switched off for now”. Grades, attendance and everything else are kept. Switch it on and all works as before.')}</p>
-      <div className="row-between" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
-        {off
-          ? <button type="button" className="btn primary" disabled={busy} onClick={() => void setActive(true)}><Power size={15} /> {t(language, 'Maktabni yoqish', 'Включить школу', 'Switch the school on')}</button>
-          : <button type="button" className="btn" disabled={busy} onClick={() => void setActive(false)}><Power size={15} /> {t(language, 'Maktabni o‘chirish (vaqtincha)', 'Отключить школу (временно)', 'Switch the school off (for now)')}</button>}
-        {!askDelete && <button type="button" className="btn danger" disabled={busy} onClick={() => { setAskDelete(true); setTyped(''); }}><Trash2 size={15} /> {t(language, 'Maktabni butunlay o‘chirish', 'Удалить школу навсегда', 'Delete the school for good')}</button>}
+      <p className="ios-footnote">{t(language, 'O‘chirilsa, direktor, o‘qituvchilar, o‘quvchilar va ota-onalar «Maktab vaqtincha o‘chirilgan» xabarini ko‘radi. Baholar, davomat va hamma narsa saqlanadi. Qayta yoqsangiz, hammasi avvalgidek ishlaydi.', 'Если выключить, директор, учителя, ученики и родители увидят «Школа временно отключена». Оценки, посещаемость и всё остальное сохранятся. Включите снова, и всё заработает как раньше.', 'When switched off, the director, teachers, pupils and parents see “The school is switched off for now”. Grades, attendance and everything else are kept. Switch it on and all works as before.')}</p>
+      <div className="ios-group">
+        <button type="button" className="ios-row-button destructive" disabled={busy} onClick={() => { setAskDelete(true); setTyped(''); }}>
+          <Trash2 size={16} /> {t(language, 'Maktabni butunlay o‘chirish…', 'Удалить школу навсегда…', 'Delete the school for good…')}
+        </button>
       </div>
-      {askDelete && (
-        <div className="panel school-delete" role="group">
-          <b>{t(language, 'Butunlay o‘chirish qaytarilmaydi', 'Удаление нельзя отменить', 'Deleting cannot be undone')}</b>
-          <p>{t(language, `Maktab, uning sinflari, darslari, baholari, davomati va faqat shu maktabdagi ${people} kishining akkaunti o‘chadi. Pul to‘lamagan bo‘lsa, «Vaqtincha o‘chirish» yetarli.`, `Удалятся школа, её классы, уроки, оценки, посещаемость и аккаунты ${people} человек, которые есть только в этой школе. Если школа просто не оплатила, хватит «Отключить».`, `The school, its classes, lessons, grades, attendance and the accounts of ${people} people who are only in this school will be deleted. If the school simply has not paid, “Switch off” is enough.`)}</p>
-          <label className="auth-field">
-            <span>{t(language, 'Tasdiqlash uchun maktab nomini yozing:', 'Для подтверждения впишите название школы:', 'To confirm, type the school name:')} <b>{row.name}</b></span>
-            <input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
-          </label>
-          <div className="row-between" style={{ gap: 8, justifyContent: 'flex-start' }}>
-            <button type="button" className="btn danger" disabled={busy || !nameMatches} onClick={() => void remove()}><Trash2 size={15} /> {t(language, 'O‘chirish', 'Удалить', 'Delete')}</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setAskDelete(false)}>{t(language, 'Bekor qilish', 'Отмена', 'Cancel')}</button>
-          </div>
-        </div>
-      )}
       {error && <div className="notice" role="alert">{error}</div>}
+      {askDelete && createPortal(
+        <div className="ios-alert-backdrop" onClick={() => !busy && setAskDelete(false)}>
+          <div className="ios-alert" role="alertdialog" aria-modal="true" aria-labelledby="school-delete-title" onClick={(event) => event.stopPropagation()}>
+            <div className="ios-alert-body">
+              <h4 id="school-delete-title">{t(language, `«${row.name}» o‘chirilsinmi?`, `Удалить «${row.name}»?`, `Delete “${row.name}”?`)}</h4>
+              <p>{t(language, `Sinflar, darslar, baholar, davomat va faqat shu maktabdagi ${people} kishining akkaunti o‘chadi. Buni qaytarib bo‘lmaydi. To‘lamagan bo‘lsa, shunchaki o‘chirib qo‘ying.`, `Удалятся классы, уроки, оценки, посещаемость и аккаунты ${people} человек, которые есть только в этой школе. Это нельзя отменить. Если школа просто не оплатила, лучше выключите её.`, `Classes, lessons, grades, attendance and the accounts of ${people} people who are only in this school will be deleted. This cannot be undone. If the school simply has not paid, switch it off instead.`)}</p>
+              <input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoFocus aria-label={t(language, 'Maktab nomi', 'Название школы', 'School name')} placeholder={t(language, 'Maktab nomini yozing', 'Впишите название школы', 'Type the school name')} />
+            </div>
+            <div className="ios-alert-actions">
+              <button type="button" disabled={busy} onClick={() => setAskDelete(false)}>{t(language, 'Bekor qilish', 'Отмена', 'Cancel')}</button>
+              <button type="button" className="destructive" disabled={busy || !nameMatches} onClick={() => void remove()}>{t(language, 'O‘chirish', 'Удалить', 'Delete')}</button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

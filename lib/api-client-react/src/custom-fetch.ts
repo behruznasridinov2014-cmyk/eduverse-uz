@@ -324,9 +324,44 @@ async function parseSuccessBody(
   }
 }
 
+// Several parts of one screen often ask for the same thing at the same moment (for example two
+// cards both reading /api/me/today). While such a GET is still on its way, the others wait for it
+// instead of sending their own copy; each caller gets its own copy of the answer.
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+function copyResult<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (typeof Blob !== "undefined" && value instanceof Blob) return value;
+  try {
+    return structuredClone(value);
+  } catch {
+    return value;
+  }
+}
+
 export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
+): Promise<T> {
+  const shareable =
+    typeof input === "string" &&
+    Object.keys(options).every((name) => name === "method" || name === "responseType") &&
+    (options.method ?? "GET").toUpperCase() === "GET";
+  if (!shareable) return requestOnce<T>(input, options);
+  const key = `${options.responseType ?? "auto"} ${input as string}`;
+  let pending = inFlightGets.get(key) as Promise<T> | undefined;
+  if (!pending) {
+    pending = requestOnce<T>(input, options);
+    inFlightGets.set(key, pending);
+    const clear = () => { if (inFlightGets.get(key) === pending) inFlightGets.delete(key); };
+    pending.then(clear, clear);
+  }
+  return pending.then(copyResult);
+}
+
+async function requestOnce<T>(
+  input: RequestInfo | URL,
+  options: CustomFetchOptions,
 ): Promise<T> {
   input = applyBaseUrl(input);
   const { responseType = "auto", headers: headersInit, ...init } = options;
