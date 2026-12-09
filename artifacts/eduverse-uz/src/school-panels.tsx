@@ -6,6 +6,7 @@ import { LoadingBlock } from './ui/loading';
 import { friendlyError } from './errors';
 import { lessonSubjectName, statusOf, useToday } from './today';
 import { Modal } from './ui/modal';
+import { DeleteSchoolButton } from './ui/delete-school';
 import { customFetch } from '@workspace/api-client-react';
 import {
   assignTopicToClass,
@@ -1408,7 +1409,7 @@ export function ServerAdminSchoolsPanel({ language, onSelect, onCreated, selecte
                   <td>{item.district || '—'}</td>
                   <td>{item.memberCount ?? 0}</td>
                   <td>{item.classCount ?? 0}</td>
-                  {onSelect && <td><button type="button" className={`btn small ${selectedId === item.id ? 'primary' : ''}`} onClick={() => onSelect({ id: item.id, name: item.name })}>{t(language, 'Set up', 'Настроить', 'Sozlash')}</button></td>}
+                  {onSelect && <td><span className="owner-row-actions"><button type="button" className={`btn small ${selectedId === item.id ? 'primary' : ''}`} onClick={() => onSelect({ id: item.id, name: item.name })}>{t(language, 'Set up', 'Настроить', 'Sozlash')}</button><DeleteSchoolButton school={{ id: item.id, name: item.name }} language={language} onDeleted={() => setSchools((current) => current.filter((school) => school.id !== item.id))} /></span></td>}
                 </tr>
               ))}
             </tbody>
