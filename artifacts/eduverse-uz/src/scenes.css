@@ -148,3 +148,25 @@ html[data-theme="night"] .course-hook { color: var(--accent-night, #D7A968) !imp
 .studio-quiz { display: grid; gap: 10px; }
 .studio-quiz-options { display: grid; gap: 8px; }
 .studio-next { justify-self: start; }
+
+/* ---- Real 3D stage (WebGL) ---- */
+.gl-stage { perspective: none; cursor: grab; background: radial-gradient(120% 90% at 50% 10%, #FFFFFF 0%, #E6F0F8 55%, #D5E3EE 100%); }
+.gl-stage.dark-stage { background: radial-gradient(120% 90% at 50% 20%, #23415F 0%, #0F2035 60%, #070F1C 100%); }
+.gl-stage:active { cursor: grabbing; }
+.gl-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: pan-y; }
+.scene-full .gl-canvas { touch-action: none; }
+.gl-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.gl-label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 12px/1.25 var(--font, system-ui); color: #10233A; background: rgba(255, 255, 255, .86); border: 1px solid rgba(30, 58, 85, .12); padding: 3px 8px; border-radius: 999px; box-shadow: 0 6px 16px -10px rgba(16, 35, 58, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); will-change: transform; }
+.gl-label.plain { background: none; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; text-shadow: 0 1px 2px rgba(255, 255, 255, .9); }
+.gl-label.big { font-size: 15px; font-weight: 700; padding: 5px 12px; }
+.gl-label.title { font-size: 14px; font-weight: 700; }
+.gl-label.small { font-size: 10.5px; padding: 2px 6px; }
+.gl-label.on { background: #F2C14E; color: #10233A; border-color: transparent; }
+.gl-label.good { background: #E3F6EC; color: #1E7A50; border-color: rgba(46, 158, 110, .35); }
+.gl-label.bad { background: #FDE8EB; color: #B02A3E; border-color: rgba(210, 71, 90, .35); }
+.gl-label.wrap { white-space: normal; width: max-content; max-width: 220px; text-align: center; }
+.gl-stage.dark-stage .gl-label { color: #fff; background: rgba(10, 22, 40, .62); border-color: rgba(255, 255, 255, .16); }
+.gl-stage.dark-stage .gl-label.plain { background: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+.gl-stage.dark-stage .gl-label.on { background: #F2C14E; color: #10233A; }
+.gl-failed { display: grid; place-items: center; text-align: center; padding: 20px; color: var(--text-2); }
+html[data-theme="night"] .gl-stage:not(.dark-stage) { background: radial-gradient(120% 90% at 50% 10%, #2A4263 0%, #18294A 60%, #101D33 100%); }
