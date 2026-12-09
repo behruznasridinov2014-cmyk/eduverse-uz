@@ -250,3 +250,7 @@ html[data-theme="night"] .ios-alert-body input { background: rgba(0, 0, 0, 0.35)
 html[data-theme="night"] .ios-alert-actions button { color: #0a84ff; background: #2c2c2e; }
 html[data-theme="night"] .ios-row-button.destructive, html[data-theme="night"] .ios-alert-actions .destructive { color: #ff453a; }
 @media (prefers-reduced-motion: reduce) { .ios-alert, .ios-alert-backdrop { animation: none; } }
+.owner-row-actions { display: inline-flex; gap: 6px; align-items: center; }
+.school-delete-btn { color: #ff3b30; padding-inline: 10px; }
+html[data-theme="night"] .school-delete-btn { color: #ff453a; }
+.ios-alert-error { color: #ff3b30 !important; }
