@@ -52,7 +52,7 @@ type AuthContextValue = {
   dismissAccountNotice: () => void;
 };
 
-export type AccountNotice = { kind: 'switched'; username: string } | { kind: 'signed-out' };
+export type AccountNotice = { kind: 'switched'; username: string } | { kind: 'signed-out' } | { kind: 'school-off' };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const CACHED_USER_KEY = 'eduverse:last-authenticated-user';
@@ -60,6 +60,11 @@ const CACHED_USER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
+}
+
+/** The owner switched the person's school off: they are let out with a clear note. */
+function isSchoolOff(error: unknown): boolean {
+  return error instanceof ApiError && typeof error.data === 'object' && error.data !== null && (error.data as { code?: unknown }).code === 'school_off';
 }
 
 function readUserResponse(value: unknown): User {
@@ -165,7 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           clearCachedUser();
           setUser(null);
           setStatus('anonymous');
-          setAccountNotice({ kind: 'signed-out' });
+          setAccountNotice(isSchoolOff(error) ? { kind: 'school-off' } : { kind: 'signed-out' });
         }
       }
     };
@@ -203,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearCachedUser();
         setUser(null);
         setStatus('anonymous');
+        if (isSchoolOff(error)) setAccountNotice({ kind: 'school-off' });
         return;
       }
       const cachedUser = readCachedUser();
@@ -392,6 +398,8 @@ export function getAuthErrorMessage(error: unknown, language: 'Uzbek' | 'Рус�
       login: 'Login 3–32 ta harf, raqam, nuqta, _ yoki - dan iborat bo‘lishi kerak.',
       rate: 'Urinishlar soni oshib ketdi. Biroz kutib, qayta urinib ko‘ring.',
       origin: 'Xavfsizlik tekshiruvi so‘rovni rad etdi.',
+      closed: 'Hisob maktab tomonidan yopilgan. Maktabga murojaat qiling.',
+      schoolOff: 'Maktab vaqtincha o‘chirilgan. EDUVERSE ma’muriyatiga murojaat qiling.',
     },
     Русский: {
       generic: 'Не удалось выполнить запрос. Попробуйте ещё раз.',
@@ -403,6 +411,8 @@ export function getAuthErrorMessage(error: unknown, language: 'Uzbek' | 'Рус�
       login: 'Логин: 3–32 латинские буквы, цифры, точки, _ или -.',
       rate: 'Слишком много попыток. Подождите и повторите.',
       origin: 'Запрос отклонён проверкой безопасности.',
+      closed: 'Аккаунт закрыт школой. Обратитесь в школу.',
+      schoolOff: 'Школа временно отключена. Свяжитесь с администрацией EDUVERSE.',
     },
     English: {
       generic: 'The request could not be completed. Please try again.',
@@ -414,6 +424,8 @@ export function getAuthErrorMessage(error: unknown, language: 'Uzbek' | 'Рус�
       login: 'Login must be 3–32 letters, numbers, dots, _ or -.',
       rate: 'Too many attempts. Please wait and try again.',
       origin: 'The request was rejected by a security check.',
+      closed: 'This account is closed by the school. Contact the school.',
+      schoolOff: 'The school is switched off for now. Contact the EDUVERSE administration.',
     },
   }[language];
 
@@ -434,6 +446,8 @@ export function getAuthErrorMessage(error: unknown, language: 'Uzbek' | 'Рус�
     'Too many registration attempts.': copy.rate,
     'Too many sign-in attempts.': copy.rate,
     'Request origin is not allowed.': copy.origin,
+    'This account is closed by the school. Contact the school administration.': copy.closed,
+    'The school is switched off for now. Contact the EDUVERSE administration.': copy.schoolOff,
   };
   return translations[serverMessage] ?? copy.generic;
 }

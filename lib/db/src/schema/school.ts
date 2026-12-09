@@ -34,6 +34,11 @@ export const schoolsTable = pgTable("schools", {
   /** Test mode set by the owner: today's lessons are open at any time (for trying the lesson). */
   lessonsAnyTime: boolean("lessons_any_time").notNull().default(false),
   planUntil: timestamp("plan_until", { withTimezone: true }),
+  /**
+   * Set by the owner when the school is switched off (e.g. it has not paid): nothing is deleted,
+   * but its people cannot sign in until the owner switches it on again. null = the school works.
+   */
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
   /** What the school pays the owner each month (sum, cash). 0 = not set. */
   monthlyFee: integer("monthly_fee").notNull().default(0),
   /** First month that is charged, "YYYY-MM". */

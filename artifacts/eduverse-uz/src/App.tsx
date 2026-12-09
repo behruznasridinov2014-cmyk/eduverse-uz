@@ -22,7 +22,7 @@ import { AttendancePage } from './attendance-page';
 import { DirectorDashboard, ParentCabinet } from './cabinets';
 import { LessonPlanner, SchoolImport, UserAvatar, useMustChangePassword } from './school-tools';
 import { SchoolCalendarPanel } from './school-calendar';
-import { OwnerOverview, TestModeToggle } from './owner-setup';
+import { OwnerOverview, SchoolAccessPanel, TestModeToggle } from './owner-setup';
 import { AuditPanel, EnrollRequestPanel, MyRequestsPanel, OwnerRequestsPanel, SchoolPeoplePanel } from './school-requests';
 import { LoadingBlock } from './ui/loading';
 import { SchedulePage } from './schedule';
@@ -647,6 +647,7 @@ function AdminPage({role,language}:{role:User['role'];language:Lang}){
      <details ref={peopleRef} className="panel admin-more" open={peopleOpen} onToggle={event=>setPeopleOpen((event.currentTarget as HTMLDetailsElement).open)}><summary><b>{text('People of the school','Люди школы','Maktab odamlari')}</b></summary>{peopleOpen&&<SchoolPeoplePanel key={setup.id} schoolId={setup.id} language={language} mode="owner"/>}</details>
      <details className="panel admin-more"><summary><b>{text('Whole school from one list (Excel, Word)','Вся школа одним списком (Excel, Word)','Butun maktab bitta ro‘yxatdan (Excel, Word)')}</b></summary><SchoolImport key={`import-${setup.id}`} schoolId={setup.id} schoolName={setup.name} language={language}/></details>
      <details className="panel admin-more"><summary><b>{text('Show a lesson (test mode)','Показ урока (тестовый режим)','Darsni ko‘rsatish (sinov rejimi)')}</b></summary><TestModeToggle key={`test-${setup.id}`} schoolId={setup.id} language={language}/></details>
+     <details className="panel admin-more"><summary><b>{text('Switch off or delete the school','Отключить или удалить школу','Maktabni o‘chirish yoki yo‘q qilish')}</b></summary><SchoolAccessPanel key={`access-${setup.id}`} schoolId={setup.id} language={language} onDeleted={()=>{setSetup(null);setSchoolsRevision(v=>v+1);setTab('overview')}}/></details>
      <details className="panel admin-more"><summary><b>{text('History','История','Tarix')}</b></summary><AuditPanel key={`audit-${setup.id}`} schoolId={setup.id} language={language}/></details>
     </div>}
   </div></>;

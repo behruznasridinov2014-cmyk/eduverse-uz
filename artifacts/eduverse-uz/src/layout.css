@@ -218,3 +218,9 @@
 .landing-icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--ev-primary-soft);color:var(--ev-primary)}
 .landing-contact{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:var(--ev-r-md);background:var(--ev-primary-soft);color:var(--text);font-size:14.5px}
 .landing-contact svg{flex:none;color:var(--ev-primary)}
+
+/* Owner: switch a school off / delete it (owner-setup.tsx SchoolAccessPanel) */
+.school-access { display: grid; gap: 10px; }
+.school-access .school-delete { display: grid; gap: 10px; border: 1px solid rgba(192, 57, 43, 0.35); }
+.school-access .school-delete p { margin: 0; }
+.school-access .auth-field { display: grid; gap: 6px; }

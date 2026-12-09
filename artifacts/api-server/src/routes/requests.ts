@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import {
   auditLogTable,
@@ -430,7 +430,7 @@ router.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRole
  * The price is agreed with the director by phone, so nothing here is about payment.
  */
 router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
-  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, createdAt: schoolsTable.createdAt }).from(schoolsTable);
+  const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, disabledAt: schoolsTable.disabledAt, createdAt: schoolsTable.createdAt }).from(schoolsTable);
   const ids = schools.map((school) => school.id);
   const members = ids.length
     ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status })
@@ -442,6 +442,7 @@ router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_
     const director = own.find((row) => row.role === "school_director") ?? null;
     return {
       id: school.id, name: school.name, region: school.region, district: school.district, isDemo: school.isDemo, lessonsAnyTime: school.lessonsAnyTime,
+      disabledAt: school.disabledAt ? school.disabledAt.toISOString() : null,
       createdAt: school.createdAt ? school.createdAt.toISOString() : null,
       director: director ? { name: director.name, phone: director.phone ?? null } : null,
       deputies: own.filter((row) => row.role === "school_admin").length,
@@ -452,6 +453,52 @@ router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_
   }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ schools: rows });
+});
+
+/**
+ * The owner switches a school off or on (e.g. the school has not paid). Nothing is deleted:
+ * while it is off, its people cannot sign in (see schoolIsOff in auth.ts); switched on, all works as before.
+ */
+router.put("/admin/schools/:schoolId/active", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) { res.status(400).json({ error: "Invalid school." }); return; }
+  if (!isRecord(req.body) || typeof req.body.active !== "boolean") { res.status(400).json({ error: "active must be true or false." }); return; }
+  const active = req.body.active;
+  const [row] = await db.update(schoolsTable).set({ disabledAt: active ? null : new Date(), updatedAt: new Date() }).where(eq(schoolsTable.id, schoolId)).returning({ id: schoolsTable.id, disabledAt: schoolsTable.disabledAt });
+  if (!row) { res.status(404).json({ error: "School not found." }); return; }
+  await writeAudit(schoolId, viewerOf(res).id, active ? "school-on" : "school-off", null, {});
+  res.json({ active, disabledAt: row.disabledAt ? row.disabledAt.toISOString() : null });
+});
+
+/**
+ * The owner deletes a school for good: the school, all its classes, lessons, grades, attendance and
+ * everyone who belongs only to it. The owner must type the school's name exactly, so it is never a slip.
+ */
+router.delete("/admin/schools/:schoolId", requireAuthenticatedRole(...OWNER_ROLES), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) { res.status(400).json({ error: "Invalid school." }); return; }
+  const [school] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolId)).limit(1);
+  if (!school) { res.status(404).json({ error: "School not found." }); return; }
+  const typed = isRecord(req.body) && typeof req.body.confirmName === "string" ? req.body.confirmName.trim() : "";
+  if (typed !== school.name.trim()) { res.status(400).json({ error: "Type the school name exactly to delete it." }); return; }
+  const members = (await db.select({ userId: schoolMembersTable.userId }).from(schoolMembersTable).where(eq(schoolMembersTable.schoolId, schoolId))).map((row) => row.userId);
+  // People who are also in another school stay (only their place in this school goes).
+  const elsewhere = new Set(members.length
+    ? (await db.select({ userId: schoolMembersTable.userId }).from(schoolMembersTable).where(and(inArray(schoolMembersTable.userId, members), notInArray(schoolMembersTable.schoolId, [schoolId])))).map((row) => row.userId)
+    : []);
+  const onlyHere = members.filter((id) => !elsewhere.has(id));
+  try {
+    await db.transaction(async (tx) => {
+      await tx.delete(schoolsTable).where(eq(schoolsTable.id, schoolId));
+      if (onlyHere.length) await tx.delete(usersTable).where(and(inArray(usersTable.id, onlyHere), notInArray(usersTable.role, [...OWNER_ROLES])));
+    });
+  } catch (error) {
+    logger.error({ err: error, schoolId }, "school delete failed");
+    res.status(409).json({ error: "The school could not be deleted: some of its records are still used elsewhere." });
+    return;
+  }
+  await writeAudit(null, viewerOf(res).id, "school-delete", null, { schoolId, name: school.name, people: onlyHere.length });
+  res.json({ deleted: true, people: onlyHere.length });
 });
 
 /** The owner's overview of plans: which schools end their trial / paid period soon, who is on free. */

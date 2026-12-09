@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createSchool, customFetch } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Printer, School, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Power, Printer, School, Trash2, UserPlus, Users } from 'lucide-react';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
@@ -301,7 +301,7 @@ function StepLogins({ school, language, created, director, onBack, onPeople }: {
   );
 }
 
-type OverviewRow = { id: string; name: string; region: string; district: string | null; isDemo: boolean; lessonsAnyTime: boolean; director: { name: string; phone: string | null } | null; deputies: number; teachers: number; students: number; classes: number };
+type OverviewRow = { id: string; name: string; region: string; district: string | null; isDemo: boolean; lessonsAnyTime: boolean; disabledAt: string | null; director: { name: string; phone: string | null } | null; deputies: number; teachers: number; students: number; classes: number };
 
 const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
@@ -318,7 +318,8 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
   if (!rows) return <LoadingBlock language={language} />;
   const real = rows.filter((row) => !row.isDemo);
   const sum = (key: 'students' | 'teachers' | 'classes') => real.reduce((total, row) => total + row[key], 0);
-  const stage = (row: OverviewRow) => !row.director ? { text: t(language, 'Direktor yo‘q', 'Нет директора', 'No director'), tone: 'gold' }
+  const stage = (row: OverviewRow) => row.disabledAt ? { text: t(language, 'O‘chirilgan', 'Отключена', 'Switched off'), tone: 'red' }
+    : !row.director ? { text: t(language, 'Direktor yo‘q', 'Нет директора', 'No director'), tone: 'gold' }
     : row.classes === 0 ? { text: t(language, 'Direktor sinflarni yaratadi', 'Директор создаёт классы', 'Director creates classes'), tone: 'blue' }
     : row.students === 0 ? { text: t(language, 'O‘quvchilar kutilmoqda', 'Ждём учеников', 'Waiting for pupils'), tone: 'blue' }
     : { text: t(language, 'Ishlayapti', 'Работает', 'Working'), tone: 'green' };
@@ -356,6 +357,77 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
           </ul>
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * Switching a school off and on (e.g. it has not paid) and deleting it for good.
+ * Off: nothing is deleted, but its people cannot sign in. Delete: the owner types the school name.
+ */
+export function SchoolAccessPanel({ schoolId, language, onDeleted }: { schoolId: string; language: Language; onDeleted: () => void }) {
+  const [row, setRow] = useState<OverviewRow | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    void customFetch<{ schools: OverviewRow[] }>('/api/admin/overview', { method: 'GET' })
+      .then((data) => setRow(data.schools.find((item) => item.id === schoolId) ?? null))
+      .catch((requestError) => setError(friendlyError(requestError, language)));
+  }, [schoolId, language]);
+  async function setActive(active: boolean) {
+    setError(''); setBusy(true);
+    try {
+      const result = await customFetch<{ disabledAt: string | null }>(`/api/admin/schools/${schoolId}/active`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ active }) });
+      setRow((current) => current ? { ...current, disabledAt: result.disabledAt } : current);
+    } catch (requestError) {
+      setError(friendlyError(requestError, language));
+    } finally { setBusy(false); }
+  }
+  async function remove() {
+    setError(''); setBusy(true);
+    try {
+      await customFetch(`/api/admin/schools/${schoolId}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmName: typed }) });
+      onDeleted();
+    } catch (requestError) {
+      setError(friendlyError(requestError, language));
+      setBusy(false);
+    }
+  }
+  if (!row) return error ? <div className="notice" role="alert">{error}</div> : <LoadingBlock language={language} />;
+  const off = Boolean(row.disabledAt);
+  const people = row.deputies + row.teachers + row.students + (row.director ? 1 : 0);
+  const nameMatches = typed.trim() === row.name.trim();
+  return (
+    <div className="school-access">
+      <div className={`notice ${off ? '' : 'soft'}`} role="status">
+        {off
+          ? t(language, `Maktab o‘chirilgan (${new Date(row.disabledAt!).toLocaleDateString('ru-RU')}). Odamlar kira olmaydi, ma’lumotlar saqlangan.`, `Школа отключена (с ${new Date(row.disabledAt!).toLocaleDateString('ru-RU')}). Люди не могут войти, все данные сохранены.`, `The school is switched off (since ${new Date(row.disabledAt!).toLocaleDateString('en-GB')}). People cannot sign in; all data is kept.`)
+          : t(language, 'Maktab ishlayapti.', 'Школа работает.', 'The school is working.')}
+      </div>
+      <p className="muted">{t(language, 'O‘chirilsa, direktor, o‘qituvchilar, o‘quvchilar va ota-onalar «Maktab vaqtincha o‘chirilgan» xabarini ko‘radi. Baholar, davomat va hamma narsa saqlanadi. Qayta yoqsangiz, hammasi avvalgidek ishlaydi.', 'Если отключить, директор, учителя, ученики и родители увидят «Школа временно отключена». Оценки, посещаемость и всё остальное сохранятся. Включите снова — всё заработает как раньше.', 'When switched off, the director, teachers, pupils and parents see “The school is switched off for now”. Grades, attendance and everything else are kept. Switch it on and all works as before.')}</p>
+      <div className="row-between" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+        {off
+          ? <button type="button" className="btn primary" disabled={busy} onClick={() => void setActive(true)}><Power size={15} /> {t(language, 'Maktabni yoqish', 'Включить школу', 'Switch the school on')}</button>
+          : <button type="button" className="btn" disabled={busy} onClick={() => void setActive(false)}><Power size={15} /> {t(language, 'Maktabni o‘chirish (vaqtincha)', 'Отключить школу (временно)', 'Switch the school off (for now)')}</button>}
+        {!askDelete && <button type="button" className="btn danger" disabled={busy} onClick={() => { setAskDelete(true); setTyped(''); }}><Trash2 size={15} /> {t(language, 'Maktabni butunlay o‘chirish', 'Удалить школу навсегда', 'Delete the school for good')}</button>}
+      </div>
+      {askDelete && (
+        <div className="panel school-delete" role="group">
+          <b>{t(language, 'Butunlay o‘chirish qaytarilmaydi', 'Удаление нельзя отменить', 'Deleting cannot be undone')}</b>
+          <p>{t(language, `Maktab, uning sinflari, darslari, baholari, davomati va faqat shu maktabdagi ${people} kishining akkaunti o‘chadi. Pul to‘lamagan bo‘lsa, «Vaqtincha o‘chirish» yetarli.`, `Удалятся школа, её классы, уроки, оценки, посещаемость и аккаунты ${people} человек, которые есть только в этой школе. Если школа просто не оплатила, хватит «Отключить».`, `The school, its classes, lessons, grades, attendance and the accounts of ${people} people who are only in this school will be deleted. If the school simply has not paid, “Switch off” is enough.`)}</p>
+          <label className="auth-field">
+            <span>{t(language, 'Tasdiqlash uchun maktab nomini yozing:', 'Для подтверждения впишите название школы:', 'To confirm, type the school name:')} <b>{row.name}</b></span>
+            <input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
+          </label>
+          <div className="row-between" style={{ gap: 8, justifyContent: 'flex-start' }}>
+            <button type="button" className="btn danger" disabled={busy || !nameMatches} onClick={() => void remove()}><Trash2 size={15} /> {t(language, 'O‘chirish', 'Удалить', 'Delete')}</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setAskDelete(false)}>{t(language, 'Bekor qilish', 'Отмена', 'Cancel')}</button>
+          </div>
+        </div>
+      )}
+      {error && <div className="notice" role="alert">{error}</div>}
     </div>
   );
 }
