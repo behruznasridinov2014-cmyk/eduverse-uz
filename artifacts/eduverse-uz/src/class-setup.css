@@ -27,7 +27,7 @@
 /* Wizard */
 .cw-wizard-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cw-wizard-title { font-size: 20px; }
-.cw-stepper { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; counter-reset: cw; }
+.cw-stepper { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; counter-reset: cw; }
 .cw-stepper li { position: relative; }
 .cw-stepper li:not(:last-child)::after { content: ''; position: absolute; top: 17px; left: calc(50% + 20px); right: calc(-50% + 20px); height: 2px; background: var(--line-2); border-radius: 2px; }
 .cw-stepper li.past:not(:last-child)::after { background: var(--ok); }
@@ -137,3 +137,21 @@
 .content .hr-add { justify-self: start; }
 .hr-ok { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 640px) { .hr-row { flex-wrap: wrap; } .hr-row > .btn { margin-left: auto; } }
+
+/* Step 5: textbooks of the class */
+.cw-books { display: grid; gap: 14px; }
+.cw-calendar { border: 1px solid var(--line-2); border-radius: var(--ev-r-md); padding: 12px 14px; display: grid; gap: 10px; background: var(--surface); }
+.cw-calendar-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.cw-calendar-head > div { display: grid; gap: 2px; min-width: 0; }
+.cw-book-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cw-book-list > li { border: 1px solid var(--line-2); border-radius: var(--ev-r-md); padding: 12px 14px; display: grid; gap: 10px; background: var(--surface); }
+.cw-book-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.cw-book-text { display: grid; gap: 2px; min-width: 0; }
+.cw-book-text small { overflow-wrap: anywhere; }
+.cw-book-list > li .school-book-add { margin: 0; }
+@media (max-width: 560px) {
+  .cw-calendar-head, .cw-book-row { grid-template-columns: auto 1fr; }
+  .cw-calendar-head > .btn, .cw-book-row > .btn { grid-column: 1 / -1; justify-self: start; }
+}
+.cw-book-list > li.ok > .cw-book-row .cw-dot, .cw-calendar.ok .cw-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.cw-book-row .cw-dot, .cw-calendar-head .cw-dot { width: 28px; height: 28px; }

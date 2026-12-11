@@ -33,6 +33,7 @@ import { NotificationsBell, StatsSection } from './account';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { useSchoolData, type SchoolData } from './school-data';
 import { useSchoolCourse } from './school-course';
+import { useBookPlanRunner } from './plan-runner';
 import {
   Activity, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, CheckCircle2, ChevronDown,
   ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck, Clock3, Download, Eraser, FileText,
@@ -142,6 +143,8 @@ function App(){
   const school=useSchoolData(auth.user,auth.status);
   // The school's own textbooks with topics prepared from the PDF: loaded once, used by lessons, 3D and tests.
   useSchoolCourse(auth.user?school.memberships[0]?.schoolId:undefined);
+  // The director's / deputy's books are read and turned into lessons in the background.
+  useBookPlanRunner(auth.user?school.memberships[0]?.schoolId:undefined, auth.user?.role==='school_director'||auth.user?.role==='school_admin');
   // Hooks stay above every early return (sign-in pages, loading states).
   const mustChangePassword=useMustChangePassword(auth.user?.id??null);
   useEffect(()=>{

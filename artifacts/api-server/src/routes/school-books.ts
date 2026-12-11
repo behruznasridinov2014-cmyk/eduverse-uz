@@ -1,11 +1,11 @@
 import { and, asc, count, eq } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
-import { db, schoolBookPartsTable, schoolBookPlansTable, schoolBooksTable, schoolMembersTable, type AccountRole } from "@workspace/db";
+import { db, schoolBookPartsTable, schoolBookPlansTable, schoolBooksTable, schoolCalendarTable, classesTable, schoolMembersTable, timetableSlotsTable, type AccountRole } from "@workspace/db";
 import { requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { isBookPart, readBookUrl } from "../lib/school-books";
-import { countPdfPages, fillTopic, outlinePrompt, parseJson, placeByQuarters, readOutline, topicsPrompt, type PlanTopic } from "../lib/book-plan";
+import { countPdfPages, fillTopic, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, topicsPrompt, type PlanTopic, type SchoolYear } from "../lib/book-plan";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "../lib/book-reader";
 
 /**
@@ -158,13 +158,52 @@ async function managerBook(req: { params: Record<string, unknown> }, res: Respon
   return book;
 }
 
+/** School weeks of each quarter from the school's calendar (holidays cut out). */
+async function weeksOf(schoolId: string): Promise<number[]> {
+  const [row] = await db.select({ quarters: schoolCalendarTable.quarters, holidays: schoolCalendarTable.holidays }).from(schoolCalendarTable).where(eq(schoolCalendarTable.schoolId, schoolId)).limit(1);
+  return quarterWeeks(row ? ({ quarters: row.quarters, holidays: row.holidays } as SchoolYear) : null);
+}
+
+/**
+ * Lessons a week of a book's subject, from the timetable: the most any class of that grade has.
+ * Null when the timetable has none yet.
+ */
+async function timetablePerWeek(schoolId: string, subject: string, grade: number | null): Promise<number | null> {
+  if (!subject) return null;
+  const rows = await db.select({ classId: timetableSlotsTable.classId, subject: timetableSlotsTable.subject, grade: classesTable.grade })
+    .from(timetableSlotsTable).innerJoin(classesTable, eq(classesTable.id, timetableSlotsTable.classId))
+    .where(eq(timetableSlotsTable.schoolId, schoolId));
+  const perClass = new Map<string, number>();
+  for (const row of rows) {
+    if (!sameSubject(row.subject, subject)) continue;
+    if (grade && row.grade !== grade) continue;
+    perClass.set(row.classId, (perClass.get(row.classId) ?? 0) + 1);
+  }
+  const most = Math.max(0, ...perClass.values());
+  return most > 0 ? Math.min(10, most) : null;
+}
+
+/** The school's calendar changed: every book plan is placed by quarters again. */
+export async function replanSchool(schoolId: string): Promise<void> {
+  const weeks = await weeksOf(schoolId);
+  const plans = await db.select({ id: schoolBookPlansTable.id, topics: schoolBookPlansTable.topics, lessonsPerWeek: schoolBookPlansTable.lessonsPerWeek })
+    .from(schoolBookPlansTable).where(eq(schoolBookPlansTable.schoolId, schoolId));
+  for (const plan of plans) {
+    const topics = plan.topics as PlanTopic[];
+    if (!topics.length) continue;
+    await db.update(schoolBookPlansTable).set({ topics: placeByQuarters(topics, plan.lessonsPerWeek, weeks), updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  }
+}
+
 /** Starts (or starts again) the plan of a book. The page then calls «step» until it is ready. */
 router.post("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
   const book = await managerBook(req, res);
   if (!book) return;
   if (book.kind !== "file" || book.status !== "ready") { res.status(400).json({ error: "Lessons are prepared from a PDF file that is fully sent." }); return; }
   if (!bookReaderReady()) { res.status(503).json({ error: "Reading books is not switched on yet." }); return; }
-  const perWeek = Math.min(10, Math.max(1, Math.round(Number(isRecord(req.body) ? req.body.lessonsPerWeek : 2)) || 2));
+  // Lessons a week: as asked, else from the timetable, else two.
+  const asked = Math.round(Number(isRecord(req.body) ? req.body.lessonsPerWeek : NaN));
+  const perWeek = Number.isInteger(asked) && asked >= 1 && asked <= 10 ? asked : (await timetablePerWeek(book.schoolId, book.subject, book.grade)) ?? 2;
   const viewer = viewerOf(res);
   const fresh = { status: "outline", lessonsPerWeek: perWeek, topics: [], error: null, createdBy: viewer.id, updatedAt: new Date() };
   await db.insert(schoolBookPlansTable).values({ bookId: book.id, schoolId: book.schoolId, ...fresh })
@@ -221,7 +260,7 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
     }
     if (plan.status === "outline" || (plan.status === "failed" && (plan.topics as PlanTopic[]).length === 0)) {
       const raw = await ask(plan, book, outlinePrompt(book), 24000);
-      const topics = placeByQuarters(readOutline(parseJson(raw), book.id, plan.pages), plan.lessonsPerWeek);
+      const topics = placeByQuarters(readOutline(parseJson(raw), book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
       if (topics.length === 0) {
         await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
@@ -265,7 +304,7 @@ router.put("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("sc
   if (!plan) { res.status(404).json({ error: "No plan yet." }); return; }
   const perWeek = Math.round(Number(isRecord(req.body) ? req.body.lessonsPerWeek : NaN));
   if (!Number.isInteger(perWeek) || perWeek < 1 || perWeek > 10) { res.status(400).json({ error: "Lessons a week: from 1 to 10." }); return; }
-  const topics = placeByQuarters(plan.topics as PlanTopic[], perWeek);
+  const topics = placeByQuarters(plan.topics as PlanTopic[], perWeek, await weeksOf(book.schoolId));
   await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
   res.json({ lessonsPerWeek: perWeek, topics });
 });

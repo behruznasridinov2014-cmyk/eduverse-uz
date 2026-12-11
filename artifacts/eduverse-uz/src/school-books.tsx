@@ -7,6 +7,7 @@ import { TEACHER_SUBJECTS } from './ui/config';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
 import { PlanButton, PlanView, usePlans } from './book-plan';
+import { startBookPlan } from './plan-runner';
 
 const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -87,12 +88,16 @@ function BookReader({ schoolId, book, language, onClose }: { schoolId: string; b
   );
 }
 
-function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: Language; onAdded: () => void }) {
+/** Add a book. From a class the subject, grade and language come filled in. */
+export function AddBook({ schoolId, language, onAdded, initial, heading }: {
+  schoolId: string; language: Language; onAdded: () => void;
+  initial?: { title?: string; subject?: string; grade?: number; lang?: string }; heading?: string;
+}) {
   const [mode, setMode] = useState<'file' | 'link'>('file');
-  const [title, setTitle] = useState('');
-  const [subject, setSubject] = useState('');
-  const [grade, setGrade] = useState('');
-  const [lang, setLang] = useState('uz');
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [subject, setSubject] = useState(initial?.subject ?? '');
+  const [grade, setGrade] = useState(initial?.grade ? String(initial.grade) : '');
+  const [lang, setLang] = useState(initial?.lang ?? 'uz');
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -116,6 +121,9 @@ function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: 
           setProgress(t(language, `Yuborilmoqda ${i + 1}/${created.parts}`, `Отправляется ${i + 1} из ${created.parts}`, `Sending ${i + 1}/${created.parts}`));
           await customFetch(`/api/schools/${schoolId}/books/${created.id}/parts/${i}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: toBase64(bytes.subarray(i * PART, (i + 1) * PART)) }) });
         }
+        // The lessons are prepared by themselves: topics by quarters, slides, tests, homework, 3D.
+        setProgress(t(language, 'Darslar tayyorlana boshlandi…', 'Начинаем готовить уроки…', 'Starting to prepare the lessons…'));
+        await startBookPlan(schoolId, created.id).catch(() => { /* reading books is off: the book is still added */ });
       }
       setTitle(''); setUrl(''); setFile(null); if (input.current) input.current.value = '';
       onAdded();
@@ -128,7 +136,11 @@ function AddBook({ schoolId, language, onAdded }: { schoolId: string; language: 
   }
   return (
     <section className="panel school-book-add">
-      <h3><Plus size={16} /> {t(language, 'Darslik qo‘shish', 'Добавить учебник', 'Add a textbook')}</h3>
+      <h3><Plus size={16} /> {heading ?? t(language, 'Darslik qo‘shish', 'Добавить учебник', 'Add a textbook')}</h3>
+      <p className="muted school-book-auto">{t(language,
+        'PDF yuklangandan keyin sayt o‘zi darslarni tayyorlaydi: choraklar bo‘yicha mavzular, slaydlar, savollar, test, uy vazifasi va 3D.',
+        'После загрузки PDF сайт сам готовит уроки: темы по четвертям, слайды, вопросы, тест, домашку и 3D.',
+        'After the PDF is added the site prepares the lessons itself: topics by term, slides, questions, a test, homework and 3D.')}</p>
       <div className="school-book-mode" role="group">
         <button type="button" className={`btn small ${mode === 'file' ? 'primary' : ''}`} onClick={() => setMode('file')}><FileUp size={14} /> {t(language, 'PDF fayl', 'PDF-файл', 'PDF file')}</button>
         <button type="button" className={`btn small ${mode === 'link' ? 'primary' : ''}`} onClick={() => setMode('link')}><Link2 size={14} /> {t(language, 'Havola', 'Ссылка', 'Link')}</button>

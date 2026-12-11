@@ -103,12 +103,40 @@ export function readOutline(raw: unknown, bookId: string, pages: number): PlanTo
 /**
  * Lessons of an Uzbek school year by quarter (weeks): 1st ≈ 8, 2nd ≈ 8, 3rd ≈ 10, 4th ≈ 8.
  * Topics go one after another, `lessonsPerWeek` lessons a week. A book longer than the year is
- * squeezed into the 34 weeks; a short one simply ends earlier.
+ * squeezed into the school weeks; a short one simply ends earlier.
  */
 export const QUARTER_WEEKS = [8, 8, 10, 8];
-export function placeByQuarters<T extends { hours: number; quarter: number; week: number }>(topics: T[], lessonsPerWeek: number): T[] {
+
+export type SchoolYear = { quarters: Array<{ start: string; end: string }>; holidays: Array<{ from: string; to: string }> };
+
+/**
+ * School weeks of each quarter from the school's own calendar: the weekdays (Mon–Fri) of the
+ * quarter without the holidays and days off, five days = one week. No calendar → the usual year.
+ */
+export function quarterWeeks(year: SchoolYear | null | undefined): number[] {
+  if (!year || !Array.isArray(year.quarters) || year.quarters.length !== 4) return QUARTER_WEEKS;
+  const DAY = 86400000;
+  const off = (year.holidays ?? []).map((item) => [Date.parse(`${item.from}T00:00:00Z`), Date.parse(`${item.to}T00:00:00Z`)] as const);
+  const weeks = year.quarters.map((quarter) => {
+    const start = Date.parse(`${quarter.start}T00:00:00Z`);
+    const end = Date.parse(`${quarter.end}T00:00:00Z`);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
+    let days = 0;
+    for (let at = start; at <= end; at += DAY) {
+      const weekday = new Date(at).getUTCDay();
+      if (weekday === 0 || weekday === 6) continue;
+      if (off.some(([from, to]) => at >= from && at <= to)) continue;
+      days += 1;
+    }
+    return Math.max(1, Math.round(days / 5));
+  });
+  return weeks.some((value) => value === 0) ? QUARTER_WEEKS : weeks;
+}
+
+export function placeByQuarters<T extends { hours: number; quarter: number; week: number }>(topics: T[], lessonsPerWeek: number, weeksOfQuarters: number[] = QUARTER_WEEKS): T[] {
   const perWeek = Math.min(10, Math.max(1, Math.round(lessonsPerWeek) || 1));
-  const yearWeeks = QUARTER_WEEKS.reduce((sum, weeks) => sum + weeks, 0);
+  const weeks = weeksOfQuarters.length === 4 ? weeksOfQuarters : QUARTER_WEEKS;
+  const yearWeeks = weeks.reduce((sum, value) => sum + value, 0);
   const totalHours = topics.reduce((sum, item) => sum + item.hours, 0);
   const squeeze = totalHours / perWeek > yearWeeks ? yearWeeks / (totalHours / perWeek) : 1;
   let before = 0;
@@ -116,12 +144,38 @@ export function placeByQuarters<T extends { hours: number; quarter: number; week
     const week = Math.min(yearWeeks - 1, Math.floor((before / perWeek) * squeeze));
     let quarter = 0;
     let start = 0;
-    while (quarter < 3 && week >= start + QUARTER_WEEKS[quarter]!) { start += QUARTER_WEEKS[quarter]!; quarter += 1; }
+    while (quarter < 3 && week >= start + weeks[quarter]!) { start += weeks[quarter]!; quarter += 1; }
     topic.quarter = quarter + 1;
     topic.week = week + 1;
     before += topic.hours;
   }
   return topics;
+}
+
+/** One subject written in different ways (slug, Uzbek, Russian, English) → the same group. */
+const SUBJECT_GROUPS: string[][] = [
+  ["physics", "fizika", "физика"],
+  ["chemistry", "kimyo", "химия"],
+  ["biology", "biologiya", "биология"],
+  ["math", "mathematics", "matematika", "математика", "algebra", "алгебра", "geometry", "geometriya", "геометрия"],
+  ["informatics", "computer science", "informatika", "информатика"],
+  ["geography", "geografiya", "география"],
+  ["history", "tarix", "история"],
+  ["english", "english language", "ingliz tili", "английский язык", "английский"],
+  ["native language", "ona tili", "родной язык"],
+  ["uzbek", "uzbek language", "o‘zbek tili", "o'zbek tili", "узбекский язык", "узбекский"],
+  ["russian", "russian language", "rus tili", "русский язык", "русский"],
+  ["literature", "adabiyot", "литература"],
+];
+/** True when two subject names mean the same subject. */
+export function sameSubject(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  if (!x || !y) return false;
+  if (x === y) return true;
+  // Mathematics, algebra and geometry are taught from different books: match exact names first.
+  const group = SUBJECT_GROUPS.find((items) => items.includes(x));
+  return Boolean(group && group.includes(y));
 }
 
 /** The reader's details for one topic, merged into it; returns false when nothing usable came back. */

@@ -10,6 +10,7 @@ import { printLogins } from './ui/print-logins';
 import { readListFile } from './ui/office-text';
 import { parseSchoolList } from './school-list';
 import { SubjectPicker } from './school-requests';
+import { StepBooks } from './class-books';
 import './class-setup.css';
 
 /*
@@ -18,7 +19,8 @@ import './class-setup.css';
  *   2. the pupils of one class (a list, or pupils already in the school) — logins show at once
  *   3. the class teacher (curator)
  *   4. a teacher for every subject (add a missing teacher right there)
- *   5. done: print the logins, fill in the timetable.
+ *   5. textbooks: a PDF per subject → lessons prepared by themselves (class-books.tsx);
+ *   6. done: print the logins, fill in the timetable.
  * Every step can be skipped and opened again later from the class card.
  */
 
@@ -29,7 +31,7 @@ type Teacher = { id: string; name: string; subjects: string[] };
 type Pupil = { id: string; name: string; classId: string | null };
 type Setup = { classes: ClassRow[]; teachers: Teacher[]; pupils: Pupil[]; academicYear: string };
 type Created = { role: string; name: string; className: string; login: string; password: string; userId?: string };
-type StepNo = 1 | 2 | 3 | 4 | 5;
+type StepNo = 1 | 2 | 3 | 4 | 5 | 6;
 
 const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
 const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
@@ -39,7 +41,7 @@ function nextStep(row: ClassRow): StepNo {
   if (!row.pupils) return 2;
   if (!row.homeroomTeacherId) return 3;
   if (!row.subjects.length) return 4;
-  return 5;
+  return 6;
 }
 
 async function enroll(schoolId: string, rows: Array<Record<string, unknown>>): Promise<{ created: Created[]; skipped: Array<{ name: string; reason: string }> }> {
@@ -126,6 +128,7 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
         <li><b>2</b>{t(language, 'O‘quvchilar', 'Ученики', 'Pupils')}</li>
         <li><b>3</b>{t(language, 'Sinf rahbari', 'Кл. руководитель', 'Class teacher')}</li>
         <li><b>4</b>{t(language, 'Fan o‘qituvchilari', 'Учителя по предметам', 'Subject teachers')}</li>
+        <li><b>5</b>{t(language, 'Darsliklar', 'Учебники', 'Textbooks')}</li>
       </ol>
       {data.classes.length === 0 ? (
         <div className="cw-empty">
@@ -170,6 +173,7 @@ function stepTitle(language: Language, step: StepNo): string {
     t(language, 'O‘quvchilar', 'Ученики', 'Pupils'),
     t(language, 'Sinf rahbari', 'Классный руководитель', 'Class teacher'),
     t(language, 'Fan o‘qituvchilari', 'Учителя по предметам', 'Subject teachers'),
+    t(language, 'Darsliklar', 'Учебники', 'Textbooks'),
     t(language, 'Tayyor', 'Готово', 'Done'),
   ][step - 1];
 }
@@ -190,7 +194,7 @@ function ClassWizard({ schoolId, language, data, row, step, setStep, reload, onC
   schoolId: string; language: Language; data: Setup; row: ClassRow | null; step: StepNo; setStep: (step: StepNo) => void;
   reload: () => Promise<Setup | null>; onCreatedClass: (id: string) => void; created: Created[]; addCreated: (people: Created[]) => void; onClose: () => void; onAnother: () => void;
 }) {
-  const steps: StepNo[] = [1, 2, 3, 4, 5];
+  const steps: StepNo[] = [1, 2, 3, 4, 5, 6];
   const go = (next: StepNo) => { if (row || next === 1) { setStep(next); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   return (
     <section className="panel cw-panel cw-wizard">
@@ -217,7 +221,8 @@ function ClassWizard({ schoolId, language, data, row, step, setStep, reload, onC
         {step === 2 && row && <StepPupils schoolId={schoolId} language={language} row={row} data={data} reload={reload} addCreated={addCreated} onBack={() => go(1)} onNext={() => go(3)} />}
         {step === 3 && row && <StepHomeroom schoolId={schoolId} language={language} row={row} teachers={data.teachers} reload={reload} addCreated={addCreated} onBack={() => go(2)} onNext={() => go(4)} />}
         {step === 4 && row && <StepSubjects schoolId={schoolId} language={language} row={row} teachers={data.teachers} reload={reload} addCreated={addCreated} onBack={() => go(3)} onNext={() => go(5)} />}
-        {step === 5 && row && <StepDone language={language} row={row} teachers={data.teachers} created={created} onAnother={onAnother} onClose={onClose} onStep={go} />}
+        {step === 5 && row && <><StepBooks schoolId={schoolId} language={language} row={row} /><StepNav language={language} onBack={() => go(4)} onNext={() => go(6)} /></>}
+        {step === 6 && row && <StepDone language={language} row={row} teachers={data.teachers} created={created} onAnother={onAnother} onClose={onClose} onStep={go} />}
       </div>
     </section>
   );
@@ -619,7 +624,7 @@ function StepSubjects({ schoolId, language, row, teachers, reload, addCreated, o
   );
 }
 
-/* Step 5 — what is ready, what to do next. */
+/* Step 6 — what is ready, what to do next. */
 function StepDone({ language, row, teachers, created, onAnother, onClose, onStep }: { language: Language; row: ClassRow; teachers: Teacher[]; created: Created[]; onAnother: () => void; onClose: () => void; onStep: (step: StepNo) => void }) {
   const homeroom = teachers.find((teacher) => teacher.id === row.homeroomTeacherId)?.name;
   const items: Array<[boolean, string, StepNo]> = [
@@ -642,6 +647,7 @@ function StepDone({ language, row, teachers, created, onAnother, onClose, onStep
       </ul>
       {created.length > 0 ? <CreatedBlock created={created} language={language} /> : <Hint>{t(language, 'Yangi loginlar yo‘q. Parolni unutganlarga — «Odamlar» bo‘limida «Yangi parol».', 'Новых логинов нет. Тем, кто забыл пароль, — «Люди школы» → «Новый пароль».', 'No new logins. Forgot a password? «People» → «New password».')}</Hint>}
       <div className="cw-finish">
+        <button type="button" className="btn" onClick={() => onStep(5)}><BookOpen size={15} /> {t(language, 'Darsliklar va reja', 'Учебники и план', 'Textbooks and plan')}</button>
         <a className="btn primary" href="/schedule"><CalendarDays size={15} /> {t(language, 'Dars jadvalini to‘ldirish', 'Заполнить расписание', 'Fill in the timetable')}</a>
         <button type="button" className="btn" onClick={onAnother}><Plus size={15} /> {t(language, 'Yana sinf yaratish', 'Создать ещё класс', 'Create another class')}</button>
         <button type="button" className="btn" onClick={onClose}>{t(language, 'Barcha sinflar', 'Все классы', 'All classes')}</button>
