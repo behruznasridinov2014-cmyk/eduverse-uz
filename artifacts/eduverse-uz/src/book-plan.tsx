@@ -6,6 +6,7 @@ import { Select } from './ui/select';
 import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
 import { loadSchoolCourse, type BookPlan, type PlanTopic } from './school-course';
+import { runPlans, startBookPlan, usePlanRunner } from './plan-runner';
 
 const CourseScene3D = lazy(() => import('./course').then((m) => ({ default: m.CourseScene3D })));
 
@@ -17,7 +18,6 @@ const CourseScene3D = lazy(() => import('./course').then((m) => ({ default: m.Co
  */
 
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function usePlans(schoolId: string | undefined) {
   const [plans, setPlans] = useState<BookPlan[]>([]);
@@ -38,43 +38,33 @@ export function PlanButton({ schoolId, bookId, plan, canBuild, manage, language,
   schoolId: string; bookId: string; plan: BookPlan | undefined; canBuild: boolean; manage: boolean; language: Language;
   onOpen: () => void; onChanged: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
-  const [perWeek, setPerWeek] = useState(String(plan?.lessonsPerWeek ?? 2));
+  const [perWeek, setPerWeek] = useState(plan ? String(plan.lessonsPerWeek) : '');
   const [asking, setAsking] = useState(false);
-  const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  const [starting, setStarting] = useState(false);
+  const runner = usePlanRunner();
+  const mine = runner?.bookId === bookId ? runner : null;
+  const wasMine = useRef(false);
+  // The runner finished this book: show the new topics.
+  useEffect(() => { if (wasMine.current && !mine) onChanged(); wasMine.current = Boolean(mine); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const readyCount = plan?.topics.filter((topic) => topic.ready).length ?? 0;
+  const busy = starting || Boolean(mine);
+  const progress = mine
+    ? (mine.status === 'outline' || mine.status === 'failed' || mine.total === 0
+      ? t(language, 'Kitob mundarijasi o‘qilmoqda… (1–2 daqiqa)', 'Читаем оглавление книги… (1–2 минуты)', 'Reading the contents… (1–2 minutes)')
+      : t(language, `Mavzular tayyorlanmoqda: ${mine.done} / ${mine.total}`, `Готовим темы: ${mine.done} из ${mine.total}`, `Preparing topics: ${mine.done} of ${mine.total}`))
+    : t(language, 'Boshlanmoqda…', 'Начинаем…', 'Starting…');
 
   async function run(start: boolean) {
-    setBusy(true); setError(''); setAsking(false);
+    setError(''); setAsking(false); setStarting(true);
     try {
-      if (start) {
-        setProgress(t(language, 'Boshlanmoqda…', 'Начинаем…', 'Starting…'));
-        await customFetch(`/api/schools/${schoolId}/books/${bookId}/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lessonsPerWeek: Number(perWeek) }) });
-      }
-      let status: string = start ? 'outline' : plan?.status ?? 'outline';
-      let fails = 0;
-      while (status !== 'ready' && alive.current) {
-        if (status === 'outline' || status === 'failed') setProgress(t(language, 'Kitob mundarijasi o‘qilmoqda… (1–2 daqiqa)', 'Читаем оглавление книги… (1–2 минуты)', 'Reading the contents… (1–2 minutes)'));
-        try {
-          const step = await customFetch<{ status: string; done: number; total: number }>(`/api/schools/${schoolId}/books/${bookId}/plan/step`, { method: 'POST' });
-          status = step.status; fails = 0;
-          setProgress(t(language, `Mavzular tayyorlanmoqda: ${step.done} / ${step.total}`, `Готовим темы: ${step.done} из ${step.total}`, `Preparing topics: ${step.done} of ${step.total}`));
-          if (step.done > 0 && step.done % 8 < 4) void loadSchoolCourse(schoolId, true);
-        } catch (stepError) {
-          fails += 1;
-          if (fails >= 3) throw stepError;
-          await wait(8000);
-        }
-      }
-      await loadSchoolCourse(schoolId, true);
-    } catch (runError) {
-      if (alive.current) setError(friendlyError(runError, language));
-    } finally {
-      if (alive.current) { setBusy(false); setProgress(''); }
+      if (start) await startBookPlan(schoolId, bookId, perWeek ? Number(perWeek) : undefined);
+      else void runPlans(schoolId, true);
       onChanged();
+    } catch (runError) {
+      setError(friendlyError(runError, language));
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -94,7 +84,8 @@ export function PlanButton({ schoolId, bookId, plan, canBuild, manage, language,
       {manage && asking && (
         <div className="book-plan-ask">
           <span>{t(language, 'Haftasiga necha dars?', 'Сколько уроков в неделю?', 'Lessons a week?')}</span>
-          <Select className="input" value={perWeek} onChange={(event) => setPerWeek(event.target.value)} style={{ maxWidth: 90 }}>
+          <Select className="input" value={perWeek} onChange={(event) => setPerWeek(event.target.value)} style={{ maxWidth: 170 }}>
+            <option value="">{t(language, 'Jadval bo‘yicha', 'По расписанию', 'From the timetable')}</option>
             {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
           </Select>
           <button type="button" className="btn small primary" onClick={() => void run(true)}><Sparkles size={14} /> {t(language, 'Boshlash', 'Начать', 'Start')}</button>

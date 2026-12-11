@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { countPdfPages, fillTopic, parseJson, placeByQuarters, readOutline, sceneFromCode } from "../src/lib/book-plan.ts";
+import { describe, it, test } from "node:test";
+import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode } from "../src/lib/book-plan.ts";
 
 const BOOK = "0b6f1a2c-3d4e-4f50-8a9b-1c2d3e4f5a6b";
 
@@ -56,4 +56,35 @@ describe("lesson plan from a book", () => {
     const pdf = Buffer.from("%PDF-1.4 1 0 obj <</Type /Pages /Count 2>> 2 0 obj <</Type /Page>> 3 0 obj <</Type/Page>>", "latin1");
     assert.equal(countPdfPages(pdf), 2);
   });
+});
+
+test("quarter weeks come from the school calendar without holidays", () => {
+  const year = {
+    quarters: [
+      { start: "2026-09-02", end: "2026-10-31" },
+      { start: "2026-11-09", end: "2026-12-27" },
+      { start: "2027-01-12", end: "2027-03-20" },
+      { start: "2027-03-30", end: "2027-05-25" },
+    ],
+    holidays: [{ from: "2026-12-14", to: "2026-12-25" }],
+  };
+  const weeks = quarterWeeks(year);
+  assert.equal(weeks.length, 4);
+  // The 2nd quarter loses two weeks of holidays.
+  assert.ok(weeks[1]! < quarterWeeks({ ...year, holidays: [] })[1]!);
+  assert.deepEqual(quarterWeeks(null), QUARTER_WEEKS);
+  // Fewer weeks in the 2nd quarter → topics move to later quarters sooner.
+  const topics = Array.from({ length: 60 }, () => ({ hours: 1, quarter: 0, week: 0 }));
+  const placed = placeByQuarters(topics, 2, [8, 4, 10, 8]);
+  assert.equal(placed[0]!.quarter, 1);
+  assert.equal(placed[16]!.quarter, 2);
+  assert.equal(placed[24]!.quarter, 3);
+});
+
+test("subject names in different languages match", () => {
+  assert.ok(sameSubject("Физика", "physics"));
+  assert.ok(sameSubject("Fizika", "Физика"));
+  assert.ok(sameSubject("Математика", "algebra"));
+  assert.ok(!sameSubject("Физика", "Химия"));
+  assert.ok(!sameSubject("", "Физика"));
 });

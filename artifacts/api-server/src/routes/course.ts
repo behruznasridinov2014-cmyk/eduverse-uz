@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { replanSchool } from "./school-books";
 import { Router, type IRouter, type Response } from "express";
 import {
   bookAnnotationsTable,
@@ -273,6 +274,8 @@ router.put("/schools/:schoolId/calendar", requireAuthenticatedRole("school_direc
     .insert(schoolCalendarTable)
     .values({ schoolId, quarters: calendar.quarters, holidays: calendar.holidays, updatedBy: viewer.id, updatedAt: now })
     .onConflictDoUpdate({ target: schoolCalendarTable.schoolId, set: { quarters: calendar.quarters, holidays: calendar.holidays, updatedBy: viewer.id, updatedAt: now } });
+  // The books' plans follow the new holidays.
+  await replanSchool(schoolId).catch(() => { /* the calendar is saved anyway */ });
   res.json({ calendar });
 });
 
