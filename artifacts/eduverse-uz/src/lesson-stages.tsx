@@ -86,6 +86,10 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   // The teacher explains first (presentation for the class); the pupil starts at the 3D.
   const flow = isTeacher ? TEACHER_FLOW : FLOW;
   const [stage, setStage] = useState(flow[0]!.n);
+  // The teacher goes strictly step by step: explain → 3D → test → homework. Steps further than
+  // the next one stay closed until the teacher gets there with «Next»; going back is always open.
+  const [reached, setReached] = useState(flow[0]!.n);
+  const reach = (n: number) => setReached((value) => Math.max(value, n));
   const [view, setView] = useState<'lesson' | 'builder' | 'class'>('lesson');
   const [follow, setFollow] = useState(true);
   const [autoOn, setAutoOn] = useState(0);
@@ -103,12 +107,12 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   useEffect(() => {
     if (!isTeacher || resumed.current || !liveHere) return;
     resumed.current = true;
-    if (flow.some((item) => item.n === liveHere.stage)) setStage(liveHere.stage);
-  }, [isTeacher, liveHere]);
+    if (flow.some((item) => item.n === liveHere.stage)) { setStage(liveHere.stage); reach(liveHere.stage); }
+  }, [isTeacher, liveHere]); // eslint-disable-line react-hooks/exhaustive-deps
   // «3D for the class» pressed next to the attendance: jump to the 3D and turn the class screens on.
   useEffect(() => {
     if (!isTeacher || !classId) return;
-    const check = () => { if (takeClass3D(topic.key)) { setStage(3); setAutoOn((value) => value + 1); } };
+    const check = () => { if (takeClass3D(topic.key)) { setStage(3); reach(3); setAutoOn((value) => value + 1); } };
     check();
     window.addEventListener(START_3D_EVENT, check);
     return () => window.removeEventListener(START_3D_EVENT, check);
@@ -119,6 +123,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
     const target = flow.some((item) => item.n === next) ? next : flow[0]!.n;
     if (locked(target)) return;
     setStage(target);
+    reach(target);
     if (isStudent && liveHere) setFollow(target === liveHere.stage);
     window.setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
@@ -137,14 +142,21 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   // the homework when the teacher has finished the lesson. Steps the pupil already did stay open.
   const gated = isStudent && Boolean(classId);
   const openedUpTo = liveHere ? liveHere.stage : Math.max(3, live.opened);
-  const locked = (n: number) => gated && n > openedUpTo && !progress.stages[n]?.done;
+  const teacherAhead = (n: number) => {
+    if (!isTeacher) return false;
+    const limit = flow.findIndex((item) => item.n === reached) + 1;
+    return flow.findIndex((item) => item.n === n) > limit;
+  };
+  const locked = (n: number) => (gated && n > openedUpTo && !progress.stages[n]?.done) || teacherAhead(n);
   // The teacher's «next» says what happens in the class.
   const teacherNextText = (n: number) => n === 3
     ? t(language, '3D ni sinfga ochish', 'Открыть 3D классу', 'Open the 3D for the class')
     : n === 5 ? t(language, 'Testni boshlash', 'Начать тест', 'Start the test')
     : n === 7 ? t(language, 'Uy vazifasi va yakun', 'Домашка и итог', 'Homework and results')
     : t(language, 'Keyingisi', 'Дальше', 'Next');
-  const lockedText = (n: number) => n === 5
+  const lockedText = (n: number) => teacherAhead(n)
+    ? t(language, 'Bosqichma-bosqich: avval oldingi qadam', 'По порядку: сначала предыдущий шаг', 'Step by step: the previous step first')
+    : n === 5
     ? t(language, 'Testni o‘qituvchi ochadi', 'Тест откроет учитель', 'The teacher opens the test')
     : n === 7 ? t(language, 'Uy vazifasi — darsdan keyin', 'Домашка — после урока', 'Homework comes after the lesson')
     : t(language, 'O‘qituvchini kutamiz', 'Ждём учителя', 'Waiting for the teacher');
