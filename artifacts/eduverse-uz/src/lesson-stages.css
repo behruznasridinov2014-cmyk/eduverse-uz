@@ -582,3 +582,10 @@ html[data-theme="night"] .role-flash-card.is-flipped { background: rgba(217, 180
 .listen-teacher h3 { margin: 0; }
 .listen-teacher p { margin: 0; max-width: 46ch; color: var(--text-2, var(--text)); }
 .ls-board-now { display: inline; font-weight: 600; } .ls-board-now b { color: var(--ev-primary); }
+
+/* Question to the class: only on the 3D step, folded under one button */
+.ls-board-ask > summary { list-style: none; cursor: pointer; width: fit-content; }
+.ls-board-ask > summary::-webkit-details-marker { display: none; }
+.ls-board-ask[open] > summary { margin-bottom: 8px; }
+.ls-board-ask { display: block; min-width: 0; max-width: 100%; }
+.ls-board-ask .ls-board-launch select { width: 100%; max-width: 100%; }

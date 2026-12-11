@@ -109,7 +109,8 @@ export function BoardControls({ classId, topic, stage, language, live, content, 
     }
   }, [classId, topic.key, stage, live, language]);
   // The board follows the teacher's stage.
-  useEffect(() => { if (on && live.state!.stage !== stage) void put({ stage, question: live.state!.question, reveal: live.state!.reveal }); }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A question asked on one stage does not stay on the pupils' screens on the next one.
+  useEffect(() => { if (on && live.state!.stage !== stage) void put({ stage, question: null, reveal: false }); }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
   // «Open 3D for the class», «Start the test»: the teacher's buttons turn the board on by themselves.
   useEffect(() => { if (autoOn > 0 && !on) void put({ stage, question: null }); }, [autoOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = on ? live.state! : null;
@@ -131,7 +132,10 @@ export function BoardControls({ classId, topic, stage, language, live, content, 
       {state && (
         <>
           <OnlineAndAsks classId={classId} state={state} language={language} onChange={live.refresh} />
-          {!state.question && questions.length > 0 && (
+          {/* Step by step: first explain, then show the 3D, and only then ask the class (after the 3D; the test has its own step). */}
+          {!state.question && questions.length > 0 && stage === 3 && (
+            <details className="ls-board-ask">
+            <summary className="btn small"><HelpCircle size={13} /> {t(language, '3D dan keyin sinfga savol', 'Вопрос классу после 3D', 'Ask the class after the 3D')}</summary>
             <div className="ls-board-launch">
               <Select className="input" value={pick} onChange={(event) => setPick(Number(event.target.value))} aria-label={t(language, 'Savol', 'Вопрос', 'Question')}>
                 {questions.map((item, index) => <option key={item.key} value={index}>{item.prompt.slice(0, 90)}</option>)}
@@ -140,6 +144,7 @@ export function BoardControls({ classId, topic, stage, language, live, content, 
                 <HelpCircle size={13} /> {t(language, 'Savol berish', 'Задать вопрос классу', 'Ask the class')}
               </button>
             </div>
+            </details>
           )}
           {state.question && (
             <div className="ls-board-question">
