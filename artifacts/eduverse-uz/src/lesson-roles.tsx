@@ -23,12 +23,13 @@ function useSlides(topic: CourseTopic, language: Language): Slide[] {
     const terms = glossary(topic).slice(0, 5);
     const slides: Slide[] = [];
     slides.push({ kind: 'title', label: topic.code ? `§${topic.code}` : topic.chapter, body: <h1>{topic.title}</h1> });
-    slides.push({ kind: 'hook', label: t(language, 'Savol', 'Вопрос классу', 'Question'), body: <p className="pres-big">{topic.hook ?? t(language, `Hayotda «${topic.title}» qayerda uchraydi?`, `Где в жизни встречается «${topic.title}»?`, `Where do we meet “${topic.title}” in life?`)}</p> });
     if (parts[0]) slides.push({ kind: 'idea', label: t(language, 'Asosiy fikr', 'Главная мысль', 'Main idea'), body: <p className="pres-big">{parts[0]}</p> });
     parts.slice(1, 5).forEach((part, index) => slides.push({ kind: 'step', label: t(language, `${index + 1}-qadam`, `Шаг ${index + 1}`, `Step ${index + 1}`), body: <p className="pres-mid">{part}</p> }));
     if (topic.life) slides.push({ kind: 'life', label: t(language, 'Hayotda', 'В жизни', 'In life'), body: <p className="pres-mid">{topic.life}</p> });
     if (topic.facts[0]) slides.push({ kind: 'fact', label: t(language, 'Qiziq fakt', 'Интересный факт', 'Fun fact'), body: <p className="pres-mid">{topic.facts[0]}</p> });
     if (terms.length) slides.push({ kind: 'terms', label: t(language, 'Doskaga', 'На доску', 'For the board'), body: <dl className="pres-terms">{terms.map((item) => <div key={item.term}><dt>{item.term}</dt><dd>{item.meaning}</dd></div>)}</dl> });
+    // Questions to the class come only after the explanation (first explain, then ask).
+    slides.push({ kind: 'hook', label: t(language, 'Muhokama', 'Обсудим', 'Discuss'), body: <p className="pres-big">{topic.hook ?? t(language, `Hayotda «${topic.title}» qayerda uchraydi?`, `Где в жизни встречается «${topic.title}»?`, `Where do we meet “${topic.title}” in life?`)}</p> });
     topic.tasks.slice(0, 2).forEach((task) => slides.push({ kind: 'check', label: t(language, 'Tekshiramiz', 'Проверим', 'Check'), body: <p className="pres-mid">{task.q}</p>, answer: task.a }));
     return slides;
   }, [topic, language]);
@@ -40,11 +41,18 @@ function PresentationView({ topic, language, onClose }: { topic: CourseTopic; la
   const [answer, setAnswer] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const go = useCallback((step: number) => { setAnswer(false); setIndex((value) => Math.min(slides.length - 1, Math.max(0, value + step))); }, [slides.length]);
+  // The lesson page refreshes every few seconds (class board). The parent then passes a new
+  // onClose; if the effect below depended on it, it would leave and re-enter full screen each
+  // time (the slides jumped between full screen and the framed view). So it runs once, on open.
+  const goRef = useRef(go);
+  goRef.current = go;
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') { event.preventDefault(); go(1); }
-      else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(-1); }
-      else if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') { event.preventDefault(); goRef.current(1); }
+      else if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); goRef.current(-1); }
+      else if (event.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     document.body.classList.add('pres-open');
@@ -54,7 +62,7 @@ function PresentationView({ topic, language, onClose }: { topic: CourseTopic; la
       document.body.classList.remove('pres-open');
       try { if (document.fullscreenElement) void document.exitFullscreen(); } catch { /* ignore */ }
     };
-  }, [go, onClose]);
+  }, []);
   const slide = slides[index]!;
   return createPortal(
     <div ref={box} className="pres" role="dialog" aria-modal="true" aria-label={topic.title}>
@@ -100,14 +108,14 @@ export function Explain3D({ topic, language }: { topic: CourseTopic; language: L
   const question = topic.hook ?? task?.q ?? '';
   const steps: Array<{ icon: ReactNode; label: string; body: ReactNode }> = [];
   if (topic.sceneHint) steps.push({ icon: <Play size={15} />, label: t(language, 'Ko‘rsating', 'Покажите', 'Show'), body: topic.sceneHint });
+  if (main) steps.push({ icon: <Lightbulb size={15} />, label: t(language, 'Asosiysini ayting', 'Скажите главное', 'Say the main idea'), body: main });
+  if (topic.facts[0]) steps.push({ icon: <Brain size={15} />, label: t(language, 'Qiziqtiring', 'Удивите', 'Surprise them'), body: topic.facts[0] });
   if (question) steps.push({
     icon: <MessageCircleQuestion size={15} />, label: t(language, 'Sinfdan so‘rang', 'Спросите класс', 'Ask the class'),
     body: <>{question}{!topic.hook && task?.a && (answer
       ? <span className="explain3d-answer"><Check size={13} /> {task.a}</span>
       : <button type="button" className="btn small" onClick={() => setAnswer(true)}>{t(language, 'Javob', 'Ответ', 'Answer')}</button>)}</>,
   });
-  if (main) steps.push({ icon: <Lightbulb size={15} />, label: t(language, 'Asosiysini ayting', 'Скажите главное', 'Say the main idea'), body: main });
-  if (topic.facts[0]) steps.push({ icon: <Brain size={15} />, label: t(language, 'Qiziqtiring', 'Удивите', 'Surprise them'), body: topic.facts[0] });
   if (steps.length === 0) return null;
   return (
     <section className="role-card teach explain3d">
@@ -278,8 +286,8 @@ export function TeacherExplain({ topic, language, bookText }: { topic: CourseTop
         <section className="role-card teach">
           <div className="role-card-head static"><MessageCircleQuestion size={17} /> <b>{t(language, 'Nima deyish kerak', 'Что сказать классу', 'What to say')}</b></div>
           <ol className="explain3d-steps">
-                {topic.hook && <li><span className="explain3d-num">?</span><div><b>{t(language, 'Savol bilan boshlang', 'Начните с вопроса', 'Start with a question')}</b><p>{topic.hook}</p></div></li>}
                 {say.map((line, index) => <li key={index}><span className="explain3d-num">{index + 1}</span><div><p>{line}</p></div></li>)}
+                {topic.hook && <li><span className="explain3d-num">?</span><div><b>{t(language, 'Tushuntirgandan keyin so‘rang', 'После объяснения спросите', 'After explaining, ask')}</b><p>{topic.hook}</p></div></li>}
           </ol>
         </section>
           )}
