@@ -64,10 +64,13 @@ async function readBook(schoolId: string, plan: BookPlan): Promise<void> {
       set({ bookId: plan.bookId, status, done, total });
       // New topics appear in lessons while the rest is still being read.
       if (done > 0 && done % 9 < 3) void loadSchoolCourse(schoolId, true);
-    } catch {
+    } catch (error) {
+      // Another book than the director said: nothing to retry, the director decides.
+      if ((error as { status?: number })?.status === 422) { gaveUp.add(plan.bookId); return; }
+      // The reader is often overloaded for a few minutes: wait longer each time, quietly.
       fails += 1;
-      if (fails >= 3) { gaveUp.add(plan.bookId); return; }
-      await wait(8000);
+      if (fails >= 8) { gaveUp.add(plan.bookId); return; }
+      await wait(Math.min(90000, 6000 * 2 ** (fails - 1)));
     }
   }
 }

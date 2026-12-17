@@ -8,7 +8,10 @@
 
 const KEY = process.env.GEMINI_API_KEY ?? "";
 const BASE = "https://generativelanguage.googleapis.com";
-const MODELS = [...new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"])];
+// gemini-2.5-flash-lite was closed to new keys (404, checked 17 Dec 2026): 3.5-flash-lite replaces it.
+const MODELS = [...new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
+/** One model may not take the whole step: when it is overloaded the next one still gets time. */
+const PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "30000");
 // A request on the hosting may run 60 s; the answer must come before that.
 const TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 
@@ -59,9 +62,13 @@ export async function uploadPdf(pdf: Buffer, name: string): Promise<{ uri: strin
 export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 16000): Promise<{ text: string | null; expired: boolean }> {
   if (!bookReaderReady()) return { text: null, expired: false };
   const deadline = Date.now() + TIMEOUT_MS;
-  for (const model of MODELS) {
+  // Google answers 503 "high demand" often: the main model, then the others, then the main one again.
+  const order = [...MODELS, MODELS[0]!];
+  for (const [index, model] of order.entries()) {
     const left = deadline - Date.now();
     if (left < 5000) break;
+    // The last try may use all the time left; earlier ones keep room for the next model.
+    const budget = index === order.length - 1 ? left : Math.min(left, PER_MODEL_MS);
     try {
       const response = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -76,7 +83,7 @@ export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 1
             ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
           },
         }),
-        signal: AbortSignal.timeout(left),
+        signal: AbortSignal.timeout(budget),
       });
       if (response.status === 403 || response.status === 404) {
         const body = await response.text();
@@ -84,7 +91,11 @@ export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 1
         if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
         continue;
       }
-      if (!response.ok) continue;
+      if (!response.ok) {
+        // Overloaded or rate-limited: a short pause before the next model.
+        if ((response.status === 503 || response.status === 429) && deadline - Date.now() > 8000) await new Promise((resolve) => setTimeout(resolve, 1500));
+        continue;
+      }
       const payload = (await response.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
       const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
       if (text.trim()) return { text, expired: false };

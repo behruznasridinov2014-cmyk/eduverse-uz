@@ -54,8 +54,8 @@ export function lessonSubjectName(subject: string, language: Language): string {
 
 export function bookForLesson(lesson: Pick<TodayLesson, 'subject' | 'grade'>): CourseBook | undefined {
   // A book the school uploaded itself (and the platform prepared) comes first.
-  return schoolBookFor(lesson.subject, lesson.grade) ?? COURSE.find((book) => book.subject === lesson.subject && book.grade === lesson.grade)
-    ?? COURSE.find((book) => book.subject === lesson.subject);
+  // Never a book of another grade: a 5th-grade lesson must not get 7th-grade topics.
+  return schoolBookFor(lesson.subject, lesson.grade) ?? COURSE.find((book) => book.subject === lesson.subject && book.grade === lesson.grade);
 }
 
 /** The topic of a lesson: the one the class covered today, else the next one after the last covered. */

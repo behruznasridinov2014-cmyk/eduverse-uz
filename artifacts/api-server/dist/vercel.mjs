@@ -42868,6 +42868,8 @@ var init_school = __esm({
       parts: integer("parts").notNull().default(0),
       /** "uploading" until every part arrived, then "ready". */
       status: text("status").notNull().default("ready"),
+      /** The first page of the PDF as a small JPEG (data: address), drawn by the browser on upload. */
+      cover: text("cover"),
       createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [index("school_books_school_idx").on(table.schoolId)]);
@@ -42885,6 +42887,8 @@ var init_school = __esm({
       /** "outline" (reading the contents) → "topics" (filling the topics) → "ready", or "failed". */
       status: text("status").notNull().default("outline"),
       lessonsPerWeek: integer("lessons_per_week").notNull().default(2),
+      /** True while lessons a week follow the timetable; false once the director set them by hand. */
+      paceAuto: boolean("pace_auto").notNull().default(true),
       pages: integer("pages").notNull().default(0),
       /** The copy of the PDF given to the reading service, kept there for 48 hours. */
       fileUri: text("file_uri"),
@@ -55340,6 +55344,10 @@ function sameSubject(a, b) {
   const group = SUBJECT_GROUPS.find((items) => items.includes(x));
   return Boolean(group && group.includes(y));
 }
+function shuffleChoices(item, random = Math.random) {
+  const order = item.choices.map((choice, index2) => ({ choice, index: index2, at: random() })).sort((a, b) => a.at - b.at);
+  return { q: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.index === item.correct) };
+}
 function fillTopic(topic, raw) {
   if (!isRecord5(raw)) return false;
   const essence = text2(raw.essence, 1600);
@@ -55348,7 +55356,7 @@ function fillTopic(topic, raw) {
     const choices = list(item.choices).map((choice) => text2(choice, 200)).filter(Boolean).slice(0, 4);
     const correct = Math.round(Number(item.correct));
     return { q: text2(item.q, 400), choices, correct };
-  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 8);
+  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 8).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
   topic.facts = list(raw.facts).map((item) => text2(item, 300)).filter(Boolean).slice(0, 4);
@@ -55374,7 +55382,8 @@ function outlinePrompt(book) {
     "Read its table of contents and the book itself, and list every lesson topic (paragraph) in the order of the book.",
     "Skip the cover, foreword, answers and index. Do not invent topics that are not in the book.",
     `Write titles in ${languageName(book.language)}, as in the book.`,
-    'Return JSON only: {"topics":[{"code":"\xA7 number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}'
+    "Also read the cover: the real title of the book, its subject (one English word such as physics, chemistry, biology, math, algebra, geometry, history, geography, informatics, english, russian, uzbek, literature, native language) and its grade.",
+    'Return JSON only: {"book":{"title":"title on the cover","subject":"...","grade":<number or null>},"topics":[{"code":"\xA7 number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}'
   ].join("\n");
 }
 function topicsPrompt(book, topics) {
@@ -55386,21 +55395,77 @@ function topicsPrompt(book, topics) {
     "- facts: 2-3 interesting facts linked to the topic;",
     "- hook: one question the teacher asks to open the lesson;",
     "- life: where this is met in everyday life (1-2 sentences);",
-    "- tasks: 3-4 questions or exercises from the book's own questions where possible, each with a short correct answer {q,a};",
-    "- test: 5 multiple-choice questions {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right;",
+    "- tasks: 3-4 questions or exercises on the topic, from the book's own questions where possible, each with a short correct answer {q,a};",
+    "- test: exactly 5 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
     "- homework: one clear homework task (an exercise from the book with its number if there is one);",
     `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
+    `- choose a scene only when it really shows this topic's main idea; otherwise "";`,
     "- sceneHint: one sentence telling the pupil what to try in that scene.",
-    'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":0}],"homework":"...","scene":"...","sceneHint":"..."}]}',
+    'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":<index 0-3 of the right choice>}],"homework":"...","scene":"...","sceneHint":"..."}]}',
     "Topics:",
     ...topics.map((topic) => `n=${topic.n}: \xA7${topic.code} ${topic.title}${topic.page ? ` (PDF page ${topic.page})` : ""}`)
   ].join("\n");
+}
+function readBookFacts(raw) {
+  const book = isRecord5(raw) && isRecord5(raw.book) ? raw.book : null;
+  if (!book) return null;
+  const grade = Math.round(Number(book.grade));
+  return { title: text2(book.title, 160), subject: text2(book.subject, 60).toLowerCase(), grade: Number.isInteger(grade) && grade >= 1 && grade <= 11 ? grade : null };
+}
+function wrongBook(facts, book) {
+  if (!facts) return false;
+  if (facts.subject && book.subject && !sameSubject(facts.subject, book.subject)) {
+    const math = ["math", "mathematics", "matematika", "\u043C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "algebra", "\u0430\u043B\u0433\u0435\u0431\u0440\u0430", "geometry", "geometriya", "\u0433\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F"];
+    const both = math.includes(facts.subject) && math.includes(book.subject.trim().toLowerCase());
+    if (!both && SUBJECT_GROUPS.some((group) => group.includes(facts.subject))) return true;
+  }
+  return Boolean(facts.grade && book.grade && Math.abs(facts.grade - book.grade) >= 2);
+}
+function editTopic(topic, raw) {
+  if (!isRecord5(raw)) return "Nothing to change.";
+  if (raw.title !== void 0) {
+    const value = text2(raw.title, 160);
+    if (value.length < 2) return "Write the topic title.";
+    topic.title = value;
+  }
+  if (raw.essence !== void 0) topic.essence = text2(raw.essence, 1600);
+  if (raw.homework !== void 0) topic.homework = text2(raw.homework, 600);
+  if (raw.hook !== void 0) topic.hook = text2(raw.hook, 300);
+  if (raw.tasks !== void 0) topic.tasks = list(raw.tasks).filter(isRecord5).map((item) => ({ q: text2(item.q, 400), a: text2(item.a, 400) })).filter((item) => item.q && item.a).slice(0, 6);
+  if (raw.test !== void 0) {
+    const test = [];
+    for (const item of list(raw.test)) {
+      if (!isRecord5(item)) continue;
+      const choices = list(item.choices).map((choice) => text2(choice, 200)).filter(Boolean).slice(0, 4);
+      const correct = Math.round(Number(item.correct));
+      const q = text2(item.q, 400);
+      if (!q) continue;
+      if (choices.length < 2 || new Set(choices).size !== choices.length) return "Each test question needs at least 2 different answers.";
+      if (!(correct >= 0 && correct < choices.length)) return "Mark the right answer of each question.";
+      test.push({ q, choices, correct });
+    }
+    topic.test = test.slice(0, 8);
+  }
+  if (raw.scene !== void 0) {
+    if (raw.scene === "" || raw.scene === null) {
+      topic.scene = null;
+      topic.sceneHint = "";
+    } else {
+      const scene = sceneFromCode(raw.scene);
+      if (!scene) return "Unknown 3D scene.";
+      topic.scene = scene;
+    }
+  }
+  if (raw.sceneHint !== void 0 && topic.scene) topic.sceneHint = text2(raw.sceneHint, 300);
+  topic.ready = true;
+  return null;
 }
 
 // src/lib/book-reader.ts
 var KEY = process.env.GEMINI_API_KEY ?? "";
 var BASE = "https://generativelanguage.googleapis.com";
-var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"])];
+var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
+var PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "30000");
 var TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 var bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
 async function uploadPdf(pdf, name) {
@@ -55444,9 +55509,11 @@ async function uploadPdf(pdf, name) {
 async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
   if (!bookReaderReady()) return { text: null, expired: false };
   const deadline = Date.now() + TIMEOUT_MS;
-  for (const model of MODELS) {
+  const order = [...MODELS, MODELS[0]];
+  for (const [index2, model] of order.entries()) {
     const left = deadline - Date.now();
     if (left < 5e3) break;
+    const budget = index2 === order.length - 1 ? left : Math.min(left, PER_MODEL_MS);
     try {
       const response = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -55461,14 +55528,17 @@ async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
             ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}
           }
         }),
-        signal: AbortSignal.timeout(left)
+        signal: AbortSignal.timeout(budget)
       });
       if (response.status === 403 || response.status === 404) {
         const body = await response.text();
         if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
         continue;
       }
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if ((response.status === 503 || response.status === 429) && deadline - Date.now() > 8e3) await new Promise((resolve) => setTimeout(resolve, 1500));
+        continue;
+      }
       const payload = await response.json();
       const text3 = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
       if (text3.trim()) return { text: text3, expired: false };
@@ -55484,6 +55554,11 @@ var viewerOf = (res) => res.locals.authenticatedUser;
 var everyRole2 = ["student", "teacher", "parent", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var isRecord6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var clean = (value, max2) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max2) : "";
+var COVER_MAX = 150 * 1024;
+function readCover(value) {
+  if (typeof value !== "string" || value.length > COVER_MAX) return null;
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null;
+}
 var BOOK_PART_BYTES = 2.5 * 1024 * 1024;
 var BOOK_MAX_BYTES = 40 * 1024 * 1024;
 var BOOKS_PER_SCHOOL = 60;
@@ -55516,6 +55591,7 @@ router6.get("/schools/:schoolId/books", requireAuthenticatedRole(...everyRole2),
     size: schoolBooksTable.size,
     parts: schoolBooksTable.parts,
     status: schoolBooksTable.status,
+    cover: schoolBooksTable.cover,
     createdAt: schoolBooksTable.createdAt
   }).from(schoolBooksTable).where(eq(schoolBooksTable.schoolId, schoolId)).orderBy(asc(schoolBooksTable.grade), asc(schoolBooksTable.title));
   res.json({ canManage: canManage3(role), books: rows.filter((row) => row.status === "ready" || canManage3(role)) });
@@ -55541,6 +55617,7 @@ router6.post("/schools/:schoolId/books", requireAuthenticatedRole("school_direct
   const grade = Number.isInteger(gradeValue) && gradeValue >= 1 && gradeValue <= 11 ? gradeValue : null;
   const language = LANGUAGES.includes(String(body.language)) ? String(body.language) : "uz";
   const subject = clean(body.subject, 60);
+  const cover = readCover(body.cover);
   const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(schoolBooksTable).where(eq(schoolBooksTable.schoolId, schoolId));
   if (total >= BOOKS_PER_SCHOOL) {
     res.status(400).json({ error: `A school keeps up to ${BOOKS_PER_SCHOOL} books. Delete an old one first.` });
@@ -55553,7 +55630,7 @@ router6.post("/schools/:schoolId/books", requireAuthenticatedRole("school_direct
       res.status(400).json({ error: "The PDF must be up to 40 MB." });
       return;
     }
-    values = { schoolId, title, subject, grade, language, kind: "file", size, parts: Math.ceil(size / BOOK_PART_BYTES), status: "uploading", createdBy: viewer.id };
+    values = { schoolId, title, subject, grade, language, kind: "file", size, parts: Math.ceil(size / BOOK_PART_BYTES), status: "uploading", cover, createdBy: viewer.id };
   } else {
     const url = readBookUrl(body.url);
     if (!url) {
@@ -55626,6 +55703,50 @@ router6.get("/schools/:schoolId/books/:bookId/parts/:position", requireAuthentic
   res.setHeader("Cache-Control", "private, max-age=86400");
   res.json({ data: part.data, parts: book.parts });
 });
+router6.patch("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  const book = await bookOf(schoolId, String(req.params.bookId));
+  if (!book) {
+    res.status(404).json({ error: "Book not found." });
+    return;
+  }
+  const viewer = viewerOf(res);
+  if (!canManage3(await memberRole(viewer, schoolId))) {
+    res.status(403).json({ error: "Only the director or deputy changes books." });
+    return;
+  }
+  const body = isRecord6(req.body) ? req.body : {};
+  const set = {};
+  if (body.title !== void 0) {
+    const title = clean(body.title, 160);
+    if (title.length < 2) {
+      res.status(400).json({ error: "Write the name of the book." });
+      return;
+    }
+    set.title = title;
+  }
+  if (body.subject !== void 0) set.subject = clean(body.subject, 60);
+  if (body.grade !== void 0) {
+    const value = Number(body.grade);
+    set.grade = Number.isInteger(value) && value >= 1 && value <= 11 ? value : null;
+  }
+  if (body.language !== void 0 && LANGUAGES.includes(String(body.language))) set.language = String(body.language);
+  if (body.cover !== void 0) {
+    const cover = readCover(body.cover);
+    if (body.cover && !cover) {
+      res.status(400).json({ error: "The cover must be a picture up to 150 KB." });
+      return;
+    }
+    set.cover = cover;
+  }
+  if (!Object.keys(set).length) {
+    res.status(400).json({ error: "Nothing to change." });
+    return;
+  }
+  await db.update(schoolBooksTable).set(set).where(eq(schoolBooksTable.id, book.id));
+  await writeAudit(schoolId, viewer.id, "book:edit", null, { title: set.title ?? book.title });
+  res.json({ ok: true });
+});
 router6.delete("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
   const schoolId = String(req.params.schoolId);
   const book = await bookOf(schoolId, String(req.params.bookId));
@@ -55662,13 +55783,14 @@ router6.get("/schools/:schoolId/book-plans", requireAuthenticatedRole(...everyRo
     topics: schoolBookPlansTable.topics,
     error: schoolBookPlansTable.error,
     updatedAt: schoolBookPlansTable.updatedAt,
+    paceAuto: schoolBookPlansTable.paceAuto,
     title: schoolBooksTable.title,
     subject: schoolBooksTable.subject,
     grade: schoolBooksTable.grade,
     language: schoolBooksTable.language,
     parts: schoolBooksTable.parts
   }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(eq(schoolBookPlansTable.schoolId, schoolId));
-  res.json({ canBuild: bookReaderReady(), plans: rows });
+  res.json({ canBuild: bookReaderReady(), plans: rows, scenes: SCENE_CATALOG });
 });
 async function managerBook(req, res) {
   const schoolId = String(req.params.schoolId);
@@ -55699,6 +55821,17 @@ async function timetablePerWeek(schoolId, subject, grade) {
   const most = Math.max(0, ...perClass.values());
   return most > 0 ? Math.min(10, most) : null;
 }
+async function retimeSchool(schoolId) {
+  const weeks = await weeksOf(schoolId);
+  const plans = await db.select({ id: schoolBookPlansTable.id, topics: schoolBookPlansTable.topics, lessonsPerWeek: schoolBookPlansTable.lessonsPerWeek, paceAuto: schoolBookPlansTable.paceAuto, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(eq(schoolBookPlansTable.schoolId, schoolId));
+  for (const plan of plans) {
+    if (!plan.paceAuto) continue;
+    const perWeek = await timetablePerWeek(schoolId, plan.subject, plan.grade);
+    if (!perWeek || perWeek === plan.lessonsPerWeek) continue;
+    const topics = plan.topics;
+    await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, topics: topics.length ? placeByQuarters(topics, perWeek, weeks) : topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  }
+}
 async function replanSchool(schoolId) {
   const weeks = await weeksOf(schoolId);
   const plans = await db.select({ id: schoolBookPlansTable.id, topics: schoolBookPlansTable.topics, lessonsPerWeek: schoolBookPlansTable.lessonsPerWeek }).from(schoolBookPlansTable).where(eq(schoolBookPlansTable.schoolId, schoolId));
@@ -55722,7 +55855,7 @@ router6.post("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("
   const asked = Math.round(Number(isRecord6(req.body) ? req.body.lessonsPerWeek : NaN));
   const perWeek = Number.isInteger(asked) && asked >= 1 && asked <= 10 ? asked : await timetablePerWeek(book.schoolId, book.subject, book.grade) ?? 2;
   const viewer = viewerOf(res);
-  const fresh = { status: "outline", lessonsPerWeek: perWeek, topics: [], error: null, createdBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() };
+  const fresh = { status: "outline", lessonsPerWeek: perWeek, paceAuto: !(Number.isInteger(asked) && asked >= 1 && asked <= 10), topics: [], error: null, createdBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() };
   await db.insert(schoolBookPlansTable).values({ bookId: book.id, schoolId: book.schoolId, ...fresh }).onConflictDoUpdate({ target: schoolBookPlansTable.bookId, set: fresh });
   await writeAudit(book.schoolId, viewer.id, "book:plan", null, { title: book.title });
   res.status(201).json({ status: "outline", done: 0, total: 0 });
@@ -55782,9 +55915,17 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
     }
     if (plan.status === "outline" || plan.status === "failed" && plan.topics.length === 0) {
       const raw = await ask(plan, book, outlinePrompt(book), 24e3);
-      const topics2 = placeByQuarters(readOutline(parseJson(raw), book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
+      const parsed = parseJson(raw);
+      const facts = readBookFacts(parsed);
+      if (wrongBook(facts, book)) {
+        await db.update(schoolBookPlansTable).set({ status: "failed", error: `wrong-book:${JSON.stringify(facts)}`, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        res.status(422).json({ error: "This PDF looks like another book.", facts });
+        return;
+      }
+      if (facts?.title && facts.title.length >= 3) await db.update(schoolBooksTable).set({ title: facts.title }).where(eq(schoolBooksTable.id, book.id));
+      const topics2 = placeByQuarters(readOutline(parsed, book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
       if (topics2.length === 0) {
-        await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        await db.update(schoolBookPlansTable).set(raw ? { status: "failed", error: "no-topics", updatedAt: /* @__PURE__ */ new Date() } : { error: "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
         return;
       }
@@ -55797,11 +55938,13 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
     if (batch.length) {
       const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 3e4));
       const answers = isRecord6(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
-      let filled = 0;
+      if (answers.length === 0) {
+        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        return;
+      }
       for (const topic of batch) {
         const answer = answers.find((item) => isRecord6(item) && Number(item.n) === topic.n);
         if (fillTopic(topic, answer)) {
-          filled += 1;
           delete topic.tried;
           continue;
         }
@@ -55809,11 +55952,6 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
           topic.ready = true;
           delete topic.tried;
         } else topic.tried = true;
-      }
-      if (filled === 0 && answers.length === 0) {
-        await db.update(schoolBookPlansTable).set({ topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
-        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
-        return;
       }
     }
     const status = topics.every((item) => item.ready) ? "ready" : "topics";
@@ -55831,14 +55969,40 @@ router6.put("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("s
     res.status(404).json({ error: "No plan yet." });
     return;
   }
-  const perWeek = Math.round(Number(isRecord6(req.body) ? req.body.lessonsPerWeek : NaN));
+  const auto = isRecord6(req.body) && req.body.auto === true;
+  const perWeek = auto ? await timetablePerWeek(book.schoolId, book.subject, book.grade) ?? plan.lessonsPerWeek : Math.round(Number(isRecord6(req.body) ? req.body.lessonsPerWeek : NaN));
   if (!Number.isInteger(perWeek) || perWeek < 1 || perWeek > 10) {
     res.status(400).json({ error: "Lessons a week: from 1 to 10." });
     return;
   }
   const topics = placeByQuarters(plan.topics, perWeek, await weeksOf(book.schoolId));
-  await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
-  res.json({ lessonsPerWeek: perWeek, topics });
+  await db.update(schoolBookPlansTable).set({ lessonsPerWeek: perWeek, paceAuto: auto, topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  res.json({ lessonsPerWeek: perWeek, paceAuto: auto, topics });
+});
+router6.put("/schools/:schoolId/books/:bookId/plan/topics/:n", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
+  const book = await managerBook(req, res);
+  if (!book) return;
+  const [plan] = await db.select().from(schoolBookPlansTable).where(eq(schoolBookPlansTable.bookId, book.id)).limit(1);
+  if (!plan) {
+    res.status(404).json({ error: "No plan yet." });
+    return;
+  }
+  const n = Number(req.params.n);
+  const topics = plan.topics;
+  const topic = topics.find((item) => item.n === n);
+  if (!topic) {
+    res.status(404).json({ error: "Topic not found." });
+    return;
+  }
+  const error = editTopic(topic, req.body);
+  if (error) {
+    res.status(400).json({ error });
+    return;
+  }
+  const status = plan.status === "topics" && topics.every((item) => item.ready) ? "ready" : plan.status;
+  await db.update(schoolBookPlansTable).set({ topics, status, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+  await writeAudit(book.schoolId, viewerOf(res).id, "book:topic", null, { title: book.title, n });
+  res.json({ topic });
 });
 router6.delete("/schools/:schoolId/books/:bookId/plan", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
   const book = await managerBook(req, res);
@@ -56228,20 +56392,50 @@ init_logger2();
 var COURSE = book_topics_default;
 var SUBJECT_RU = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
 function bookFor(subject, grade) {
-  return COURSE.find((book) => book.subject === subject && book.grade === grade) ?? COURSE.find((book) => book.subject === subject);
+  return COURSE.find((book) => book.subject === subject && book.grade === grade);
+}
+async function lessonBook(schoolId, subject, grade) {
+  const plans = await db.select({ bookId: schoolBookPlansTable.bookId, status: schoolBookPlansTable.status, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(eq(schoolBookPlansTable.schoolId, schoolId));
+  const fitting = plans.filter((plan) => sameSubject(plan.subject, subject) || sameSubject(plan.subject, SUBJECT_RU[subject] ?? subject));
+  for (const plan of [...fitting.filter((item) => item.grade === grade), ...fitting.filter((item) => !item.grade)]) {
+    const topics = plan.topics.filter((topic) => topic.ready || plan.status === "ready");
+    if (!topics.length) continue;
+    return {
+      id: `school-${plan.bookId}`,
+      subject,
+      grade,
+      topics: topics.map((topic) => ({
+        key: topic.key,
+        code: topic.code,
+        title: topic.title,
+        homework: topic.homework || `\xA7${topic.code} ${topic.title}`,
+        tasks: (topic.tasks ?? []).map((task) => task.q).filter(Boolean)
+      }))
+    };
+  }
+  return bookFor(subject, grade);
 }
 function dueAfter(date2) {
   return /* @__PURE__ */ new Date(`${date2}T23:59:59+05:00`);
 }
 async function createHomework(date2, lessons, now) {
-  const ended = lessons.filter((lesson) => lesson.teacherId && Date.parse(lesson.endsAt) <= now && bookFor(lesson.subject, lesson.grade));
+  const books = /* @__PURE__ */ new Map();
+  const ended = [];
+  for (const lesson of lessons) {
+    if (!lesson.teacherId || Date.parse(lesson.endsAt) > now) continue;
+    if (lesson.inTimetableSince && Date.parse(lesson.inTimetableSince) > Date.parse(lesson.startsAt)) continue;
+    const bookKey = `${lesson.schoolId}:${lesson.subject}:${lesson.grade}`;
+    if (!books.has(bookKey)) books.set(bookKey, await lessonBook(lesson.schoolId, lesson.subject, lesson.grade));
+    const book = books.get(bookKey);
+    if (book) ended.push({ ...lesson, book });
+  }
   if (!ended.length) return;
   try {
     const classIds = [...new Set(ended.map((lesson) => lesson.classId))];
     const progress = await db.select({ classId: courseProgressTable.classId, topicKey: courseProgressTable.topicKey, doneOn: courseProgressTable.doneOn }).from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds));
     const handled = /* @__PURE__ */ new Set();
     for (const lesson of ended) {
-      const book = bookFor(lesson.subject, lesson.grade);
+      const book = lesson.book;
       const key = `${lesson.classId}:${book.id}`;
       if (handled.has(key)) continue;
       handled.add(key);
@@ -56485,6 +56679,12 @@ router8.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS
     }
     busy.set(key, row.classId);
   }
+  const before = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, createdAt: timetableSlotsTable.createdAt }).from(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
+  const since = new Map(before.map((row) => [`${row.classId}:${row.weekday}:${row.period}:${row.subject}`, row.createdAt]));
+  for (const row of rows) {
+    const kept = since.get(`${row.classId}:${row.weekday}:${row.period}:${row.subject}`);
+    if (kept) row.createdAt = kept;
+  }
   await db.transaction(async (tx) => {
     await tx.delete(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
     if (rows.length) await tx.insert(timetableSlotsTable).values(rows);
@@ -56496,6 +56696,8 @@ router8.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS
     await tx.insert(schoolBellsTable).values({ schoolId, periods: bells, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: schoolBellsTable.schoolId, set: { periods: bells, updatedAt: /* @__PURE__ */ new Date() } });
   });
   await writeAudit(schoolId, viewer.id, "timetable", null, { lessons: rows.length });
+  await retimeSchool(schoolId).catch(() => {
+  });
   res.json({ ...await loadTimetable(schoolId), canEdit: true });
 });
 async function fillDemoTimetable(schoolId) {
@@ -56537,6 +56739,12 @@ async function fillDemoTimetable(schoolId) {
       });
     });
   });
+  const before = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, createdAt: timetableSlotsTable.createdAt }).from(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
+  const since = new Map(before.map((row) => [`${row.classId}:${row.weekday}:${row.period}:${row.subject}`, row.createdAt]));
+  for (const row of rows) {
+    const kept = since.get(`${row.classId}:${row.weekday}:${row.period}:${row.subject}`);
+    if (kept) row.createdAt = kept;
+  }
   await db.transaction(async (tx) => {
     await tx.delete(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
     if (rows.length) await tx.insert(timetableSlotsTable).values(rows);
@@ -56588,7 +56796,8 @@ function lessonReader(where, substituteFor) {
       room: timetableSlotsTable.room,
       teacherId: timetableSlotsTable.teacherId,
       className: classesTable.name,
-      grade: classesTable.grade
+      grade: classesTable.grade,
+      createdAt: timetableSlotsTable.createdAt
     }).from(timetableSlotsTable).innerJoin(classesTable, eq(classesTable.id, timetableSlotsTable.classId)).where(and(scope, eq(timetableSlotsTable.weekday, weekday))).orderBy(asc(timetableSlotsTable.period), asc(classesTable.name));
     const changes = slots.length ? await db.select({ classId: timetableChangesTable.classId, period: timetableChangesTable.period, kind: timetableChangesTable.kind, teacherId: timetableChangesTable.teacherId, room: timetableChangesTable.room, note: timetableChangesTable.note }).from(timetableChangesTable).where(and(eq(timetableChangesTable.date, date2), inArray(timetableChangesTable.classId, [...new Set(slots.map((slot) => slot.classId))]))) : [];
     const missing = [...new Set([...slots.map((slot) => slot.teacherId), ...changes.map((change) => change.teacherId)].filter((id) => Boolean(id) && !teacherNames.has(id)))];
@@ -56603,6 +56812,7 @@ function lessonReader(where, substituteFor) {
       const substitute = change?.kind === "substitute" && change.teacherId ? change.teacherId : null;
       out.push({
         id: slot.id,
+        schoolId: slot.schoolId,
         classId: slot.classId,
         className: slot.className,
         grade: slot.grade,
@@ -56616,7 +56826,8 @@ function lessonReader(where, substituteFor) {
         startsAt: atTashkent(date2, bell.start),
         endsAt: atTashkent(date2, bell.end),
         change: change ? { kind: change.kind, note: change.note, originalTeacherName: substitute && slot.teacherId ? teacherNames.get(slot.teacherId) ?? "" : null } : null,
-        topicText: written.find((item) => item.classId === slot.classId && item.period === slot.period)?.title ?? null
+        topicText: written.find((item) => item.classId === slot.classId && item.period === slot.period)?.title ?? null,
+        inTimetableSince: slot.createdAt.toISOString()
       });
     }
     out.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.className.localeCompare(b.className));
@@ -59255,6 +59466,25 @@ init_drizzle_orm();
 var import_express16 = __toESM(require_express2(), 1);
 init_src();
 init_ai_content();
+
+// src/lib/school-topics.ts
+init_drizzle_orm();
+init_src();
+var isSchoolTopicKey = (key) => /^sb[0-9a-f]{10}-\d{1,3}$/.test(key);
+async function schoolTopicOf(key, schoolId) {
+  if (!isSchoolTopicKey(key)) return null;
+  const rows = await db.select({ bookId: schoolBookPlansTable.bookId, schoolId: schoolBookPlansTable.schoolId, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(and(sql`${schoolBookPlansTable.topics} @> ${JSON.stringify([{ key }])}::jsonb`, schoolId ? eq(schoolBookPlansTable.schoolId, schoolId) : void 0)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const topic = row.topics.find((item) => item.key === key);
+  if (!topic) return null;
+  return {
+    book: { id: `school-${row.bookId}`, subject: row.subject, grade: row.grade ?? 0, schoolId: row.schoolId },
+    topic: { key: topic.key, code: topic.code, title: topic.title, essence: topic.essence }
+  };
+}
+
+// src/routes/ai-tools.ts
 var router16 = (0, import_express16.Router)();
 var viewerOf11 = (res) => res.locals.authenticatedUser;
 var perSession5 = (req) => {
@@ -59282,6 +59512,13 @@ router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLim
       topic = `\xA7${found.code} ${found.title}`;
       subject = book.subject;
       break;
+    }
+  }
+  if (!topic) {
+    const own = await schoolTopicOf(topicKey);
+    if (own) {
+      topic = `\xA7${own.topic.code} ${own.topic.title}`;
+      subject = own.book.subject;
     }
   }
   const answer = await explainWord(word, topic, subject, langOf(body.lang));
@@ -59359,12 +59596,12 @@ var isRecord14 = (value) => typeof value === "object" && value !== null && !Arra
 var TOPIC_RE2 = /^[a-z0-9][a-z0-9.\-]{1,39}$/;
 var str2 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
 var COURSE3 = book_topics_default;
-function topicOf(key) {
+async function topicOf(key) {
   for (const book of COURSE3) {
     const topic = book.topics.find((item) => item.key === key);
     if (topic) return { book, topic };
   }
-  return null;
+  return schoolTopicOf(key);
 }
 var saveLimiter = createRateLimiter(600, 10 * 60 * 1e3, "Too many saves. Wait a minute.", "lesson-progress", perSession6);
 var liveLimiter = createRateLimiter(900, 10 * 60 * 1e3, "Too many requests. Wait a minute.", "lesson-live", perSession6);
@@ -59417,7 +59654,7 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
-  if (!TOPIC_RE2.test(topicKey) || !topicOf(topicKey) || !(stage >= 1 && stage <= 7) || !answers || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
+  if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || !(stage >= 1 && stage <= 7) || !answers || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
     res.status(400).json({ error: "Invalid result." });
     return;
   }
@@ -59544,7 +59781,7 @@ router17.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8
 });
 router17.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
-  if (!TOPIC_RE2.test(topicKey) || !topicOf(topicKey)) {
+  if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
@@ -59697,7 +59934,7 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   const body = isRecord14(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const text3 = str2(body.text, 300);
-  if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !topicOf(topicKey) || text3.length < 2) {
+  if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || text3.length < 2) {
     res.status(400).json({ error: "Write a question." });
     return;
   }
@@ -59716,7 +59953,7 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   const teachers = (await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "teacher")))).map((item) => item.id);
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-    const title = topicOf(topicKey)?.topic.title ?? "";
+    const title = (await topicOf(topicKey))?.topic.title ?? "";
     await pushNotice(teachers, "messages", `\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `\u{1F64B} <b>${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}</b>
 \u{1F464} ${escapeHtml(pupil?.name ?? "")}${title ? `
@@ -59745,7 +59982,7 @@ var SUBJECT_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry:
 router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
   const body = isRecord14(req.body) ? req.body : {};
   const action = ACTIONS.find((item) => item === body.action);
-  const found = topicOf(str2(body.topicKey, 40));
+  const found = await topicOf(str2(body.topicKey, 40));
   if (!action || !found) {
     res.status(400).json({ error: "Choose a topic and an action." });
     return;

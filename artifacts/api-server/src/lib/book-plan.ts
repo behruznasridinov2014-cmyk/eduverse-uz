@@ -178,6 +178,12 @@ export function sameSubject(a: string, b: string): boolean {
   return Boolean(group && group.includes(y));
 }
 
+/** The right answer is put in a random place: the reader tends to write it first. */
+export function shuffleChoices(item: PlanTest, random: () => number = Math.random): PlanTest {
+  const order = item.choices.map((choice, index) => ({ choice, index, at: random() })).sort((a, b) => a.at - b.at);
+  return { q: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.index === item.correct) };
+}
+
 /** The reader's details for one topic, merged into it; returns false when nothing usable came back. */
 export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
   if (!isRecord(raw)) return false;
@@ -187,7 +193,8 @@ export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
     const choices = list(item.choices).map((choice) => text(choice, 200)).filter(Boolean).slice(0, 4);
     const correct = Math.round(Number(item.correct));
     return { q: text(item.q, 400), choices, correct };
-  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 8);
+  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length)
+    .slice(0, 8).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
   topic.facts = list(raw.facts).map((item) => text(item, 300)).filter(Boolean).slice(0, 4);
@@ -217,7 +224,8 @@ export function outlinePrompt(book: { title: string; subject: string; grade: num
     "Read its table of contents and the book itself, and list every lesson topic (paragraph) in the order of the book.",
     "Skip the cover, foreword, answers and index. Do not invent topics that are not in the book.",
     `Write titles in ${languageName(book.language)}, as in the book.`,
-    'Return JSON only: {"topics":[{"code":"§ number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}',
+    "Also read the cover: the real title of the book, its subject (one English word such as physics, chemistry, biology, math, algebra, geometry, history, geography, informatics, english, russian, uzbek, literature, native language) and its grade.",
+    'Return JSON only: {"book":{"title":"title on the cover","subject":"...","grade":<number or null>},"topics":[{"code":"§ number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}',
   ].join("\n");
 }
 
@@ -230,13 +238,85 @@ export function topicsPrompt(book: { title: string; language: string; grade: num
     "- facts: 2-3 interesting facts linked to the topic;",
     "- hook: one question the teacher asks to open the lesson;",
     "- life: where this is met in everyday life (1-2 sentences);",
-    "- tasks: 3-4 questions or exercises from the book's own questions where possible, each with a short correct answer {q,a};",
-    "- test: 5 multiple-choice questions {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right;",
+    "- tasks: 3-4 questions or exercises on the topic, from the book's own questions where possible, each with a short correct answer {q,a};",
+    "- test: exactly 5 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
     "- homework: one clear homework task (an exercise from the book with its number if there is one);",
     `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
+    "- choose a scene only when it really shows this topic's main idea; otherwise \"\";",
     "- sceneHint: one sentence telling the pupil what to try in that scene.",
-    'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":0}],"homework":"...","scene":"...","sceneHint":"..."}]}',
+    'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":<index 0-3 of the right choice>}],"homework":"...","scene":"...","sceneHint":"..."}]}',
     "Topics:",
     ...topics.map((topic) => `n=${topic.n}: §${topic.code} ${topic.title}${topic.page ? ` (PDF page ${topic.page})` : ""}`),
   ].join("\n");
+}
+
+/** What the reader saw on the cover: the real title, subject and grade of the PDF. */
+export type BookFacts = { title: string; subject: string; grade: number | null };
+export function readBookFacts(raw: unknown): BookFacts | null {
+  const book = isRecord(raw) && isRecord(raw.book) ? raw.book : null;
+  if (!book) return null;
+  const grade = Math.round(Number(book.grade));
+  return { title: text(book.title, 160), subject: text(book.subject, 60).toLowerCase(), grade: Number.isInteger(grade) && grade >= 1 && grade <= 11 ? grade : null };
+}
+
+/**
+ * True when the PDF is clearly another book than the director said: another subject, or a grade
+ * two or more away. Unknown facts never block (the cover may be a scan without text).
+ */
+export function wrongBook(facts: BookFacts | null, book: { subject: string; grade: number | null }): boolean {
+  if (!facts) return false;
+  if (facts.subject && book.subject && !sameSubject(facts.subject, book.subject)) {
+    // Mathematics covers algebra and geometry books too.
+    const math = ["math", "mathematics", "matematika", "математика", "algebra", "алгебра", "geometry", "geometriya", "геометрия"];
+    const both = math.includes(facts.subject) && math.includes(book.subject.trim().toLowerCase());
+    if (!both && SUBJECT_GROUPS.some((group) => group.includes(facts.subject))) return true;
+  }
+  return Boolean(facts.grade && book.grade && Math.abs(facts.grade - book.grade) >= 2);
+}
+
+/**
+ * The director (or deputy) corrects one prepared topic by hand: its title, the main idea, the
+ * questions, the test, the homework or the 3D scene. Only the fields sent change. Returns an error
+ * text when something is wrong.
+ */
+export function editTopic(topic: PlanTopic, raw: unknown): string | null {
+  if (!isRecord(raw)) return "Nothing to change.";
+  if (raw.title !== undefined) { const value = text(raw.title, 160); if (value.length < 2) return "Write the topic title."; topic.title = value; }
+  if (raw.essence !== undefined) topic.essence = text(raw.essence, 1600);
+  if (raw.homework !== undefined) topic.homework = text(raw.homework, 600);
+  if (raw.hook !== undefined) topic.hook = text(raw.hook, 300);
+  if (raw.tasks !== undefined) topic.tasks = list(raw.tasks).filter(isRecord).map((item) => ({ q: text(item.q, 400), a: text(item.a, 400) })).filter((item) => item.q && item.a).slice(0, 6);
+  if (raw.test !== undefined) {
+    const test: PlanTest[] = [];
+    for (const item of list(raw.test)) {
+      if (!isRecord(item)) continue;
+      const choices = list(item.choices).map((choice) => text(choice, 200)).filter(Boolean).slice(0, 4);
+      const correct = Math.round(Number(item.correct));
+      const q = text(item.q, 400);
+      if (!q) continue;
+      if (choices.length < 2 || new Set(choices).size !== choices.length) return "Each test question needs at least 2 different answers.";
+      if (!(correct >= 0 && correct < choices.length)) return "Mark the right answer of each question.";
+      test.push({ q, choices, correct });
+    }
+    topic.test = test.slice(0, 8);
+  }
+  if (raw.scene !== undefined) {
+    if (raw.scene === "" || raw.scene === null) { topic.scene = null; topic.sceneHint = ""; }
+    else { const scene = sceneFromCode(raw.scene); if (!scene) return "Unknown 3D scene."; topic.scene = scene; }
+  }
+  if (raw.sceneHint !== undefined && topic.scene) topic.sceneHint = text(raw.sceneHint, 300);
+  topic.ready = true;
+  return null;
+}
+
+/** "cell:plant" back from a scene object (for the edit form). */
+export function sceneCode(scene: PlanScene | null): string {
+  if (!scene) return "";
+  switch (scene.kind) {
+    case "own": return scene.mode ? `${scene.scene}:${scene.mode}` : scene.scene;
+    case "molecule": return `molecule:${scene.id}`;
+    case "reaction": return `reaction:${scene.a}+${scene.b}`;
+    case "solid": return `solid:${scene.solid}`;
+    default: return scene.kind;
+  }
 }

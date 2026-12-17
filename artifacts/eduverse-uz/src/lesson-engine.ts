@@ -222,7 +222,11 @@ function otherAnswers(topic: CourseTopic): string[] {
 export function topicQuestions(topic: CourseTopic, limit = 8, salt = 'test'): Choice[] {
   // A topic prepared from the school's own book has a ready test.
   if (topic.test?.length) {
-    return topic.test.slice(0, limit).map((item, index) => ({ id: `${salt}:t${index}`, prompt: item.q, choices: item.choices, correct: item.correct, why: item.choices[item.correct] ?? '' }));
+    // The options are shuffled (the same order for everyone in the class): the right one is not always «A».
+    return topic.test.slice(0, limit).map((item, index) => {
+      const order = shuffle(item.choices.map((choice, i) => ({ choice, i })), `${topic.key}:t${index}`);
+      return { id: `${salt}:t${index}`, prompt: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.i === item.correct), why: item.choices[item.correct] ?? '' };
+    });
   }
   const pool = otherAnswers(topic);
   return topic.tasks.slice(0, limit).map((task, index) => {

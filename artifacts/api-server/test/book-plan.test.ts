@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode } from "../src/lib/book-plan.ts";
+import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic } from "../src/lib/book-plan.ts";
 
 const BOOK = "0b6f1a2c-3d4e-4f50-8a9b-1c2d3e4f5a6b";
 
@@ -87,4 +87,38 @@ test("subject names in different languages match", () => {
   assert.ok(sameSubject("Математика", "algebra"));
   assert.ok(!sameSubject("Физика", "Химия"));
   assert.ok(!sameSubject("", "Физика"));
+});
+
+test("test answers are shuffled and the right one follows", () => {
+  let seed = 0.3;
+  const random = () => { seed = (seed * 9301 + 0.49297) % 1; return seed; };
+  const item = shuffleChoices({ q: "2+2?", choices: ["4", "3", "5", "6"], correct: 0 }, random);
+  assert.equal(item.choices[item.correct], "4");
+  assert.deepEqual([...item.choices].sort(), ["3", "4", "5", "6"]);
+  // Over many questions the right answer is not always first.
+  const places = new Set(Array.from({ length: 30 }, () => shuffleChoices({ q: "q", choices: ["a", "b", "c", "d"], correct: 0 }).correct));
+  assert.ok(places.size > 1);
+});
+
+test("a PDF of another subject or grade is noticed", () => {
+  const facts = (raw: unknown) => readBookFacts({ book: raw, topics: [] });
+  assert.equal(wrongBook(facts({ title: "Fizika 7", subject: "physics", grade: 7 }), { subject: "Математика", grade: 7 }), true);
+  assert.equal(wrongBook(facts({ title: "Algebra 7", subject: "algebra", grade: 7 }), { subject: "Математика", grade: 7 }), false);
+  assert.equal(wrongBook(facts({ title: "Fizika", subject: "physics", grade: 9 }), { subject: "Физика", grade: 7 }), true);
+  assert.equal(wrongBook(facts({ title: "Fizika", subject: "physics", grade: 8 }), { subject: "Физика", grade: 7 }), false);
+  assert.equal(wrongBook(facts({ title: "", subject: "", grade: null }), { subject: "Физика", grade: 7 }), false);
+  assert.equal(wrongBook(null, { subject: "Физика", grade: 7 }), false);
+});
+
+test("the director corrects a prepared topic", () => {
+  const [topic] = readOutline({ topics: [{ title: "Kasrlar", page: 3 }] }, "11111111-2222-3333-4444-555555555555", 10);
+  assert.equal(editTopic(topic!, { title: "Oddiy kasrlar", homework: "12-mashq", scene: "balance:fraction", test: [{ q: "1/2+1/2?", choices: ["1", "2"], correct: 0 }] }), null);
+  assert.equal(topic!.title, "Oddiy kasrlar");
+  assert.equal(topic!.homework, "12-mashq");
+  assert.deepEqual(topic!.scene, { kind: "own", scene: "balance", mode: "fraction" });
+  assert.equal(topic!.ready, true);
+  assert.match(editTopic(topic!, { test: [{ q: "x", choices: ["1", "1"], correct: 0 }] }) ?? "", /different/);
+  assert.match(editTopic(topic!, { scene: "nothing:here" }) ?? "", /3D/);
+  assert.equal(editTopic(topic!, { scene: "" }), null);
+  assert.equal(topic!.scene, null);
 });
