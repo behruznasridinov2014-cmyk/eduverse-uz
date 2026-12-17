@@ -318,7 +318,9 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
       if (facts?.title && facts.title.length >= 3) await db.update(schoolBooksTable).set({ title: facts.title }).where(eq(schoolBooksTable.id, book.id));
       const topics = placeByQuarters(readOutline(parsed, book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
       if (topics.length === 0) {
-        await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        // No answer at all (the reader is overloaded): stay at «outline» and try again later;
+        // an answer without topics means the book cannot be read: wait for the director.
+        await db.update(schoolBookPlansTable).set(raw ? { status: "failed", error: "no-topics", updatedAt: new Date() } : { error: "no-answer", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
         return;
       }
@@ -331,17 +333,16 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
     if (batch.length) {
       const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 30000));
       const answers = isRecord(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
-      let filled = 0;
-      for (const topic of batch) {
-        const answer = answers.find((item) => isRecord(item) && Number(item.n) === topic.n);
-        if (fillTopic(topic, answer)) { filled += 1; delete topic.tried; continue; }
-        // A topic that came back empty twice stays with its title only: the plan goes on.
-        if (topic.tried) { topic.ready = true; delete topic.tried; } else topic.tried = true;
-      }
-      if (filled === 0 && answers.length === 0) {
-        await db.update(schoolBookPlansTable).set({ topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+      // No answer at all (the reader is overloaded): nothing is counted against the topics.
+      if (answers.length === 0) {
         res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
         return;
+      }
+      for (const topic of batch) {
+        const answer = answers.find((item) => isRecord(item) && Number(item.n) === topic.n);
+        if (fillTopic(topic, answer)) { delete topic.tried; continue; }
+        // A topic left out of two real answers stays with its title only (the director can fill it in).
+        if (topic.tried) { topic.ready = true; delete topic.tried; } else topic.tried = true;
       }
     }
     const status = topics.every((item) => item.ready) ? "ready" : "topics";

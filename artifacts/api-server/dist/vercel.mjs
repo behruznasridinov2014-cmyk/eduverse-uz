@@ -55395,10 +55395,11 @@ function topicsPrompt(book, topics) {
     "- facts: 2-3 interesting facts linked to the topic;",
     "- hook: one question the teacher asks to open the lesson;",
     "- life: where this is met in everyday life (1-2 sentences);",
-    "- tasks: 3-4 questions or exercises from the book's own questions where possible, each with a short correct answer {q,a};",
-    "- test: 5 multiple-choice questions {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
+    "- tasks: 3-4 questions or exercises on the topic, from the book's own questions where possible, each with a short correct answer {q,a};",
+    "- test: exactly 5 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
     "- homework: one clear homework task (an exercise from the book with its number if there is one);",
     `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
+    `- choose a scene only when it really shows this topic's main idea; otherwise "";`,
     "- sceneHint: one sentence telling the pupil what to try in that scene.",
     'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":<index 0-3 of the right choice>}],"homework":"...","scene":"...","sceneHint":"..."}]}',
     "Topics:",
@@ -55463,7 +55464,8 @@ function editTopic(topic, raw) {
 // src/lib/book-reader.ts
 var KEY = process.env.GEMINI_API_KEY ?? "";
 var BASE = "https://generativelanguage.googleapis.com";
-var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"])];
+var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
+var PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "30000");
 var TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 var bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
 async function uploadPdf(pdf, name) {
@@ -55507,9 +55509,11 @@ async function uploadPdf(pdf, name) {
 async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
   if (!bookReaderReady()) return { text: null, expired: false };
   const deadline = Date.now() + TIMEOUT_MS;
-  for (const model of MODELS) {
+  const order = [...MODELS, MODELS[0]];
+  for (const [index2, model] of order.entries()) {
     const left = deadline - Date.now();
     if (left < 5e3) break;
+    const budget = index2 === order.length - 1 ? left : Math.min(left, PER_MODEL_MS);
     try {
       const response = await fetch(`${BASE}/v1beta/models/${model}:generateContent`, {
         method: "POST",
@@ -55524,14 +55528,17 @@ async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
             ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}
           }
         }),
-        signal: AbortSignal.timeout(left)
+        signal: AbortSignal.timeout(budget)
       });
       if (response.status === 403 || response.status === 404) {
         const body = await response.text();
         if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
         continue;
       }
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if ((response.status === 503 || response.status === 429) && deadline - Date.now() > 8e3) await new Promise((resolve) => setTimeout(resolve, 1500));
+        continue;
+      }
       const payload = await response.json();
       const text3 = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
       if (text3.trim()) return { text: text3, expired: false };
@@ -55918,7 +55925,7 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
       if (facts?.title && facts.title.length >= 3) await db.update(schoolBooksTable).set({ title: facts.title }).where(eq(schoolBooksTable.id, book.id));
       const topics2 = placeByQuarters(readOutline(parsed, book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
       if (topics2.length === 0) {
-        await db.update(schoolBookPlansTable).set({ status: "failed", error: raw ? "no-topics" : "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        await db.update(schoolBookPlansTable).set(raw ? { status: "failed", error: "no-topics", updatedAt: /* @__PURE__ */ new Date() } : { error: "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
         return;
       }
@@ -55931,11 +55938,13 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
     if (batch.length) {
       const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 3e4));
       const answers = isRecord6(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
-      let filled = 0;
+      if (answers.length === 0) {
+        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        return;
+      }
       for (const topic of batch) {
         const answer = answers.find((item) => isRecord6(item) && Number(item.n) === topic.n);
         if (fillTopic(topic, answer)) {
-          filled += 1;
           delete topic.tried;
           continue;
         }
@@ -55943,11 +55952,6 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
           topic.ready = true;
           delete topic.tried;
         } else topic.tried = true;
-      }
-      if (filled === 0 && answers.length === 0) {
-        await db.update(schoolBookPlansTable).set({ topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
-        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
-        return;
       }
     }
     const status = topics.every((item) => item.ready) ? "ready" : "topics";
