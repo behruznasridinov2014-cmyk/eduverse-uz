@@ -5,7 +5,7 @@ import { requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { isBookPart, readBookUrl } from "../lib/school-books";
-import { SCENE_CATALOG, countPdfPages, editTopic, fillTopic, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readBookFacts, readOutline, sameSubject, topicsPrompt, wrongBook, type PlanTopic, type SchoolYear } from "../lib/book-plan";
+import { SCENE_CATALOG, applyAnswer, countPdfPages, editTopic, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readBookFacts, readOutline, sameSubject, topicsPrompt, wrongBook, type PlanTopic, type SchoolYear } from "../lib/book-plan";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "../lib/book-reader";
 
 /**
@@ -160,7 +160,8 @@ router.delete("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("scho
 
 // Each request must end within the hosting limit (60 s), so a step does little: give the PDF, or
 // read the contents, or prepare three topics.
-const TOPICS_PER_STEP = 3;
+// Two topics a step: three often took longer than the reader's time (checked on real books, 17 Dec).
+const TOPICS_PER_STEP = 2;
 const running = new Set<string>();
 type Plan = typeof schoolBookPlansTable.$inferSelect;
 
@@ -339,10 +340,8 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
         return;
       }
       for (const topic of batch) {
-        const answer = answers.find((item) => isRecord(item) && Number(item.n) === topic.n);
-        if (fillTopic(topic, answer)) { delete topic.tried; continue; }
-        // A topic left out of two real answers stays with its title only (the director can fill it in).
-        if (topic.tried) { topic.ready = true; delete topic.tried; } else topic.tried = true;
+        // A topic left out of (or weak in) two real answers keeps what came; the director can correct it.
+        applyAnswer(topic, answers.find((item) => isRecord(item) && Number(item.n) === topic.n), book.language);
       }
     }
     const status = topics.every((item) => item.ready) ? "ready" : "topics";

@@ -6,7 +6,7 @@
  * Exit code 0 only when the whole book is prepared and every check passes. The key is never printed.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { countPdfPages, sceneCode, fillTopic, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type PlanTopic } from "./src/lib/book-plan.ts";
+import { applyAnswer, countPdfPages, looksEnglish, sceneCode, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type PlanTopic } from "./src/lib/book-plan.ts";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "./src/lib/book-reader.ts";
 
 const [file, subject = "", gradeArg = "7", language = "uz", reportFile] = process.argv.slice(2);
@@ -60,7 +60,7 @@ console.log(`cover: ${JSON.stringify(facts)}; pages ${pages}; topics ${topics.le
 const rawCorrect: number[] = [];
 fails = 0;
 while (topics.length && topics.some((topic) => !topic.ready)) {
-  const batch = topics.filter((topic) => !topic.ready).slice(0, 3);
+  const batch = topics.filter((topic) => !topic.ready).slice(0, Number(process.env.TOPICS_PER_STEP ?? 2));
   const answer = await timed("topics", () => askAboutPdf(stored!.uri, topicsPrompt(book, batch), 30000), (value) => Boolean(value.text), () => `§${batch.map((topic) => topic.n).join(",")}`);
   const raw = parseJson(answer.text) as { topics?: unknown[] } | unknown[] | null;
   const answers = Array.isArray(raw) ? raw : Array.isArray(raw?.topics) ? raw.topics : [];
@@ -73,8 +73,7 @@ while (topics.length && topics.some((topic) => !topic.ready)) {
   for (const topic of batch) {
     const item = answers.find((entry) => typeof entry === "object" && entry !== null && Number((entry as { n?: unknown }).n) === topic.n) as { test?: Array<{ correct?: unknown }> } | undefined;
     for (const question of item?.test ?? []) rawCorrect.push(Number(question.correct));
-    if (fillTopic(topic, item)) { delete topic.tried; continue; }
-    if (topic.tried) { topic.ready = true; delete topic.tried; } else topic.tried = true;
+    applyAnswer(topic, item, language);
   }
 }
 
@@ -85,6 +84,7 @@ for (const topic of topics) {
   const where = `§${topic.n} «${topic.title}»`;
   if (!topic.essence || topic.essence.length < 20) problems.push(`${where}: no main idea`);
   if (!topic.homework) problems.push(`${where}: no homework`);
+  if (language !== "en" && [topic.essence, topic.homework, ...topic.test.map((question) => question.q)].some(looksEnglish)) problems.push(`${where}: written in English`);
   if (topic.tasks.length === 0) problems.push(`${where}: no questions`);
   if (topic.test.length !== 5) problems.push(`${where}: test has ${topic.test.length} questions, not 5`);
   for (const question of topic.test) if (offTopic.test(question.q)) problems.push(`${where}: off-topic question «${question.q}»`);

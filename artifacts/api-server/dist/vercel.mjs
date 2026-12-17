@@ -55356,7 +55356,7 @@ function fillTopic(topic, raw) {
     const choices = list(item.choices).map((choice) => text2(choice, 200)).filter(Boolean).slice(0, 4);
     const correct = Math.round(Number(item.correct));
     return { q: text2(item.q, 400), choices, correct };
-  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 8).map((item) => shuffleChoices(item));
+  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 5).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
   topic.facts = list(raw.facts).map((item) => text2(item, 300)).filter(Boolean).slice(0, 4);
@@ -55369,6 +55369,24 @@ function fillTopic(topic, raw) {
   topic.homework = text2(raw.homework, 600);
   topic.ready = true;
   return true;
+}
+function looksEnglish(value) {
+  const words = value.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.length < 8) return false;
+  const common = /* @__PURE__ */ new Set(["the", "is", "are", "of", "and", "to", "in", "that", "with", "for", "a", "an", "this", "by", "which", "can", "be", "it"]);
+  return words.filter((word) => common.has(word)).length / words.length > 0.15;
+}
+function applyAnswer(topic, raw, language) {
+  const filled = fillTopic(topic, raw);
+  const good = filled && topic.test.length >= 5 && (language === "en" || !looksEnglish(topic.essence));
+  if (good || topic.tried) {
+    topic.ready = true;
+    delete topic.tried;
+    return true;
+  }
+  topic.ready = false;
+  topic.tried = true;
+  return false;
 }
 function countPdfPages(pdf) {
   const found = pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g);
@@ -55389,17 +55407,17 @@ function outlinePrompt(book) {
 function topicsPrompt(book, topics) {
   return [
     `This PDF is the school textbook "${book.title}"${book.grade ? ` for grade ${book.grade}` : ""}. Prepare lessons for the topics below, using what the book says on those pages.`,
-    `Write everything in ${languageName(book.language)}, simply, for pupils of this age.`,
+    `Write every text (essence, facts, hook, life, tasks, test, homework, sceneHint) in ${languageName(book.language)}, simply, for pupils of this age, even where the book is in another language.${book.language === "en" ? "" : " Never write in English."}`,
     "For each topic give:",
     "- essence: 3-5 short sentences, the main idea in plain words;",
     "- facts: 2-3 interesting facts linked to the topic;",
     "- hook: one question the teacher asks to open the lesson;",
     "- life: where this is met in everyday life (1-2 sentences);",
     "- tasks: 3-4 questions or exercises on the topic, from the book's own questions where possible, each with a short correct answer {q,a};",
-    "- test: exactly 5 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
+    "- test: exactly 6 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
     "- homework: one clear homework task (an exercise from the book with its number if there is one);",
     `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
-    `- choose a scene only when it really shows this topic's main idea; otherwise "";`,
+    `- choose a scene only when it really shows this topic's main idea; otherwise "" (topics about science in general, research methods, a scientist's qualities or technology get "");`,
     "- sceneHint: one sentence telling the pupil what to try in that scene.",
     'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":<index 0-3 of the right choice>}],"homework":"...","scene":"...","sceneHint":"..."}]}',
     "Topics:",
@@ -55525,7 +55543,7 @@ async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
             maxOutputTokens: maxTokens,
             responseMimeType: "application/json",
             // Thinking makes each step much slower; the answer here is mostly reading.
-            ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}
+            ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : model.startsWith("gemini-3") ? { thinkingConfig: { thinkingLevel: "low" } } : {}
           }
         }),
         signal: AbortSignal.timeout(budget)
@@ -55763,7 +55781,7 @@ router6.delete("/schools/:schoolId/books/:bookId", requireAuthenticatedRole("sch
   await writeAudit(schoolId, viewer.id, "book:remove", null, { title: book.title });
   res.json({ ok: true });
 });
-var TOPICS_PER_STEP = 3;
+var TOPICS_PER_STEP = 2;
 var running = /* @__PURE__ */ new Set();
 router6.get("/schools/:schoolId/book-plans", requireAuthenticatedRole(...everyRole2), async (req, res) => {
   const schoolId = String(req.params.schoolId);
@@ -55943,15 +55961,7 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
         return;
       }
       for (const topic of batch) {
-        const answer = answers.find((item) => isRecord6(item) && Number(item.n) === topic.n);
-        if (fillTopic(topic, answer)) {
-          delete topic.tried;
-          continue;
-        }
-        if (topic.tried) {
-          topic.ready = true;
-          delete topic.tried;
-        } else topic.tried = true;
+        applyAnswer(topic, answers.find((item) => isRecord6(item) && Number(item.n) === topic.n), book.language);
       }
     }
     const status = topics.every((item) => item.ready) ? "ready" : "topics";

@@ -80,7 +80,7 @@ export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 1
             maxOutputTokens: maxTokens,
             responseMimeType: "application/json",
             // Thinking makes each step much slower; the answer here is mostly reading.
-            ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+            ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : model.startsWith("gemini-3") ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
           },
         }),
         signal: AbortSignal.timeout(budget),

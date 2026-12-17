@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic } from "../src/lib/book-plan.ts";
+import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic, applyAnswer, looksEnglish } from "../src/lib/book-plan.ts";
 
 const BOOK = "0b6f1a2c-3d4e-4f50-8a9b-1c2d3e4f5a6b";
 
@@ -121,4 +121,20 @@ test("the director corrects a prepared topic", () => {
   assert.match(editTopic(topic!, { scene: "nothing:here" }) ?? "", /3D/);
   assert.equal(editTopic(topic!, { scene: "" }), null);
   assert.equal(topic!.scene, null);
+});
+
+test("a weak answer (fewer than 5 questions or English text) is asked once more, then kept", () => {
+  const [topic] = readOutline({ topics: [{ code: "1", title: "Kasrlar", page: 5 }] }, "00000000-0000-0000-0000-000000000000", 40);
+  const question = (k: number) => ({ q: `Savol ${k}`, choices: ["a", "b", "c", "d"], correct: k % 4 });
+  const uzbek = "Kasrlarni qo'shishda maxrajlar teng bo'lsa suratlar qo'shiladi va maxraj o'zgarmaydi.";
+  assert.equal(applyAnswer(topic!, { essence: uzbek, test: [1, 2, 3, 4].map(question) }, "uz"), false);
+  assert.equal(topic!.ready, false);
+  assert.equal(applyAnswer(topic!, { essence: uzbek, test: [1, 2, 3, 4].map(question) }, "uz"), true);
+  assert.equal(topic!.ready, true);
+  assert.equal(looksEnglish("The greatest common divisor is the largest number that divides each of the numbers."), true);
+  assert.equal(looksEnglish(uzbek), false);
+  const [second] = readOutline({ topics: [{ code: "2", title: "Bo'luvchi", page: 6 }] }, "00000000-0000-0000-0000-000000000000", 40);
+  assert.equal(applyAnswer(second!, { essence: "The greatest common divisor is the largest number that divides each of them.", test: [1, 2, 3, 4, 5, 6].map(question) }, "uz"), false);
+  assert.equal(applyAnswer(second!, { essence: uzbek, test: [1, 2, 3, 4, 5, 6].map(question) }, "uz"), true);
+  assert.equal(second!.test.length, 5);
 });

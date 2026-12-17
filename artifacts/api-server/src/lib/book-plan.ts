@@ -194,7 +194,7 @@ export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
     const correct = Math.round(Number(item.correct));
     return { q: text(item.q, 400), choices, correct };
   }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length)
-    .slice(0, 8).map((item) => shuffleChoices(item));
+    .slice(0, 5).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
   topic.facts = list(raw.facts).map((item) => text(item, 300)).filter(Boolean).slice(0, 4);
@@ -207,6 +207,28 @@ export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
   topic.homework = text(raw.homework, 600);
   topic.ready = true;
   return true;
+}
+
+/** Text written in English (the reader sometimes slips into it when the book's language differs). */
+export function looksEnglish(value: string): boolean {
+  const words = value.toLowerCase().match(/[a-z']+/g) ?? [];
+  if (words.length < 8) return false;
+  const common = new Set(["the", "is", "are", "of", "and", "to", "in", "that", "with", "for", "a", "an", "this", "by", "which", "can", "be", "it"]);
+  return words.filter((word) => common.has(word)).length / words.length > 0.15;
+}
+
+/**
+ * Merges one answer into a topic, the way a plan step does it. A topic comes back weak (fewer than
+ * 5 test questions, or written in English for a Russian or Uzbek book) is asked once more; after the
+ * second answer whatever came is kept (the director can correct it). Returns true when it is done.
+ */
+export function applyAnswer(topic: PlanTopic & { tried?: boolean }, raw: unknown, language: string): boolean {
+  const filled = fillTopic(topic, raw);
+  const good = filled && topic.test.length >= 5 && (language === "en" || !looksEnglish(topic.essence));
+  if (good || topic.tried) { topic.ready = true; delete topic.tried; return true; }
+  topic.ready = false;
+  topic.tried = true;
+  return false;
 }
 
 /** Counts PDF pages from the file itself (each page object is "/Type /Page"). Rough, but needs no library. */
@@ -232,17 +254,17 @@ export function outlinePrompt(book: { title: string; subject: string; grade: num
 export function topicsPrompt(book: { title: string; language: string; grade: number | null }, topics: PlanTopic[]): string {
   return [
     `This PDF is the school textbook "${book.title}"${book.grade ? ` for grade ${book.grade}` : ""}. Prepare lessons for the topics below, using what the book says on those pages.`,
-    `Write everything in ${languageName(book.language)}, simply, for pupils of this age.`,
+    `Write every text (essence, facts, hook, life, tasks, test, homework, sceneHint) in ${languageName(book.language)}, simply, for pupils of this age, even where the book is in another language.${book.language === "en" ? "" : " Never write in English."}`,
     "For each topic give:",
     "- essence: 3-5 short sentences, the main idea in plain words;",
     "- facts: 2-3 interesting facts linked to the topic;",
     "- hook: one question the teacher asks to open the lesson;",
     "- life: where this is met in everyday life (1-2 sentences);",
     "- tasks: 3-4 questions or exercises on the topic, from the book's own questions where possible, each with a short correct answer {q,a};",
-    "- test: exactly 5 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
+    "- test: exactly 6 multiple-choice questions about what the topic teaches (never about the book itself, its author or pages) {q, choices: 4 different options, correct: index 0-3 of the right one}; only one option is right; put the right option in different places;",
     "- homework: one clear homework task (an exercise from the book with its number if there is one);",
     `- scene: the code of the ONE 3D scene below that best shows this topic, or "" if none fits well. Scenes: ${SCENE_CATALOG.map(([code, about]) => `${code} (${about})`).join("; ")};`,
-    "- choose a scene only when it really shows this topic's main idea; otherwise \"\";",
+    "- choose a scene only when it really shows this topic's main idea; otherwise \"\" (topics about science in general, research methods, a scientist's qualities or technology get \"\");",
     "- sceneHint: one sentence telling the pupil what to try in that scene.",
     'Return JSON only: {"topics":[{"n":<n>,"essence":"...","facts":["..."],"hook":"...","life":"...","tasks":[{"q":"...","a":"..."}],"test":[{"q":"...","choices":["...","...","...","..."],"correct":<index 0-3 of the right choice>}],"homework":"...","scene":"...","sceneHint":"..."}]}',
     "Topics:",
