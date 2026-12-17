@@ -67,6 +67,8 @@ async function readBook(schoolId: string, plan: BookPlan): Promise<void> {
     } catch (error) {
       // Another book than the director said: nothing to retry, the director decides.
       if ((error as { status?: number })?.status === 422) { gaveUp.add(plan.bookId); return; }
+      // Today's reading allowance is used up: the book goes on by itself on a later visit.
+      if ((error as { status?: number })?.status === 429) { gaveUp.add(plan.bookId); void loadSchoolCourse(schoolId, true); return; }
       // The reader is often overloaded for a few minutes: wait longer each time, quietly.
       fails += 1;
       if (fails >= 8) { gaveUp.add(plan.bookId); return; }

@@ -7,7 +7,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { applyAnswer, nextBatch, noAnswer, countPdfPages, sceneCode, wrongLanguage, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type StepTopic } from "./src/lib/book-plan.ts";
-import { askAboutPdf, bookReaderReady, uploadPdf } from "./src/lib/book-reader.ts";
+import { askAboutPdf, bookReaderReady, dailyLimitReached, uploadPdf } from "./src/lib/book-reader.ts";
 
 const [file, subject = "", gradeArg = "7", language = "uz", reportFile] = process.argv.slice(2);
 if (!file || !subject || !bookReaderReady()) {
@@ -33,6 +33,7 @@ async function timed<T>(kind: string, run: () => Promise<T>, ok: (value: T) => b
   return value;
 }
 
+const problems0: string[] = [];
 let fails = 0;
 let stored: { uri: string } | null = null;
 while (!stored) {
@@ -52,6 +53,7 @@ while (topics.length === 0) {
   topics = placeByQuarters(readOutline(parsed, "00000000-0000-0000-0000-000000000000", pages), 2);
   if (topics.length) break;
   if (answer.text) { console.error("An answer came but without topics"); break; }
+  if (dailyLimitReached()) { console.error("DAILY LIMIT of the key is used up: stopping (not a code problem)"); problems0.push("daily limit"); break; }
   if (++fails >= MAX_FAILS) { console.error("Contents kept failing"); break; }
   await sleep(pause(fails));
 }
@@ -65,6 +67,7 @@ while (topics.length && topics.some((topic) => !topic.ready)) {
   const raw = parseJson(answer.text) as { topics?: unknown[] } | unknown[] | null;
   const answers = Array.isArray(raw) ? raw : Array.isArray(raw?.topics) ? raw.topics : [];
   if (answers.length === 0) {
+    if (dailyLimitReached()) { console.error("DAILY LIMIT of the key is used up: stopping (not a code problem)"); problems0.push("daily limit"); break; }
     if (noAnswer(batch)) { fails = 0; console.log(`  §${batch[0]!.n} kept without an answer: title only`); continue; }
     if (++fails >= MAX_FAILS) { console.error("Topics kept failing (the director's page stops here and waits for «Продолжить»)"); break; }
     await sleep(pause(fails));
@@ -80,7 +83,7 @@ while (topics.length && topics.some((topic) => !topic.ready)) {
 
 // Checks of every topic.
 const offTopic = /автор|author|muallif|страниц|\bpage|\bbet\b|betida|учебник[аеу]? (написал|издан)|darslik(ni|ning)? (muallif|yozgan)|kitob(ning)? muallif/i;
-const problems: string[] = [];
+const problems: string[] = [...problems0];
 for (const topic of topics) {
   const where = `§${topic.n} «${topic.title}»`;
   if (!topic.essence || topic.essence.length < 20) problems.push(`${where}: no main idea`);

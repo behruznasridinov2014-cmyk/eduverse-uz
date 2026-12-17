@@ -17,6 +17,12 @@ const TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 
 export const bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
 
+/** Models whose daily allowance on this key is used up, until when (an hour; the allowance renews once a day). */
+const outForToday = new Map<string, number>();
+const usable = (model: string) => (outForToday.get(model) ?? 0) < Date.now();
+/** Every model has used its allowance for today: asking again is pointless until it renews. */
+export const dailyLimitReached = () => bookReaderReady() && MODELS.every((model) => !usable(model));
+
 /** Gives the PDF to Gemini's file storage. Returns its address and until when it is kept. */
 export async function uploadPdf(pdf: Buffer, name: string): Promise<{ uri: string; until: Date } | null> {
   if (!bookReaderReady()) return null;
@@ -65,6 +71,7 @@ export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 1
   // Google answers 503 "high demand" often: the main model, then the others, then the main one again.
   const order = [...MODELS, MODELS[0]!];
   for (const [index, model] of order.entries()) {
+    if (!usable(model)) continue;
     const left = deadline - Date.now();
     if (left < 5000) break;
     // The last try may use all the time left; earlier ones keep room for the next model.
@@ -90,6 +97,11 @@ export async function askAboutPdf(fileUri: string, prompt: string, maxTokens = 1
         // The stored copy was removed (after 48 hours): the caller gives the PDF again.
         if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
         continue;
+      }
+      if (response.status === 429) {
+        // "Per day" allowance used up: this model is skipped for a while; per-minute limits pass soon.
+        const body = await response.text();
+        if (/PerDay/i.test(body)) { outForToday.set(model, Date.now() + 60 * 60 * 1000); continue; }
       }
       if (!response.ok) {
         // Overloaded or rate-limited: a short pause before the next model.

@@ -6,7 +6,7 @@ import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { isBookPart, readBookUrl } from "../lib/school-books";
 import { SCENE_CATALOG, applyAnswer, countPdfPages, editTopic, nextBatch, noAnswer, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readBookFacts, readOutline, sameSubject, topicsPrompt, wrongBook, type PlanTopic, type SchoolYear, type StepTopic } from "../lib/book-plan";
-import { askAboutPdf, bookReaderReady, uploadPdf } from "../lib/book-reader";
+import { askAboutPdf, bookReaderReady, dailyLimitReached, uploadPdf } from "../lib/book-reader";
 
 /**
  * The school's own textbooks. The director or deputy adds a book (a link to a PDF, or a PDF file
@@ -287,6 +287,12 @@ async function ask(plan: Plan, book: typeof schoolBooksTable.$inferSelect, promp
   return answer.text;
 }
 
+/** Today's reading allowance is used up: the plan waits (it goes on by itself on a later visit). */
+async function limitReached(planId: string, res: Response): Promise<void> {
+  await db.update(schoolBookPlansTable).set({ error: "daily-limit", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, planId));
+  res.status(429).json({ error: "daily-limit" });
+}
+
 const progressOf = (topics: PlanTopic[]) => ({ done: topics.filter((item) => item.ready).length, total: topics.length });
 
 /** One short step: first the table of contents, then a few topics at a time. */
@@ -321,6 +327,7 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
       if (topics.length === 0) {
         // No answer at all (the reader is overloaded): stay at «outline» and try again later;
         // an answer without topics means the book cannot be read: wait for the director.
+        if (!raw && dailyLimitReached()) { await limitReached(plan.id, res); return; }
         await db.update(schoolBookPlansTable).set(raw ? { status: "failed", error: "no-topics", updatedAt: new Date() } : { error: "no-answer", updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
         return;
@@ -338,6 +345,7 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
       // No answer (the reader is overloaded): the topics are not marked done; after two misses they
       // are asked one by one, and one that never gets an answer keeps its title only.
       if (answers.length === 0) {
+        if (dailyLimitReached()) { await limitReached(plan.id, res); return; }
         const closed = noAnswer(batch);
         const status = topics.every((item) => item.ready) ? "ready" : "topics";
         await db.update(schoolBookPlansTable).set({ status, topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));

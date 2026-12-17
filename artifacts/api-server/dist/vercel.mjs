@@ -55521,6 +55521,9 @@ var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemi
 var PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "38000");
 var TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 var bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
+var outForToday = /* @__PURE__ */ new Map();
+var usable = (model) => (outForToday.get(model) ?? 0) < Date.now();
+var dailyLimitReached = () => bookReaderReady() && MODELS.every((model) => !usable(model));
 async function uploadPdf(pdf, name) {
   if (!bookReaderReady()) return null;
   const start = await fetch(`${BASE}/upload/v1beta/files`, {
@@ -55564,6 +55567,7 @@ async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
   const deadline = Date.now() + TIMEOUT_MS;
   const order = [...MODELS, MODELS[0]];
   for (const [index2, model] of order.entries()) {
+    if (!usable(model)) continue;
     const left = deadline - Date.now();
     if (left < 5e3) break;
     const budget = index2 === order.length - 1 ? left : Math.min(left, PER_MODEL_MS);
@@ -55587,6 +55591,13 @@ async function askAboutPdf(fileUri, prompt, maxTokens = 16e3) {
         const body = await response.text();
         if (/\bfile\b/i.test(body) && /not exist|permission/i.test(body)) return { text: null, expired: true };
         continue;
+      }
+      if (response.status === 429) {
+        const body = await response.text();
+        if (/PerDay/i.test(body)) {
+          outForToday.set(model, Date.now() + 60 * 60 * 1e3);
+          continue;
+        }
       }
       if (!response.ok) {
         if ((response.status === 503 || response.status === 429) && deadline - Date.now() > 8e3) await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -55939,6 +55950,10 @@ async function ask(plan, book, prompt, maxTokens) {
   }
   return answer.text;
 }
+async function limitReached(planId, res) {
+  await db.update(schoolBookPlansTable).set({ error: "daily-limit", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, planId));
+  res.status(429).json({ error: "daily-limit" });
+}
 var progressOf = (topics) => ({ done: topics.filter((item) => item.ready).length, total: topics.length });
 router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), async (req, res) => {
   const book = await managerBook(req, res);
@@ -55978,6 +55993,10 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
       if (facts?.title && facts.title.length >= 3) await db.update(schoolBooksTable).set({ title: facts.title }).where(eq(schoolBooksTable.id, book.id));
       const topics2 = placeByQuarters(readOutline(parsed, book.id, plan.pages), plan.lessonsPerWeek, await weeksOf(book.schoolId));
       if (topics2.length === 0) {
+        if (!raw && dailyLimitReached()) {
+          await limitReached(plan.id, res);
+          return;
+        }
         await db.update(schoolBookPlansTable).set(raw ? { status: "failed", error: "no-topics", updatedAt: /* @__PURE__ */ new Date() } : { error: "no-answer", updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
         res.status(502).json({ error: raw ? "No lesson topics were found in this book." : "The book could not be read now. Try again in a minute." });
         return;
@@ -55992,6 +56011,10 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
       const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 12e3));
       const answers = isRecord6(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
       if (answers.length === 0) {
+        if (dailyLimitReached()) {
+          await limitReached(plan.id, res);
+          return;
+        }
         const closed = noAnswer(batch);
         const status2 = topics.every((item) => item.ready) ? "ready" : "topics";
         await db.update(schoolBookPlansTable).set({ status: status2, topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));

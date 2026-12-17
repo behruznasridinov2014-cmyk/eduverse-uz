@@ -107,6 +107,14 @@ export function PlanButton({ schoolId, bookId, plan, canBuild, manage, language,
             `This PDF looks like another book${wrong.title ? `: “${wrong.title}”` : ''}${wrong.subject ? `, ${wrong.subject}` : ''}${wrong.grade ? `, grade ${wrong.grade}` : ''}. Upload the right PDF, or correct the book's subject and grade and press «Continue».`)}
         </div>
       )}
+      {manage && plan && plan.status !== 'ready' && plan.error === 'daily-limit' && (
+        <small className="muted" role="status">
+          {t(language,
+            'Bugun kitob o‘qish chegarasi tugadi. Tayyorlash ertaga o‘zi davom etadi.',
+            'На сегодня лимит чтения книг закончился. Подготовка продолжится сама завтра.',
+            'Today’s book reading limit is used up. Preparing goes on by itself tomorrow.')}
+        </small>
+      )}
       {manage && plan && plan.status !== 'ready' && (
         <button type="button" className="btn small" disabled={!canBuild} onClick={() => void run(false)}><Sparkles size={14} /> {t(language, `Davom ettirish (${readyCount}/${plan.topics.length || '…'})`, `Продолжить (${readyCount} из ${plan.topics.length || '…'})`, `Continue (${readyCount}/${plan.topics.length || '…'})`)}</button>
       )}
