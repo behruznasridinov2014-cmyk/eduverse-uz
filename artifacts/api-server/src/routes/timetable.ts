@@ -19,6 +19,7 @@ import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { remindTrainer } from "./course";
 import { giveBookHomework } from "../lib/book-homework";
+import { retimeSchool } from "./school-books";
 
 /**
  * Weekly timetable and "today's lessons".
@@ -164,6 +165,12 @@ router.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS)
     if (busy.has(key)) { res.status(400).json({ error: "One teacher has two lessons at the same time." }); return; }
     busy.set(key, row.classId);
   }
+  // A lesson that stays the same keeps its first date: textbook homework is only given for lessons
+  // that were already in the timetable when they took place.
+  const before = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, createdAt: timetableSlotsTable.createdAt })
+    .from(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
+  const since = new Map(before.map((row) => [`${row.classId}:${row.weekday}:${row.period}:${row.subject}`, row.createdAt]));
+  for (const row of rows) { const kept = since.get(`${row.classId}:${row.weekday}:${row.period}:${row.subject}`); if (kept) row.createdAt = kept; }
   await db.transaction(async (tx) => {
     await tx.delete(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
     if (rows.length) await tx.insert(timetableSlotsTable).values(rows);
@@ -177,6 +184,8 @@ router.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS)
       .onConflictDoUpdate({ target: schoolBellsTable.schoolId, set: { periods: bells, updatedAt: new Date() } });
   });
   await writeAudit(schoolId, viewer.id, "timetable", null, { lessons: rows.length });
+  // Book plans that follow the timetable take its new number of lessons a week.
+  await retimeSchool(schoolId).catch(() => { /* the timetable is saved anyway */ });
   res.json({ ...(await loadTimetable(schoolId)), canEdit: true });
 });
 
@@ -232,6 +241,12 @@ export async function fillDemoTimetable(schoolId: string): Promise<number> {
       });
     });
   });
+  // A lesson that stays the same keeps its first date: textbook homework is only given for lessons
+  // that were already in the timetable when they took place.
+  const before = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, createdAt: timetableSlotsTable.createdAt })
+    .from(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
+  const since = new Map(before.map((row) => [`${row.classId}:${row.weekday}:${row.period}:${row.subject}`, row.createdAt]));
+  for (const row of rows) { const kept = since.get(`${row.classId}:${row.weekday}:${row.period}:${row.subject}`); if (kept) row.createdAt = kept; }
   await db.transaction(async (tx) => {
     await tx.delete(timetableSlotsTable).where(eq(timetableSlotsTable.schoolId, schoolId));
     if (rows.length) await tx.insert(timetableSlotsTable).values(rows);
@@ -288,6 +303,7 @@ export function lessonReader(where: SQL, substituteFor?: string) {
         id: timetableSlotsTable.id, schoolId: timetableSlotsTable.schoolId, classId: timetableSlotsTable.classId,
         period: timetableSlotsTable.period, subject: timetableSlotsTable.subject, room: timetableSlotsTable.room,
         teacherId: timetableSlotsTable.teacherId, className: classesTable.name, grade: classesTable.grade,
+        createdAt: timetableSlotsTable.createdAt,
       })
       .from(timetableSlotsTable)
       .innerJoin(classesTable, eq(classesTable.id, timetableSlotsTable.classId))
@@ -312,12 +328,13 @@ export function lessonReader(where: SQL, substituteFor?: string) {
       const change = changes.find((item) => item.classId === slot.classId && item.period === slot.period);
       const substitute = change?.kind === "substitute" && change.teacherId ? change.teacherId : null;
       out.push({
-        id: slot.id, classId: slot.classId, className: slot.className, grade: slot.grade, period: slot.period,
+        id: slot.id, schoolId: slot.schoolId, classId: slot.classId, className: slot.className, grade: slot.grade, period: slot.period,
         subject: slot.subject, room: change?.kind === "room" && change.room ? change.room : slot.room,
         teacherId: substitute ?? slot.teacherId, teacherName: (substitute ?? slot.teacherId) ? teacherNames.get((substitute ?? slot.teacherId)!) ?? "" : "",
         start: bell.start, end: bell.end, startsAt: atTashkent(date, bell.start), endsAt: atTashkent(date, bell.end),
         change: change ? { kind: change.kind, note: change.note, originalTeacherName: substitute && slot.teacherId ? teacherNames.get(slot.teacherId) ?? "" : null } : null,
         topicText: written.find((item) => item.classId === slot.classId && item.period === slot.period)?.title ?? null,
+        inTimetableSince: slot.createdAt.toISOString(),
       });
     }
     out.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.className.localeCompare(b.className));

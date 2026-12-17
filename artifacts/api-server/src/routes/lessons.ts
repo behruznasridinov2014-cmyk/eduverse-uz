@@ -21,6 +21,7 @@ import { lessonHelp, type LessonHelpAction } from "../lib/ai-content";
 import { pushNotice } from "../lib/inbox";
 import { escapeHtml, notifyUsers, tl } from "../lib/notify";
 import BOOKS from "../lib/book-topics.json";
+import { schoolTopicOf } from "../lib/school-topics";
 
 /*
  * The seven-stage lesson of a textbook topic:
@@ -46,12 +47,13 @@ const str = (value: unknown, max: number) => (typeof value === "string" ? value.
 type Topic = { key: string; code: string; title: string; essence?: string };
 type Book = { id: string; subject: string; grade: number; topics: Topic[] };
 const COURSE = BOOKS as Book[];
-function topicOf(key: string): { book: Book; topic: Topic } | null {
+/** An EDUVERSE topic, or a topic of a school's own book prepared from its PDF. */
+async function topicOf(key: string): Promise<{ book: Pick<Book, "subject" | "grade">; topic: Topic } | null> {
   for (const book of COURSE) {
     const topic = book.topics.find((item) => item.key === key);
     if (topic) return { book, topic };
   }
-  return null;
+  return schoolTopicOf(key);
 }
 
 const saveLimiter = createRateLimiter(600, 10 * 60 * 1000, "Too many saves. Wait a minute.", "lesson-progress", perSession);
@@ -120,7 +122,7 @@ router.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...e
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
-  if (!TOPIC_RE.test(topicKey) || !topicOf(topicKey) || !(stage >= 1 && stage <= 7) || !answers
+  if (!TOPIC_RE.test(topicKey) || !(await topicOf(topicKey)) || !(stage >= 1 && stage <= 7) || !answers
     || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
     res.status(400).json({ error: "Invalid result." });
     return;
@@ -285,7 +287,7 @@ router.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole), 
 
 router.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
-  if (!TOPIC_RE.test(topicKey) || !topicOf(topicKey)) { res.status(400).json({ error: "Invalid topic." }); return; }
+  if (!TOPIC_RE.test(topicKey) || !(await topicOf(topicKey))) { res.status(400).json({ error: "Invalid topic." }); return; }
   const content = cleanContent(isRecord(req.body) ? req.body.content : null);
   if (!content) { res.status(400).json({ error: "Check the blocks: links must start with https://, pictures up to 450 KB, a question needs 2 answers." }); return; }
   const viewer = viewerOf(res);
@@ -444,7 +446,7 @@ router.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), l
   const body = isRecord(req.body) ? req.body : {};
   const topicKey = str(body.topicKey, 40);
   const text = str(body.text, 300);
-  if (!isValidUuid(classId) || !TOPIC_RE.test(topicKey) || !topicOf(topicKey) || text.length < 2) { res.status(400).json({ error: "Write a question." }); return; }
+  if (!isValidUuid(classId) || !TOPIC_RE.test(topicKey) || !(await topicOf(topicKey)) || text.length < 2) { res.status(400).json({ error: "Write a question." }); return; }
   const viewer = viewerOf(res);
   const access = await classAccess(viewer, classId);
   if (!access.student) { res.status(403).json({ error: "You are not in this class." }); return; }
@@ -457,7 +459,7 @@ router.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), l
     .where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "teacher")))).map((item) => item.id);
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-    const title = topicOf(topicKey)?.topic.title ?? "";
+    const title = (await topicOf(topicKey))?.topic.title ?? "";
     await pushNotice(teachers, "messages", `Вопрос ученика: ${pupil?.name ?? ""}`, `${title ? `«${title}» · ` : ""}${text}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `🙋 <b>${tl(lang, "O‘quvchi savoli", "Вопрос ученика", "A pupil asks")}</b>\n👤 ${escapeHtml(pupil?.name ?? "")}${title ? `\n📖 ${escapeHtml(title)}` : ""}\n💬 ${escapeHtml(text)}`);
   }
@@ -485,7 +487,7 @@ const SUBJECT_NAME: Record<string, string> = { physics: "Физика", chemistr
 router.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole), helpLimiter, async (req, res) => {
   const body = isRecord(req.body) ? req.body : {};
   const action = ACTIONS.find((item) => item === body.action);
-  const found = topicOf(str(body.topicKey, 40));
+  const found = await topicOf(str(body.topicKey, 40));
   if (!action || !found) { res.status(400).json({ error: "Choose a topic and an action." }); return; }
   const question = str(body.question, 400);
   if ((action === "word" || action === "ask") && question.length < 2) { res.status(400).json({ error: "Write a word or a question." }); return; }

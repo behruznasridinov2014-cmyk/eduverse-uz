@@ -210,6 +210,8 @@ export const schoolBooksTable = pgTable("school_books", {
   parts: integer("parts").notNull().default(0),
   /** "uploading" until every part arrived, then "ready". */
   status: text("status").notNull().default("ready"),
+  /** The first page of the PDF as a small JPEG (data: address), drawn by the browser on upload. */
+  cover: text("cover"),
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("school_books_school_idx").on(table.schoolId)]);
@@ -234,6 +236,8 @@ export const schoolBookPlansTable = pgTable("school_book_plans", {
   /** "outline" (reading the contents) → "topics" (filling the topics) → "ready", or "failed". */
   status: text("status").notNull().default("outline"),
   lessonsPerWeek: integer("lessons_per_week").notNull().default(2),
+  /** True while lessons a week follow the timetable; false once the director set them by hand. */
+  paceAuto: boolean("pace_auto").notNull().default(true),
   pages: integer("pages").notNull().default(0),
   /** The copy of the PDF given to the reading service, kept there for 48 hours. */
   fileUri: text("file_uri"),

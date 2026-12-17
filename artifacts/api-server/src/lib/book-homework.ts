@@ -1,5 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { assignmentsTable, classesTable, classMembersTable, courseProgressTable, db, noticeMarksTable, schoolCalendarTable, timetableSlotsTable } from "@workspace/db";
+import { assignmentsTable, classesTable, classMembersTable, courseProgressTable, db, noticeMarksTable, schoolBookPlansTable, schoolBooksTable, schoolCalendarTable, timetableSlotsTable } from "@workspace/db";
+import { sameSubject, type PlanTopic } from "./book-plan";
 import { lessonReader } from "../routes/timetable";
 import { pushNotice, withParents } from "./inbox";
 import { escapeHtml, notifyUsers, subjectText, tl } from "./notify";
@@ -19,11 +20,37 @@ const COURSE = BOOKS as Book[];
 
 const SUBJECT_RU: Record<string, string> = { physics: "Физика", chemistry: "Химия", biology: "Биология", math: "Математика" };
 
+/** The EDUVERSE book of exactly this subject and grade (never a book of another grade). */
 export function bookFor(subject: string, grade: number): Book | undefined {
-  return COURSE.find((book) => book.subject === subject && book.grade === grade) ?? COURSE.find((book) => book.subject === subject);
+  return COURSE.find((book) => book.subject === subject && book.grade === grade);
 }
 
-export type EndedLesson = { classId: string; subject: string; grade: number; teacherId: string | null; endsAt: string };
+/**
+ * The book of a lesson, the same way the site picks it: the school's own book prepared by the
+ * platform (its subject, and its grade or no grade) comes first, then the EDUVERSE book of that grade.
+ */
+export async function lessonBook(schoolId: string, subject: string, grade: number): Promise<Book | undefined> {
+  const plans = await db.select({ bookId: schoolBookPlansTable.bookId, status: schoolBookPlansTable.status, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade })
+    .from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId))
+    .where(eq(schoolBookPlansTable.schoolId, schoolId));
+  const fitting = plans.filter((plan) => sameSubject(plan.subject, subject) || sameSubject(plan.subject, SUBJECT_RU[subject] ?? subject));
+  for (const plan of [...fitting.filter((item) => item.grade === grade), ...fitting.filter((item) => !item.grade)]) {
+    // Only the topics the site shows (ready ones, or all once the plan is ready), in the same order.
+    const topics = (plan.topics as PlanTopic[]).filter((topic) => topic.ready || plan.status === "ready");
+    if (!topics.length) continue;
+    return {
+      id: `school-${plan.bookId}`, subject, grade,
+      topics: topics.map((topic) => ({
+        key: topic.key, code: topic.code, title: topic.title,
+        homework: topic.homework || `§${topic.code} ${topic.title}`,
+        tasks: (topic.tasks ?? []).map((task) => task.q).filter(Boolean),
+      })),
+    };
+  }
+  return bookFor(subject, grade);
+}
+
+export type EndedLesson = { classId: string; schoolId: string; subject: string; grade: number; teacherId: string | null; startsAt: string; endsAt: string; inTimetableSince?: string };
 
 /** "2026-11-21" → the next school day (Sunday skipped) at 20:00 Tashkent. */
 /** Homework from the book is due at midnight (Tashkent) of the lesson day; later work is not counted. */
@@ -33,7 +60,17 @@ function dueAfter(date: string): Date {
 
 /** Gives the book homework for today's lessons that have ended. Safe to call many times. */
 async function createHomework(date: string, lessons: EndedLesson[], now: number): Promise<void> {
-  const ended = lessons.filter((lesson) => lesson.teacherId && Date.parse(lesson.endsAt) <= now && bookFor(lesson.subject, lesson.grade));
+  const books = new Map<string, Book | undefined>();
+  const ended: Array<EndedLesson & { book: Book }> = [];
+  for (const lesson of lessons) {
+    if (!lesson.teacherId || Date.parse(lesson.endsAt) > now) continue;
+    // A lesson added to the timetable after it took place gives nothing (no overdue homework at once).
+    if (lesson.inTimetableSince && Date.parse(lesson.inTimetableSince) > Date.parse(lesson.startsAt)) continue;
+    const bookKey = `${lesson.schoolId}:${lesson.subject}:${lesson.grade}`;
+    if (!books.has(bookKey)) books.set(bookKey, await lessonBook(lesson.schoolId, lesson.subject, lesson.grade));
+    const book = books.get(bookKey);
+    if (book) ended.push({ ...lesson, book });
+  }
   if (!ended.length) return;
   try {
     const classIds = [...new Set(ended.map((lesson) => lesson.classId))];
@@ -41,7 +78,7 @@ async function createHomework(date: string, lessons: EndedLesson[], now: number)
       .from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds));
     const handled = new Set<string>();
     for (const lesson of ended) {
-      const book = bookFor(lesson.subject, lesson.grade)!;
+      const book = lesson.book;
       const key = `${lesson.classId}:${book.id}`;
       if (handled.has(key)) continue;
       handled.add(key);

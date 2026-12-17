@@ -15,11 +15,11 @@ export type PlanTopic = {
   tasks: Array<{ q: string; a: string }>; test: Array<{ q: string; choices: string[]; correct: number }>; homework: string;
 };
 export type BookPlan = {
-  bookId: string; status: 'outline' | 'topics' | 'ready' | 'failed'; lessonsPerWeek: number; pages: number; topics: PlanTopic[]; error: string | null;
+  bookId: string; status: 'outline' | 'topics' | 'ready' | 'failed'; lessonsPerWeek: number; paceAuto?: boolean; pages: number; topics: PlanTopic[]; error: string | null;
   title: string; subject: string; grade: number | null; language: string; parts: number;
 };
 
-const SLUG: Record<string, string> = { physics: 'Физика', chemistry: 'Химия', biology: 'Биология', math: 'Математика', mathematics: 'Математика' };
+const SLUG: Record<string, string> = { physics: 'Физика', chemistry: 'Химия', biology: 'Биология', math: 'Математика', mathematics: 'Математика', algebra: 'Алгебра', geometry: 'Геометрия', history: 'История', geography: 'География', informatics: 'Информатика', english: 'Английский язык', russian: 'Русский язык', uzbek: 'Узбекский язык', literature: 'Литература', 'native language': 'Родной язык' };
 const OWN_SUBJECT: Record<string, CourseBook['subject']> = { 'Физика': 'physics', 'Химия': 'chemistry', 'Биология': 'biology', 'Математика': 'math', 'Алгебра': 'math', 'Геометрия': 'math' };
 
 /** One name for a subject, whatever way it was written ("physics", "Fizika", "Физика"). */

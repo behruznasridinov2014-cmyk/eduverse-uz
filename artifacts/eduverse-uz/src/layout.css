@@ -254,3 +254,11 @@ html[data-theme="night"] .ios-row-button.destructive, html[data-theme="night"] .
 .school-delete-btn { color: #ff3b30; padding-inline: 10px; }
 html[data-theme="night"] .school-delete-btn { color: #ff453a; }
 .ios-alert-error { color: #ff3b30 !important; }
+/* Editing a prepared topic (book-plan.tsx TopicEditor) */
+.book-plan-edit{display:grid;gap:10px}
+.book-plan-edit .field{display:grid;gap:4px}
+.book-plan-edit .field>span{font-size:13px;color:var(--text-2)}
+.book-plan-q{border:1px solid var(--line, rgba(0,0,0,.08));border-radius:12px;padding:8px;display:grid;gap:6px;margin:0 0 6px}
+.book-plan-q .input{min-width:0;flex:1}
+.school-book-cover{width:48px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);background:#fff}
+.school-book-edit{display:grid;gap:6px;min-width:0}

@@ -11,6 +11,7 @@ import {
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { explainWord, generatePracticeTest } from "../lib/ai-content";
 import BOOKS from "../lib/book-topics.json";
+import { schoolTopicOf } from "../lib/school-topics";
 
 /*
  * AI help for pupils (Google Gemini):
@@ -44,6 +45,10 @@ router.post("/ai/explain", requireAuthenticatedRole(...everyRole), explainLimite
   for (const book of COURSE) {
     const found = book.topics.find((item) => item.key === topicKey);
     if (found) { topic = `§${found.code} ${found.title}`; subject = book.subject; break; }
+  }
+  if (!topic) {
+    const own = await schoolTopicOf(topicKey);
+    if (own) { topic = `§${own.topic.code} ${own.topic.title}`; subject = own.book.subject; }
   }
   const answer = await explainWord(word, topic, subject, langOf(body.lang));
   if (!answer) { res.status(503).json({ error: "The helper is busy. Try again in a minute." }); return; }

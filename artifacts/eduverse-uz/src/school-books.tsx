@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { customFetch } from '@workspace/api-client-react';
-import { BookOpen, ExternalLink, FileUp, Link2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, Check, ExternalLink, FileUp, Link2, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { Language } from './school-data';
 import { Select } from './ui/select';
 import { TEACHER_SUBJECTS } from './ui/config';
@@ -8,6 +8,7 @@ import { friendlyError } from './errors';
 import { LoadingBlock } from './ui/loading';
 import { PlanButton, PlanView, usePlans } from './book-plan';
 import { startBookPlan } from './plan-runner';
+import { makeCover } from './pdf-cover';
 
 const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -18,7 +19,7 @@ const PdfViewer = lazy(() => import('./pdf-viewer').then((m) => ({ default: m.Pd
 
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
 
-type SchoolBook = { id: string; title: string; subject: string; grade: number | null; language: string; kind: 'link' | 'file'; url: string | null; size: number; parts: number; status: string };
+type SchoolBook = { id: string; title: string; subject: string; grade: number | null; language: string; kind: 'link' | 'file'; url: string | null; size: number; parts: number; status: string; cover?: string | null };
 const PART = 2.5 * 1024 * 1024;
 const MAX = 40 * 1024 * 1024;
 const LANGS: Array<[string, [string, string, string]]> = [['uz', ['O‘zbekcha', 'Узбекский', 'Uzbek']], ['ru', ['Ruscha', 'Русский', 'Russian']], ['en', ['Inglizcha', 'Английский', 'English']]];
@@ -50,7 +51,7 @@ export function useSchoolBooks(schoolId: string | undefined) {
 }
 
 /** Opens a school book: a file is put together from its parts and shown in the reader; a link opens in a new tab. */
-function BookReader({ schoolId, book, language, onClose }: { schoolId: string; book: SchoolBook; language: Language; onClose: () => void }) {
+function BookReader({ schoolId, book, language, onClose, onCover }: { schoolId: string; book: SchoolBook; language: Language; onClose: () => void; onCover?: () => void }) {
   const [data, setData] = useState<Uint8Array | null>(null);
   const [got, setGot] = useState(0);
   const [error, setError] = useState('');
@@ -69,6 +70,11 @@ function BookReader({ schoolId, book, language, onClose }: { schoolId: string; b
         let at = 0;
         for (const chunk of chunks) { all.set(chunk, at); at += chunk.length; }
         if (alive) setData(all);
+        // A book added before covers existed gets its cover the first time the director opens it.
+        if (onCover && !book.cover) {
+          const cover = await makeCover(all);
+          if (cover) { await customFetch(`/api/schools/${schoolId}/books/${book.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cover }) }).catch(() => {}); onCover(); }
+        }
       } catch (requestError) {
         if (alive) setError(friendlyError(requestError, language));
       }
@@ -116,7 +122,9 @@ export function AddBook({ schoolId, language, onAdded, initial, heading }: {
         await customFetch(`/api/schools/${schoolId}/books`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, kind: 'link', url: url.trim() }) });
       } else {
         const bytes = new Uint8Array(await file!.arrayBuffer());
-        const created = await customFetch<{ id: string; parts: number }>(`/api/schools/${schoolId}/books`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, kind: 'file', size: bytes.length }) });
+        setProgress(t(language, 'Muqova tayyorlanmoqda…', 'Готовим обложку…', 'Making the cover…'));
+        const cover = await makeCover(bytes);
+        const created = await customFetch<{ id: string; parts: number }>(`/api/schools/${schoolId}/books`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, kind: 'file', size: bytes.length, cover }) });
         for (let i = 0; i < created.parts; i += 1) {
           setProgress(t(language, `Yuborilmoqda ${i + 1}/${created.parts}`, `Отправляется ${i + 1} из ${created.parts}`, `Sending ${i + 1}/${created.parts}`));
           await customFetch(`/api/schools/${schoolId}/books/${created.id}/parts/${i}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: toBase64(bytes.subarray(i * PART, (i + 1) * PART)) }) });
@@ -177,6 +185,44 @@ export function AddBook({ schoolId, language, onAdded, initial, heading }: {
   );
 }
 
+/** The director corrects a book's name, subject, grade or language. */
+function BookEdit({ schoolId, book, language, onDone }: { schoolId: string; book: SchoolBook; language: Language; onDone: () => void }) {
+  const [title, setTitle] = useState(book.title);
+  const [subject, setSubject] = useState(book.subject);
+  const [grade, setGrade] = useState(book.grade ? String(book.grade) : '');
+  const [lang, setLang] = useState(book.language);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true); setError('');
+    try {
+      await customFetch(`/api/schools/${schoolId}/books/${book.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, subject, grade: grade ? Number(grade) : null, language: lang }) });
+      onDone();
+    } catch (saveError) { setError(friendlyError(saveError, language)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="school-book-edit">
+      <input className="input" value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} aria-label={t(language, 'Nomi', 'Название', 'Title')} />
+      <Select className="input" value={subject} onChange={(event) => setSubject(event.target.value)} aria-label={t(language, 'Fan', 'Предмет', 'Subject')}>
+        <option value="">{t(language, '— tanlang —', '— выберите —', '— choose —')}</option>
+        {TEACHER_SUBJECTS.map((item) => <option key={item[1]} value={item[1]}>{t(language, item[0], item[1], item[2])}</option>)}
+      </Select>
+      <Select className="input" value={grade} onChange={(event) => setGrade(event.target.value)} aria-label={t(language, 'Sinf', 'Класс', 'Grade')}>
+        <option value="">{t(language, 'Hammaga', 'Для всех', 'For everyone')}</option>
+        {Array.from({ length: 11 }, (_, i) => i + 1).map((g) => <option key={g} value={g}>{t(language, `${g}-sinf`, `${g} класс`, `Grade ${g}`)}</option>)}
+      </Select>
+      <Select className="input" value={lang} onChange={(event) => setLang(event.target.value)} aria-label={t(language, 'Tili', 'Язык', 'Language')}>
+        {LANGS.map(([value, name]) => <option key={value} value={value}>{t(language, ...name)}</option>)}
+      </Select>
+      {error && <small className="notice" role="alert">{error}</small>}
+      <div className="row" style={{ gap: 6 }}>
+        <button type="button" className="btn small primary" disabled={busy} onClick={() => void save()}><Check size={14} /> {t(language, 'Saqlash', 'Сохранить', 'Save')}</button>
+        <button type="button" className="btn small" disabled={busy} onClick={onDone}>{t(language, 'Bekor qilish', 'Отмена', 'Cancel')}</button>
+      </div>
+    </div>
+  );
+}
+
 const subjectName = (language: Language, value: string) => {
   const item = TEACHER_SUBJECTS.find((entry) => entry[1] === value);
   return item ? t(language, item[0], item[1], item[2]) : value;
@@ -188,6 +234,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
   const [open, setOpen] = useState<SchoolBook | null>(null);
   const { plans, canBuild, reload: reloadPlans } = usePlans(schoolId);
   const [planOf, setPlanOf] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   // «Open in textbook» from a lesson: open that book on the topic's page.
   useEffect(() => {
     if (!books) return;
@@ -211,15 +258,15 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
       {editable && <AddBook schoolId={schoolId} language={language} onAdded={() => void reload()} />}
       <h2 className="home-section-title">{t(language, 'Maktab darsliklari', 'Учебники школы', 'School textbooks')} <span className="tag">{books.filter((book) => book.status === 'ready').length}</span></h2>
       {planOf && plans.find((plan) => plan.bookId === planOf) && <PlanView schoolId={schoolId} plan={plans.find((plan) => plan.bookId === planOf)!} manage={editable} language={language} onClose={() => setPlanOf(null)} onChanged={() => void reloadPlans()} />}
-      {open && <BookReader schoolId={schoolId} book={open} language={language} onClose={() => setOpen(null)} />}
+      {open && <BookReader schoolId={schoolId} book={open} language={language} onClose={() => setOpen(null)} onCover={editable ? () => void reload() : undefined} />}
       {books.length === 0
         ? <p className="muted">{t(language, 'Hali kitob yo‘q. Yuqorida qo‘shing — o‘qituvchilar, o‘quvchilar va ota-onalar «Darsliklar» bo‘limida ko‘radi.', 'Книг пока нет. Добавьте выше — учителя, ученики и родители увидят их в «Учебниках».', 'No books yet. Add one above: teachers, pupils and parents see them in «Textbooks».')}</p>
         : <div className="school-book-list">
           {books.map((book) => (
             <article key={book.id} className="school-book-card">
-              <span className="school-book-icon"><BookOpen size={20} /></span>
+              {book.cover ? <img className="school-book-cover" src={book.cover} alt="" loading="lazy" /> : <span className="school-book-icon"><BookOpen size={20} /></span>}
               <div className="school-book-text">
-                <b>{book.title}</b>
+                {editing === book.id ? <BookEdit schoolId={schoolId} book={book} language={language} onDone={() => { setEditing(null); void reload(); void reloadPlans(); }} /> : <b>{book.title}</b>}
                 <small className="muted">{[book.subject && subjectName(language, book.subject), book.grade ? t(language, `${book.grade}-sinf`, `${book.grade} класс`, `Grade ${book.grade}`) : t(language, 'hammaga', 'для всех', 'everyone'), LANGS.find(([value]) => value === book.language)?.[1][language === 'Русский' ? 1 : language === 'English' ? 2 : 0], book.kind === 'file' ? `${(book.size / 1048576).toFixed(1)} MB` : t(language, 'havola', 'ссылка', 'link')].filter(Boolean).join(' · ')}</small>
                 {book.status !== 'ready' && <small className="tag gold">{t(language, 'Yuborilmagan — o‘chirib, qayta qo‘shing', 'Не догрузилась — удалите и добавьте снова', 'Not fully sent: delete and add again')}</small>}
               </div>
@@ -227,6 +274,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
                 {book.status === 'ready' && (book.kind === 'link'
                   ? <a className="btn small primary" href={book.url ?? '#'} target="_blank" rel="noreferrer"><ExternalLink size={14} /> {t(language, 'Ochish', 'Открыть', 'Open')}</a>
                   : <button type="button" className="btn small primary" onClick={() => setOpen(book)}><BookOpen size={14} /> {t(language, 'Ochish', 'Открыть', 'Open')}</button>)}
+                {editable && editing !== book.id && <button type="button" className="btn small" onClick={() => setEditing(book.id)} aria-label={t(language, 'O‘zgartirish', 'Изменить', 'Edit')}><Pencil size={14} /></button>}
                 {editable && <button type="button" className="btn small" onClick={() => void remove(book)} aria-label={t(language, 'O‘chirish', 'Удалить', 'Delete')}><Trash2 size={14} /></button>}
               </div>
               {book.kind === 'file' && book.status === 'ready' && <div className="school-book-plan"><PlanButton schoolId={schoolId} bookId={book.id} plan={plans.find((plan) => plan.bookId === book.id)} canBuild={canBuild} manage={editable} language={language} onOpen={() => { setPlanOf(book.id); setTimeout(() => document.querySelector('.book-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} onChanged={() => void reloadPlans()} /></div>}

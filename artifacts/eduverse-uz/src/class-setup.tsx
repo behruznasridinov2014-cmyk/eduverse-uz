@@ -462,7 +462,10 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
       setMade((current) => [...current, ...result.created]);
       setText(''); setFileName('');
       await reload();
-      setMessage(t(language, `Qo‘shildi: ${result.created.length}.`, `Добавлено: ${result.created.length}.`, `Added: ${result.created.length}.`)
+      // Parents made from the list are counted apart from the pupils.
+      const parents = result.created.filter((item) => item.role === 'parent').length;
+      const pupils = result.created.length - parents;
+      setMessage(t(language, `Qo‘shildi: ${pupils} o‘quvchi${parents ? `, ${parents} ota-ona` : ''}.`, `Добавлено: учеников ${pupils}${parents ? `, родителей ${parents}` : ''}.`, `Added: ${pupils} pupils${parents ? `, ${parents} parents` : ''}.`)
         + (result.skipped.length ? ' ' + t(language, `Allaqachon bor: ${result.skipped.length}.`, `Уже были: ${result.skipped.length}.`, `Already there: ${result.skipped.length}.`) : ''));
     } catch (requestError) {
       setError(friendlyError(requestError, language));

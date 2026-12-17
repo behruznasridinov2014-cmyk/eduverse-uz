@@ -709,7 +709,8 @@ type TestItem =
   | { kind: 'written'; id: string; prompt: string; reference: string };
 
 function buildTest(topic: CourseTopic, content: LessonContent | null, language: Language): TestItem[] {
-  const choices: Choice[] = topicQuestions(topic, 3, 'test');
+  // A school's own book has a ready test of 5 questions: all of them go to the class test.
+  const choices: Choice[] = topicQuestions(topic, topic.test?.length ? 5 : 3, 'test');
   const tfs = trueFalse(topic, 3);
   const numeric = topic.tasks.find((task) => /\d/.test(task.a) && task.a.length < 120);
   const items: TestItem[] = [
