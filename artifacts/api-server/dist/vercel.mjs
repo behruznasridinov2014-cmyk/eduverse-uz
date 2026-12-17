@@ -55376,9 +55376,21 @@ function looksEnglish(value) {
   const common = /* @__PURE__ */ new Set(["the", "is", "are", "of", "and", "to", "in", "that", "with", "for", "a", "an", "this", "by", "which", "can", "be", "it"]);
   return words.filter((word) => common.has(word)).length / words.length > 0.15;
 }
+var RUSSIAN_IN_LATIN = /* @__PURE__ */ new Set(["eto", "chto", "dlya", "yavlyaetsya", "yavlyayutsya", "kotoryy", "kotoraya", "kotorye", "takzhe", "ili", "kak", "nauka", "izuchaet", "stranica", "stranitsa", "reshit", "nomer", "zadanie", "vopros", "otvet", "mozhno", "nuzhno", "budet", "ochen", "esli", "pri", "ego", "ikh", "svoystva"]);
+function wrongLanguage(value, language) {
+  const cyrillic = (value.match(/[а-яё]/gi) ?? []).length;
+  const latin = (value.match(/[a-z]/gi) ?? []).length;
+  if (cyrillic + latin < 30) return false;
+  if (language === "ru") return latin > cyrillic * 1.5;
+  if (cyrillic > (cyrillic + latin) * 0.2) return true;
+  if (language === "en") return false;
+  if (looksEnglish(value)) return true;
+  const words = value.toLowerCase().match(/[a-z']+/g) ?? [];
+  return words.length >= 8 && words.filter((word) => RUSSIAN_IN_LATIN.has(word)).length / words.length > 0.05;
+}
 function applyAnswer(topic, raw, language) {
   const filled = fillTopic(topic, raw);
-  const good = filled && topic.test.length >= 5 && (language === "en" || !looksEnglish(topic.essence));
+  const good = filled && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
   if (good || topic.tried) {
     topic.ready = true;
     delete topic.tried;
@@ -55392,14 +55404,18 @@ function countPdfPages(pdf) {
   const found = pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g);
   return found ? found.length : 0;
 }
-var LANGUAGE_NAME = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
+var LANGUAGE_NAME = {
+  uz: "the Uzbek language (o'zbek tili) in Latin script \u2014 real Uzbek words, never Russian words written in Latin letters",
+  ru: "Russian in Cyrillic script",
+  en: "English"
+};
 var languageName = (code) => LANGUAGE_NAME[code] ?? LANGUAGE_NAME.uz;
 function outlinePrompt(book) {
   return [
     `This PDF is a school textbook: "${book.title}"${book.subject ? `, subject ${book.subject}` : ""}${book.grade ? `, grade ${book.grade}` : ""}.`,
     "Read its table of contents and the book itself, and list every lesson topic (paragraph) in the order of the book.",
     "Skip the cover, foreword, answers and index. Do not invent topics that are not in the book.",
-    `Write titles in ${languageName(book.language)}, as in the book.`,
+    "Write each title exactly as it is printed in the book, in the book's own language and script: do not translate or transliterate it.",
     "Also read the cover: the real title of the book, its subject (one English word such as physics, chemistry, biology, math, algebra, geometry, history, geography, informatics, english, russian, uzbek, literature, native language) and its grade.",
     'Return JSON only: {"book":{"title":"title on the cover","subject":"...","grade":<number or null>},"topics":[{"code":"\xA7 number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}'
   ].join("\n");
@@ -55483,7 +55499,7 @@ function editTopic(topic, raw) {
 var KEY = process.env.GEMINI_API_KEY ?? "";
 var BASE = "https://generativelanguage.googleapis.com";
 var MODELS = [.../* @__PURE__ */ new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
-var PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "30000");
+var PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "38000");
 var TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 var bookReaderReady = () => process.env.AI_ENABLED !== "0" && KEY.length > 0;
 async function uploadPdf(pdf, name) {

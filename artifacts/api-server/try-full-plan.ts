@@ -6,7 +6,7 @@
  * Exit code 0 only when the whole book is prepared and every check passes. The key is never printed.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { applyAnswer, countPdfPages, looksEnglish, sceneCode, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type PlanTopic } from "./src/lib/book-plan.ts";
+import { applyAnswer, countPdfPages, sceneCode, wrongLanguage, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type PlanTopic } from "./src/lib/book-plan.ts";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "./src/lib/book-reader.ts";
 
 const [file, subject = "", gradeArg = "7", language = "uz", reportFile] = process.argv.slice(2);
@@ -84,7 +84,7 @@ for (const topic of topics) {
   const where = `§${topic.n} «${topic.title}»`;
   if (!topic.essence || topic.essence.length < 20) problems.push(`${where}: no main idea`);
   if (!topic.homework) problems.push(`${where}: no homework`);
-  if (language !== "en" && [topic.essence, topic.homework, ...topic.test.map((question) => question.q)].some(looksEnglish)) problems.push(`${where}: written in English`);
+  if ([topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language))) problems.push(`${where}: not in ${language}: «${topic.essence.slice(0, 80)}»`);
   if (topic.tasks.length === 0) problems.push(`${where}: no questions`);
   if (topic.test.length !== 5) problems.push(`${where}: test has ${topic.test.length} questions, not 5`);
   for (const question of topic.test) if (offTopic.test(question.q)) problems.push(`${where}: off-topic question «${question.q}»`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic, applyAnswer, looksEnglish } from "../src/lib/book-plan.ts";
+import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic, applyAnswer, looksEnglish, wrongLanguage } from "../src/lib/book-plan.ts";
 
 const BOOK = "0b6f1a2c-3d4e-4f50-8a9b-1c2d3e4f5a6b";
 
@@ -137,4 +137,17 @@ test("a weak answer (fewer than 5 questions or English text) is asked once more,
   assert.equal(applyAnswer(second!, { essence: "The greatest common divisor is the largest number that divides each of them.", test: [1, 2, 3, 4, 5, 6].map(question) }, "uz"), false);
   assert.equal(applyAnswer(second!, { essence: uzbek, test: [1, 2, 3, 4, 5, 6].map(question) }, "uz"), true);
   assert.equal(second!.test.length, 5);
+});
+
+test("text in another language than chosen is caught", () => {
+  const uz = "Ikki yoki bir nechta sonning umumiy bo'luvchilarining eng kattasi eng katta umumiy bo'luvchi deb ataladi.";
+  const ruLatin = "Razlozhenie na mnozhiteli - eto predstavlenie algebraicheskogo vyrazheniya v vide proizvedeniya, kotoryy mozhno proverit.";
+  const ru = "Химия — это наука, изучающая состав, строение и свойства веществ и их превращения.";
+  assert.equal(wrongLanguage(uz, "uz"), false);
+  assert.equal(wrongLanguage(ruLatin, "uz"), true);
+  assert.equal(wrongLanguage(ru, "uz"), true);
+  assert.equal(wrongLanguage(ru, "ru"), false);
+  assert.equal(wrongLanguage(uz, "ru"), true);
+  assert.equal(wrongLanguage("Что является общим множителем для выражения 12ax - 18ay?", "ru"), false);
+  assert.equal(wrongLanguage("The greatest common divisor is the largest number that divides each of the numbers.", "uz"), true);
 });

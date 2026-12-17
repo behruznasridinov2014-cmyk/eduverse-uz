@@ -11,7 +11,7 @@ const BASE = "https://generativelanguage.googleapis.com";
 // gemini-2.5-flash-lite was closed to new keys (404, checked 17 Dec 2026): 3.5-flash-lite replaces it.
 const MODELS = [...new Set([process.env.GEMINI_BOOK_MODEL || "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
 /** One model may not take the whole step: when it is overloaded the next one still gets time. */
-const PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "30000");
+const PER_MODEL_MS = Number(process.env.BOOK_READER_MODEL_MS ?? "38000");
 // A request on the hosting may run 60 s; the answer must come before that.
 const TIMEOUT_MS = Number(process.env.BOOK_READER_TIMEOUT_MS ?? "52000");
 

@@ -217,14 +217,30 @@ export function looksEnglish(value: string): boolean {
   return words.filter((word) => common.has(word)).length / words.length > 0.15;
 }
 
+// Russian written in Latin letters (the reader slips into it for Uzbek when the book is Russian).
+const RUSSIAN_IN_LATIN = new Set(["eto", "chto", "dlya", "yavlyaetsya", "yavlyayutsya", "kotoryy", "kotoraya", "kotorye", "takzhe", "ili", "kak", "nauka", "izuchaet", "stranica", "stranitsa", "reshit", "nomer", "zadanie", "vopros", "otvet", "mozhno", "nuzhno", "budet", "ochen", "esli", "pri", "ego", "ikh", "svoystva"]);
+
+/** Text that is not in the language the director chose (English, or Russian for an Uzbek book and back). */
+export function wrongLanguage(value: string, language: string): boolean {
+  const cyrillic = (value.match(/[а-яё]/gi) ?? []).length;
+  const latin = (value.match(/[a-z]/gi) ?? []).length;
+  if (cyrillic + latin < 30) return false;
+  if (language === "ru") return latin > cyrillic * 1.5;
+  if (cyrillic > (cyrillic + latin) * 0.2) return true;
+  if (language === "en") return false;
+  if (looksEnglish(value)) return true;
+  const words = value.toLowerCase().match(/[a-z']+/g) ?? [];
+  return words.length >= 8 && words.filter((word) => RUSSIAN_IN_LATIN.has(word)).length / words.length > 0.05;
+}
+
 /**
  * Merges one answer into a topic, the way a plan step does it. A topic comes back weak (fewer than
- * 5 test questions, or written in English for a Russian or Uzbek book) is asked once more; after the
+ * 5 test questions, or not in the chosen language) is asked once more; after the
  * second answer whatever came is kept (the director can correct it). Returns true when it is done.
  */
 export function applyAnswer(topic: PlanTopic & { tried?: boolean }, raw: unknown, language: string): boolean {
   const filled = fillTopic(topic, raw);
-  const good = filled && topic.test.length >= 5 && (language === "en" || !looksEnglish(topic.essence));
+  const good = filled && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
   if (good || topic.tried) { topic.ready = true; delete topic.tried; return true; }
   topic.ready = false;
   topic.tried = true;
@@ -237,7 +253,11 @@ export function countPdfPages(pdf: Buffer): number {
   return found ? found.length : 0;
 }
 
-const LANGUAGE_NAME: Record<string, string> = { uz: "Uzbek (Latin script)", ru: "Russian", en: "English" };
+const LANGUAGE_NAME: Record<string, string> = {
+  uz: "the Uzbek language (o'zbek tili) in Latin script — real Uzbek words, never Russian words written in Latin letters",
+  ru: "Russian in Cyrillic script",
+  en: "English",
+};
 export const languageName = (code: string) => LANGUAGE_NAME[code] ?? LANGUAGE_NAME.uz!;
 
 export function outlinePrompt(book: { title: string; subject: string; grade: number | null; language: string }): string {
@@ -245,7 +265,7 @@ export function outlinePrompt(book: { title: string; subject: string; grade: num
     `This PDF is a school textbook: "${book.title}"${book.subject ? `, subject ${book.subject}` : ""}${book.grade ? `, grade ${book.grade}` : ""}.`,
     "Read its table of contents and the book itself, and list every lesson topic (paragraph) in the order of the book.",
     "Skip the cover, foreword, answers and index. Do not invent topics that are not in the book.",
-    `Write titles in ${languageName(book.language)}, as in the book.`,
+    "Write each title exactly as it is printed in the book, in the book's own language and script: do not translate or transliterate it.",
     "Also read the cover: the real title of the book, its subject (one English word such as physics, chemistry, biology, math, algebra, geometry, history, geography, informatics, english, russian, uzbek, literature, native language) and its grade.",
     'Return JSON only: {"book":{"title":"title on the cover","subject":"...","grade":<number or null>},"topics":[{"code":"§ number like 1.2 or 5","title":"...","chapter":"chapter or section name","page":<the page NUMBER OF THE PDF FILE where the topic starts, counting the first page of the file as 1>,"hours":<lessons usually given to this topic, 1 or 2>}]}',
   ].join("\n");
