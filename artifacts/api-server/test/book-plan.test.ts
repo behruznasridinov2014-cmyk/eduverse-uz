@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
-import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic, applyAnswer, looksEnglish, wrongLanguage } from "../src/lib/book-plan.ts";
+import { QUARTER_WEEKS, countPdfPages, fillTopic, parseJson, placeByQuarters, quarterWeeks, readOutline, sameSubject, sceneFromCode, shuffleChoices, readBookFacts, wrongBook, editTopic, applyAnswer, looksEnglish, wrongLanguage, nextBatch, noAnswer, fillTopic as fill2 } from "../src/lib/book-plan.ts";
 
 const BOOK = "0b6f1a2c-3d4e-4f50-8a9b-1c2d3e4f5a6b";
 
@@ -150,4 +150,22 @@ test("text in another language than chosen is caught", () => {
   assert.equal(wrongLanguage(uz, "ru"), true);
   assert.equal(wrongLanguage("Что является общим множителем для выражения 12ax - 18ay?", "ru"), false);
   assert.equal(wrongLanguage("The greatest common divisor is the largest number that divides each of the numbers.", "uz"), true);
+});
+
+test("questions about the book itself are dropped; topics without an answer go one by one, then keep the title", () => {
+  const [topic] = readOutline({ topics: [{ code: "1", title: "Fizika", page: 5 }] }, "00000000-0000-0000-0000-000000000000", 40);
+  fill2(topic!, { essence: "Fizika tabiat hodisalarini o'rganadigan fan hisoblanadi.", test: [
+    { q: "Какой ученый является автором этого учебника физики?", choices: ["a", "b", "c", "d"], correct: 0 },
+    { q: "Darslikning 12-betida nima yozilgan?", choices: ["a", "b", "c", "d"], correct: 0 },
+    { q: "Fizika nimani o'rganadi?", choices: ["a", "b", "c", "d"], correct: 0 },
+  ] });
+  assert.equal(topic!.test.length, 1);
+  const topics = readOutline({ topics: [1, 2, 3].map((n) => ({ code: `${n}`, title: `M${n}`, page: n })) }, "00000000-0000-0000-0000-000000000000", 40);
+  assert.equal(nextBatch(topics, 2).length, 2);
+  noAnswer(nextBatch(topics, 2)); noAnswer(nextBatch(topics, 2));
+  assert.equal(nextBatch(topics, 2).length, 1);
+  for (let i = 0; i < 2; i += 1) assert.equal(noAnswer(nextBatch(topics, 2)), false);
+  assert.equal(noAnswer(nextBatch(topics, 2)), true);
+  assert.equal(topics[0]!.ready, true);
+  assert.equal(nextBatch(topics, 2)[0]!.n, topics[1]!.n);
 });

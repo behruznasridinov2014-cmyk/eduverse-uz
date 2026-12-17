@@ -5,7 +5,7 @@ import { requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { isBookPart, readBookUrl } from "../lib/school-books";
-import { SCENE_CATALOG, applyAnswer, countPdfPages, editTopic, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readBookFacts, readOutline, sameSubject, topicsPrompt, wrongBook, type PlanTopic, type SchoolYear } from "../lib/book-plan";
+import { SCENE_CATALOG, applyAnswer, countPdfPages, editTopic, nextBatch, noAnswer, outlinePrompt, parseJson, placeByQuarters, quarterWeeks, readBookFacts, readOutline, sameSubject, topicsPrompt, wrongBook, type PlanTopic, type SchoolYear, type StepTopic } from "../lib/book-plan";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "../lib/book-reader";
 
 /**
@@ -329,14 +329,20 @@ router.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedRo
       res.json({ status: "topics", ...progressOf(topics) });
       return;
     }
-    const topics = plan.topics as Array<PlanTopic & { tried?: boolean }>;
-    const batch = topics.filter((item) => !item.ready).slice(0, TOPICS_PER_STEP);
+    const topics = plan.topics as StepTopic[];
+    const batch = nextBatch(topics, TOPICS_PER_STEP);
     if (batch.length) {
-      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 30000));
+      // 12k tokens is plenty for two topics and stops an answer that loops from eating the step.
+      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 12000));
       const answers = isRecord(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
-      // No answer at all (the reader is overloaded): nothing is counted against the topics.
+      // No answer (the reader is overloaded): the topics are not marked done; after two misses they
+      // are asked one by one, and one that never gets an answer keeps its title only.
       if (answers.length === 0) {
-        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        const closed = noAnswer(batch);
+        const status = topics.every((item) => item.ready) ? "ready" : "topics";
+        await db.update(schoolBookPlansTable).set({ status, topics, updatedAt: new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        if (closed) res.json({ status, ...progressOf(topics) });
+        else res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
         return;
       }
       for (const topic of batch) {

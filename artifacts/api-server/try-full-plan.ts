@@ -6,7 +6,7 @@
  * Exit code 0 only when the whole book is prepared and every check passes. The key is never printed.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { applyAnswer, countPdfPages, sceneCode, wrongLanguage, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type PlanTopic } from "./src/lib/book-plan.ts";
+import { applyAnswer, nextBatch, noAnswer, countPdfPages, sceneCode, wrongLanguage, outlinePrompt, parseJson, placeByQuarters, readBookFacts, readOutline, topicsPrompt, wrongBook, type StepTopic } from "./src/lib/book-plan.ts";
 import { askAboutPdf, bookReaderReady, uploadPdf } from "./src/lib/book-reader.ts";
 
 const [file, subject = "", gradeArg = "7", language = "uz", reportFile] = process.argv.slice(2);
@@ -21,7 +21,7 @@ const pdf = readFileSync(file);
 const pages = countPdfPages(pdf);
 const book = { title: `${subject} ${grade ?? ""}`.trim(), subject, grade, language };
 const steps: Array<{ kind: string; ms: number; ok: boolean; note?: string }> = [];
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, process.env.FAST_SLEEP ? 10 : ms));
 const pause = (fails: number) => Math.min(90_000, 6_000 * 2 ** (fails - 1));
 
 async function timed<T>(kind: string, run: () => Promise<T>, ok: (value: T) => boolean, note?: (value: T) => string): Promise<T> {
@@ -41,7 +41,7 @@ while (!stored) {
   if (!stored) await sleep(pause(fails));
 }
 
-let topics: Array<PlanTopic & { tried?: boolean }> = [];
+let topics: StepTopic[] = [];
 let facts: ReturnType<typeof readBookFacts> = null;
 fails = 0;
 while (topics.length === 0) {
@@ -60,12 +60,13 @@ console.log(`cover: ${JSON.stringify(facts)}; pages ${pages}; topics ${topics.le
 const rawCorrect: number[] = [];
 fails = 0;
 while (topics.length && topics.some((topic) => !topic.ready)) {
-  const batch = topics.filter((topic) => !topic.ready).slice(0, Number(process.env.TOPICS_PER_STEP ?? 2));
-  const answer = await timed("topics", () => askAboutPdf(stored!.uri, topicsPrompt(book, batch), 30000), (value) => Boolean(value.text), () => `§${batch.map((topic) => topic.n).join(",")}`);
+  const batch = nextBatch(topics, Number(process.env.TOPICS_PER_STEP ?? 2));
+  const answer = await timed("topics", () => askAboutPdf(stored!.uri, topicsPrompt(book, batch), 12000), (value) => Boolean(value.text), () => `§${batch.map((topic) => topic.n).join(",")}`);
   const raw = parseJson(answer.text) as { topics?: unknown[] } | unknown[] | null;
   const answers = Array.isArray(raw) ? raw : Array.isArray(raw?.topics) ? raw.topics : [];
   if (answers.length === 0) {
-    if (++fails >= MAX_FAILS) { console.error("Topics kept failing"); break; }
+    if (noAnswer(batch)) { fails = 0; console.log(`  §${batch[0]!.n} kept without an answer: title only`); continue; }
+    if (++fails >= MAX_FAILS) { console.error("Topics kept failing (the director's page stops here and waits for «Продолжить»)"); break; }
     await sleep(pause(fails));
     continue;
   }

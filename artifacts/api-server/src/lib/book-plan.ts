@@ -184,6 +184,9 @@ export function shuffleChoices(item: PlanTest, random: () => number = Math.rando
   return { q: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.index === item.correct) };
 }
 
+/** A test question about the book itself (its author, pages) instead of the topic. */
+const ABOUT_THE_BOOK = /(автор|author|muallif)[\s\S]{0,60}(учебник|книг|book|darslik|kitob)|(учебник|книг|book|darslik|kitob)[\s\S]{0,60}(автор|author|muallif)|страниц|\bpage\b|\bsahifa|\bbet(da|ida|i)?\b/i;
+
 /** The reader's details for one topic, merged into it; returns false when nothing usable came back. */
 export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
   if (!isRecord(raw)) return false;
@@ -193,7 +196,7 @@ export function fillTopic(topic: PlanTopic, raw: unknown): boolean {
     const choices = list(item.choices).map((choice) => text(choice, 200)).filter(Boolean).slice(0, 4);
     const correct = Math.round(Number(item.correct));
     return { q: text(item.q, 400), choices, correct };
-  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length)
+  }).filter((item) => item.q && !ABOUT_THE_BOOK.test(item.q) && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length)
     .slice(0, 5).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
@@ -238,9 +241,32 @@ export function wrongLanguage(value: string, language: string): boolean {
  * 5 test questions, or not in the chosen language) is asked once more; after the
  * second answer whatever came is kept (the director can correct it). Returns true when it is done.
  */
-export function applyAnswer(topic: PlanTopic & { tried?: boolean }, raw: unknown, language: string): boolean {
+export type StepTopic = PlanTopic & { tried?: boolean; fails?: number };
+
+/** The next topics to prepare: two at a time, one at a time once a topic went without an answer twice. */
+export function nextBatch(topics: StepTopic[], size: number): StepTopic[] {
+  const waiting = topics.filter((topic) => !topic.ready);
+  return (waiting[0]?.fails ?? 0) >= 2 ? waiting.slice(0, 1) : waiting.slice(0, size);
+}
+
+/**
+ * The reader gave no answer for these topics. A topic asked alone that still gets none after 5 tries
+ * keeps its title only, so the plan always finishes (the director can fill it in). Returns true
+ * when a topic was closed that way.
+ */
+export function noAnswer(batch: StepTopic[]): boolean {
+  let closed = false;
+  for (const topic of batch) {
+    topic.fails = (topic.fails ?? 0) + 1;
+    if (batch.length === 1 && topic.fails >= 5) { topic.ready = true; delete topic.fails; delete topic.tried; closed = true; }
+  }
+  return closed;
+}
+
+export function applyAnswer(topic: StepTopic, raw: unknown, language: string): boolean {
   const filled = fillTopic(topic, raw);
-  const good = filled && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
+  if (filled) delete topic.fails;
+  const good = filled && topic.essence.length >= 20 && Boolean(topic.homework) && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
   if (good || topic.tried) { topic.ready = true; delete topic.tried; return true; }
   topic.ready = false;
   topic.tried = true;

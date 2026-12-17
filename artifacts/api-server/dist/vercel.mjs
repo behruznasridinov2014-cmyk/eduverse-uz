@@ -55348,6 +55348,7 @@ function shuffleChoices(item, random = Math.random) {
   const order = item.choices.map((choice, index2) => ({ choice, index: index2, at: random() })).sort((a, b) => a.at - b.at);
   return { q: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.index === item.correct) };
 }
+var ABOUT_THE_BOOK = /(автор|author|muallif)[\s\S]{0,60}(учебник|книг|book|darslik|kitob)|(учебник|книг|book|darslik|kitob)[\s\S]{0,60}(автор|author|muallif)|страниц|\bpage\b|\bsahifa|\bbet(da|ida|i)?\b/i;
 function fillTopic(topic, raw) {
   if (!isRecord5(raw)) return false;
   const essence = text2(raw.essence, 1600);
@@ -55356,7 +55357,7 @@ function fillTopic(topic, raw) {
     const choices = list(item.choices).map((choice) => text2(choice, 200)).filter(Boolean).slice(0, 4);
     const correct = Math.round(Number(item.correct));
     return { q: text2(item.q, 400), choices, correct };
-  }).filter((item) => item.q && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 5).map((item) => shuffleChoices(item));
+  }).filter((item) => item.q && !ABOUT_THE_BOOK.test(item.q) && item.choices.length >= 2 && item.correct >= 0 && item.correct < item.choices.length && new Set(item.choices).size === item.choices.length).slice(0, 5).map((item) => shuffleChoices(item));
   if (essence.length < 20 && tasks.length === 0 && test.length === 0) return false;
   topic.essence = essence;
   topic.facts = list(raw.facts).map((item) => text2(item, 300)).filter(Boolean).slice(0, 4);
@@ -55388,9 +55389,27 @@ function wrongLanguage(value, language) {
   const words = value.toLowerCase().match(/[a-z']+/g) ?? [];
   return words.length >= 8 && words.filter((word) => RUSSIAN_IN_LATIN.has(word)).length / words.length > 0.05;
 }
+function nextBatch(topics, size) {
+  const waiting = topics.filter((topic) => !topic.ready);
+  return (waiting[0]?.fails ?? 0) >= 2 ? waiting.slice(0, 1) : waiting.slice(0, size);
+}
+function noAnswer(batch) {
+  let closed = false;
+  for (const topic of batch) {
+    topic.fails = (topic.fails ?? 0) + 1;
+    if (batch.length === 1 && topic.fails >= 5) {
+      topic.ready = true;
+      delete topic.fails;
+      delete topic.tried;
+      closed = true;
+    }
+  }
+  return closed;
+}
 function applyAnswer(topic, raw, language) {
   const filled = fillTopic(topic, raw);
-  const good = filled && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
+  if (filled) delete topic.fails;
+  const good = filled && topic.essence.length >= 20 && Boolean(topic.homework) && topic.test.length >= 5 && ![topic.essence, topic.homework, topic.test.map((question) => question.q).join(" ")].some((part) => wrongLanguage(part, language));
   if (good || topic.tried) {
     topic.ready = true;
     delete topic.tried;
@@ -55968,12 +55987,16 @@ router6.post("/schools/:schoolId/books/:bookId/plan/step", requireAuthenticatedR
       return;
     }
     const topics = plan.topics;
-    const batch = topics.filter((item) => !item.ready).slice(0, TOPICS_PER_STEP);
+    const batch = nextBatch(topics, TOPICS_PER_STEP);
     if (batch.length) {
-      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 3e4));
+      const raw = parseJson(await ask(plan, book, topicsPrompt(book, batch), 12e3));
       const answers = isRecord6(raw) && Array.isArray(raw.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
       if (answers.length === 0) {
-        res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
+        const closed = noAnswer(batch);
+        const status2 = topics.every((item) => item.ready) ? "ready" : "topics";
+        await db.update(schoolBookPlansTable).set({ status: status2, topics, updatedAt: /* @__PURE__ */ new Date() }).where(eq(schoolBookPlansTable.id, plan.id));
+        if (closed) res.json({ status: status2, ...progressOf(topics) });
+        else res.status(502).json({ error: "The book could not be read now. Try again in a minute.", ...progressOf(topics) });
         return;
       }
       for (const topic of batch) {
