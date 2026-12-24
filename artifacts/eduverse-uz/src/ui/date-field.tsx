@@ -102,7 +102,10 @@ export function DateField({ type = 'date', value, onChange, min, max, disabled, 
       const up = trigger.bottom + popHeight + 12 > window.innerHeight && trigger.top > popHeight + 12;
       const right = trigger.left + width + 12 > window.innerWidth;
       const left = Math.max(12, Math.min(window.innerWidth - width - 12, right ? trigger.right - width : trigger.left));
-      const style: CSSProperties = up ? { left, bottom: window.innerHeight - trigger.top + 8 } : { left, top: trigger.bottom + 8 };
+      // No room above or below (a small laptop): the calendar moves up over the field, and scrolls only if the screen is shorter than itself.
+      const style: CSSProperties = up
+        ? { left, bottom: window.innerHeight - trigger.top + 8 }
+        : { left, top: Math.max(8, Math.min(trigger.bottom + 8, window.innerHeight - popHeight - 8)), maxHeight: window.innerHeight - 16, overflowY: 'auto' };
       setPlace({ up, right, style });
     };
     place();
