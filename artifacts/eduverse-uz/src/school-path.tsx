@@ -14,6 +14,16 @@ import type { Language } from './school-data';
 type PathData = { teachers: number; classes: number; withHomeroom: number; pupils: number; withSubjects: number; slots: number; pupilsWithParent: number; books?: number };
 export type PathTarget = 'add' | 'classes' | 'people' | 'schedule' | 'books';
 
+/** Where each step (and each old «Школа» tab) lives in the director's menu. */
+export function pathOf(target: string | null): string {
+  if (target === 'classes') return '/classes';
+  if (target === 'schedule' || target === 'calendar') return '/schedule';
+  if (target === 'people') return '/school/people';
+  if (target === 'add') return '/school/people?add=1';
+  if (target === 'books') return '/school/books';
+  return '/dashboard';
+}
+
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Русский' ? ru : language === 'English' ? en : uz);
 
 type Step = { who: string; title: string; hint: string; done: boolean; target?: PathTarget; count?: string; optional?: boolean };

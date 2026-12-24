@@ -52102,7 +52102,7 @@ router3.post(
     for (const name of names) {
       const password = readablePassword();
       const passwordHash = await hashPasswordWithSalt(password);
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      for (let attempt2 = 0; attempt2 < 6; attempt2 += 1) {
         const login = loginCandidate(name);
         try {
           const [account] = await db.insert(usersTable).values({
@@ -53647,7 +53647,7 @@ router4.post(
     const total = isRecord3(req.body) && Number.isFinite(Number(req.body.total)) ? Number(req.body.total) : 0;
     const answers = isRecord3(req.body) && Array.isArray(req.body.answers) ? req.body.answers : [];
     const grade = total > 0 ? Math.max(2, Math.min(5, Math.round(score / total * 4) + 1)) : null;
-    const [attempt] = await db.insert(quizAttemptsTable).values({
+    const [attempt2] = await db.insert(quizAttemptsTable).values({
       roomId: room.id,
       topicId: room.topicId,
       studentId: viewer.id,
@@ -53656,7 +53656,7 @@ router4.post(
       grade,
       answers
     }).returning();
-    res.status(201).json({ attempt });
+    res.status(201).json({ attempt: attempt2 });
   }
 );
 router4.post(
@@ -56450,6 +56450,134 @@ ${score / total >= 0.75 ? tl(lang, "\u{1F44F} Zo\u2018r natija!", "\u{1F44F} \u0
   }
 }
 
+// src/lib/auto-timetable.ts
+var CODE = { "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430": "math", "\u0424\u0438\u0437\u0438\u043A\u0430": "physics", "\u0425\u0438\u043C\u0438\u044F": "chemistry", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F": "biology" };
+var NATIVE_UZ = [4, 4, 4, 4, 4, 4, 3, 3, 3, 2, 2];
+var NATIVE_RU = [4, 4, 4, 4, 3, 3, 2, 2, 2, 1, 1];
+var RUSSIAN_IN_UZ = [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+var UZBEK_IN_RU = [1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+var HOURS = {
+  "\u041B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430": [4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2],
+  "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A": [1, 2, 2, 2, 4, 4, 4, 3, 3, 2, 2],
+  "\u0418\u0441\u0442\u043E\u0440\u0438\u044F": [1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 2],
+  "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+  "\u0410\u043B\u0433\u0435\u0431\u0440\u0430": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+  "\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+  "\u0418\u043D\u0444\u043E\u0440\u043C\u0430\u0442\u0438\u043A\u0430": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2],
+  // Before grade 7 these are one «science» subject; a school that splits it gets an hour of each.
+  "\u0424\u0438\u0437\u0438\u043A\u0430": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0425\u0438\u043C\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0413\u0435\u043E\u0433\u0440\u0430\u0444\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1],
+  "\u0424\u0438\u0437\u043A\u0443\u043B\u044C\u0442\u0443\u0440\u0430": [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+};
+function weeklyLessons(subject, grade, teachLanguage, classSubjects = []) {
+  const at = Math.min(11, Math.max(1, Math.round(grade))) - 1;
+  const russian = teachLanguage === "ru";
+  const separateNative = classSubjects.includes("\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A");
+  if (subject === "\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A") return (russian ? NATIVE_RU : NATIVE_UZ)[at];
+  if (subject === "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A") return (russian && !separateNative ? NATIVE_RU : RUSSIAN_IN_UZ)[at];
+  if (subject === "\u0423\u0437\u0431\u0435\u043A\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A") return (russian ? UZBEK_IN_RU : separateNative ? RUSSIAN_IN_UZ : NATIVE_UZ)[at];
+  if (subject === "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" && (classSubjects.includes("\u0410\u043B\u0433\u0435\u0431\u0440\u0430") || classSubjects.includes("\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F"))) return 1;
+  return HOURS[subject]?.[at] ?? 2;
+}
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = state + 1831565813 >>> 0;
+    let value = Math.imul(state ^ state >>> 15, 1 | state);
+    value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value;
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+function attempt(classes, days, periods, taken, seed) {
+  const random = randomFrom(seed);
+  const busy = new Set(taken);
+  const slots = [];
+  const load = /* @__PURE__ */ new Map();
+  const plans = classes.map((item) => {
+    const names = item.subjects.map((entry) => entry.subject);
+    const needs = item.subjects.map((entry) => {
+      const left = weeklyLessons(entry.subject, item.grade, item.teachLanguage, names);
+      load.set(entry.teacherId, (load.get(entry.teacherId) ?? 0) + left);
+      return { subject: entry.subject, teacherId: entry.teacherId, left, perDay: Math.ceil(left / days) };
+    });
+    const total = needs.reduce((sum, need) => sum + need.left, 0);
+    const quota = Array.from({ length: days }, (_, day2) => Math.min(periods, Math.floor(total / days) + (day2 < total % days ? 1 : 0)));
+    return { item, needs, quota, today: Array.from({ length: days }, () => /* @__PURE__ */ new Map()), stopped: /* @__PURE__ */ new Set() };
+  });
+  for (let period = 1; period <= periods; period += 1) {
+    for (let day2 = 0; day2 < days; day2 += 1) {
+      const waiting = plans.filter((plan) => period <= plan.quota[day2] && !plan.stopped.has(day2));
+      const choices = (plan) => plan.needs.filter((need) => need.left > 0 && (plan.today[day2].get(need.subject) ?? 0) < need.perDay && !busy.has(`${need.teacherId}:${day2 + 1}:${period}`));
+      while (waiting.length) {
+        let best = 0;
+        let bestCount = Infinity;
+        waiting.forEach((plan2, index2) => {
+          const count2 = choices(plan2).length + random() * 0.5;
+          if (count2 < bestCount) {
+            best = index2;
+            bestCount = count2;
+          }
+        });
+        const plan = waiting.splice(best, 1)[0];
+        const options = choices(plan);
+        if (!options.length) {
+          plan.stopped.add(day2);
+          continue;
+        }
+        const need = options.map((option) => ({ option, score: option.left * 2 + (load.get(option.teacherId) ?? 0) / 8 + random() * 2 })).sort((a, b) => b.score - a.score)[0].option;
+        need.left -= 1;
+        load.set(need.teacherId, (load.get(need.teacherId) ?? 1) - 1);
+        plan.today[day2].set(need.subject, (plan.today[day2].get(need.subject) ?? 0) + 1);
+        busy.add(`${need.teacherId}:${day2 + 1}:${period}`);
+        slots.push({ classId: plan.item.id, weekday: day2 + 1, period, subject: need.subject, teacherId: need.teacherId });
+      }
+    }
+  }
+  let windows = 0;
+  for (const endOnly of [true, false]) {
+    for (const plan of plans) {
+      const held = new Set(slots.filter((slot) => slot.classId === plan.item.id).map((slot) => `${slot.weekday}:${slot.period}`));
+      const length = (day2) => [...held].filter((key) => key.startsWith(`${day2 + 1}:`)).length;
+      for (const need of plan.needs) {
+        while (need.left > 0) {
+          const free = [];
+          for (let day2 = 0; day2 < days; day2 += 1) {
+            for (let period = 1; period <= periods; period += 1) {
+              if (held.has(`${day2 + 1}:${period}`) || busy.has(`${need.teacherId}:${day2 + 1}:${period}`)) continue;
+              if (endOnly && period !== length(day2) + 1) continue;
+              free.push({ day: day2, period, same: plan.today[day2].get(need.subject) ?? 0 });
+            }
+          }
+          const place = free.sort((x, y) => x.same - y.same || x.period - y.period)[0];
+          if (!place) break;
+          if (place.period !== length(place.day) + 1) windows += 1;
+          need.left -= 1;
+          held.add(`${place.day + 1}:${place.period}`);
+          plan.today[place.day].set(need.subject, place.same + 1);
+          busy.add(`${need.teacherId}:${place.day + 1}:${place.period}`);
+          slots.push({ classId: plan.item.id, weekday: place.day + 1, period: place.period, subject: need.subject, teacherId: need.teacherId });
+        }
+      }
+    }
+  }
+  const missing = plans.flatMap((plan) => plan.needs.filter((need) => need.left > 0).map((need) => ({ classId: plan.item.id, className: plan.item.name, subject: need.subject, teacherId: need.teacherId, lessons: need.left })));
+  let repeats = 0;
+  for (const plan of plans) for (const day2 of plan.today) for (const need of plan.needs) repeats += Math.max(0, (day2.get(need.subject) ?? 0) - need.perDay);
+  return { slots, missing, cost: missing.reduce((sum, item) => sum + item.lessons, 0) * 100 + windows * 3 + repeats };
+}
+function buildTimetable(classes, options) {
+  const busy = new Set((options.taken ?? []).filter((slot) => slot.teacherId).map((slot) => `${slot.teacherId}:${slot.weekday}:${slot.period}`));
+  const until = Date.now() + (options.maxMs ?? 2500);
+  let best = attempt(classes, options.days, options.periods, busy, 1);
+  for (let seed = 2; seed <= 400 && best.cost > 0 && Date.now() < until; seed += 1) {
+    const next = attempt(classes, options.days, options.periods, busy, seed);
+    if (next.cost < best.cost) best = next;
+  }
+  return { slots: best.slots.map((slot) => ({ ...slot, subject: CODE[slot.subject] ?? slot.subject })), missing: best.missing };
+}
+
 // src/lib/book-homework.ts
 init_drizzle_orm();
 init_src();
@@ -56772,6 +56900,35 @@ router8.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS
   });
   res.json({ ...await loadTimetable(schoolId), canEdit: true });
 });
+router8.post("/schools/:schoolId/timetable/auto", requireAuthenticatedRole(...MANAGERS), editLimiter, async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!await canEdit(viewerOf3(res), schoolId)) {
+    res.status(403).json({ error: "Only the director or deputy changes the timetable." });
+    return;
+  }
+  const days = isRecord8(req.body) && Number(req.body.days) === 5 ? 5 : 6;
+  const [{ slots, bells, teachers }, classes, chosen] = await Promise.all([
+    loadTimetable(schoolId),
+    db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade, teachLanguage: classesTable.teachLanguage }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.name)),
+    db.select({ classId: classSubjectTeachersTable.classId, subject: classSubjectTeachersTable.subject, teacherId: classSubjectTeachersTable.teacherId }).from(classSubjectTeachersTable).where(eq(classSubjectTeachersTable.schoolId, schoolId))
+  ]);
+  const known = new Set(teachers.map((item) => item.id));
+  const filled = new Set(slots.map((slot) => slot.classId));
+  const open = classes.filter((item) => !filled.has(item.id)).map((item) => ({ ...item, subjects: chosen.filter((row) => row.classId === item.id && known.has(row.teacherId)).map(({ subject, teacherId }) => ({ subject, teacherId })) }));
+  const ready = open.filter((item) => item.subjects.length > 0);
+  const result = buildTimetable(ready, { days, periods: bells.length, taken: slots });
+  res.json({
+    slots: result.slots,
+    missing: result.missing.map((item) => ({ className: item.className, subject: item.subject, lessons: item.lessons, teacher: teachers.find((teacher) => teacher.id === item.teacherId)?.name ?? "" })),
+    filled: ready.map((item) => item.name),
+    /** Classes with no subject teachers yet: the director opens them in «Классы». */
+    withoutTeachers: open.filter((item) => item.subjects.length === 0).map((item) => item.name)
+  });
+});
 async function fillDemoTimetable(schoolId) {
   const classes = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.name));
   if (!classes.length) return 0;
@@ -56802,8 +56959,8 @@ async function fillDemoTimetable(schoolId) {
         const period = period0 + 1;
         let subject = day2[(period0 + classIndex) % day2.length];
         let teacherId = null;
-        for (let attempt = 0; attempt < day2.length && !teacherId; attempt += 1) {
-          subject = day2[(period0 + classIndex + attempt) % day2.length];
+        for (let attempt2 = 0; attempt2 < day2.length && !teacherId; attempt2 += 1) {
+          subject = day2[(period0 + classIndex + attempt2) % day2.length];
           teacherId = (ownerOf.get(subject) ?? []).find((id) => !busy.has(`${id}:${weekday}:${period}`)) ?? null;
         }
         if (teacherId) busy.add(`${teacherId}:${weekday}:${period}`);
@@ -57283,11 +57440,11 @@ var TRANSLIT = {
   \u04B3: "h"
 };
 var latinOf = (word) => word.toLowerCase().split("").map((ch) => TRANSLIT[ch] ?? ch).join("").normalize("NFKD").replace(/[^a-z0-9]/g, "");
-function loginCandidate2(name, attempt = 0) {
+function loginCandidate2(name, attempt2 = 0) {
   const [surname = "", first = ""] = name.trim().split(/\s+/);
   const base = latinOf(surname).slice(0, 14) || latinOf(name).slice(0, 14) || "user";
   const letter = latinOf(first).slice(0, 1);
-  const number = randomInt(attempt < 3 ? 10 : 100, attempt < 3 ? 100 : 1e3);
+  const number = randomInt(attempt2 < 3 ? 10 : 100, attempt2 < 3 ? 100 : 1e3);
   return `${base}${letter ? `.${letter}` : ""}${number}`;
 }
 async function canManageSchool2(viewer, schoolId) {
@@ -57409,8 +57566,8 @@ async function importPeople(schoolId, rows, actorId) {
     const passwordHash = await hashPassword2(password);
     let account = null;
     const shownName = row.name;
-    for (let attempt = 0; attempt < 10 && !account; attempt += 1) {
-      const login = loginCandidate2(row.name, attempt);
+    for (let attempt2 = 0; attempt2 < 10 && !account; attempt2 += 1) {
+      const login = loginCandidate2(row.name, attempt2);
       try {
         const [inserted] = await db.insert(usersTable).values({
           username: shownName,
@@ -58332,7 +58489,7 @@ router11.post("/schools/:schoolId/requests", requireAuthenticatedRole(...SCHOOL_
   const owners = await ownerIds();
   const name = await schoolName(schoolId);
   const what = { enroll: "\u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u0432", expel: "\u043E\u0442\u0447\u0438\u0441\u043B\u0438\u043B\u0438 / \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0438", transfer: "\u043F\u0435\u0440\u0435\u0432\u0435\u043B\u0438 \u0432 \u0434\u0440\u0443\u0433\u0443\u044E \u0448\u043A\u043E\u043B\u0443", graduate: "\u0432\u044B\u043F\u0443\u0441\u043A", restore: "\u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438", edit: "\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435" };
-  await pushNotice(owners, "messages", `\u0428\u043A\u043E\u043B\u0430: ${what[kind]}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin");
+  await pushNotice(owners, "messages", `\u0428\u043A\u043E\u043B\u0430: ${what[kind]}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin/history");
   res.status(201).json({ id: row.id, status: "approved", result });
 });
 async function listRequests(where, limit = 200) {
@@ -58485,7 +58642,7 @@ router11.post("/admin/requests/:id/:decision", requireAuthenticatedRole(...OWNER
   }
   if (request.authorId) {
     const verdict = decision === "approve" ? "\u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430" : "\u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430";
-    await pushNotice([request.authorId], "messages", `\u0417\u0430\u044F\u0432\u043A\u0430 ${verdict}`, note, "/school");
+    await pushNotice([request.authorId], "messages", `\u0417\u0430\u044F\u0432\u043A\u0430 ${verdict}`, note, "/school/people");
     await notifyUsers([request.authorId], (lang) => `${decision === "approve" ? "\u2705" : "\u274C"} <b>${decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430", "Request approved") : tl(lang, "Ariza rad etildi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430", "Request rejected")}</b>${note ? `
 ${escapeHtml(note)}` : ""}`);
   }
@@ -58572,8 +58729,9 @@ router11.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRo
 router11.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, disabledAt: schoolsTable.disabledAt, createdAt: schoolsTable.createdAt }).from(schoolsTable);
   const ids = schools.map((school2) => school2.id);
-  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
+  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, id: usersTable.id, login: usersTable.login, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
   const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const lessons = ids.length ? await db.select({ schoolId: timetableSlotsTable.schoolId, count: count() }).from(timetableSlotsTable).where(inArray(timetableSlotsTable.schoolId, ids)).groupBy(timetableSlotsTable.schoolId) : [];
   const rows = schools.map((school2) => {
     const own = members.filter((row) => row.schoolId === school2.id && (row.status ?? "active") === "active");
     const director = own.find((row) => row.role === "school_director") ?? null;
@@ -58586,11 +58744,13 @@ router11.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async 
       lessonsAnyTime: school2.lessonsAnyTime,
       disabledAt: school2.disabledAt ? school2.disabledAt.toISOString() : null,
       createdAt: school2.createdAt ? school2.createdAt.toISOString() : null,
-      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      director: director ? { id: director.id, name: director.name, login: director.login, phone: director.phone ?? null } : null,
       deputies: own.filter((row) => row.role === "school_admin").length,
       teachers: own.filter((row) => row.role === "teacher").length,
       students: own.filter((row) => row.role === "student").length,
-      classes: classes.filter((row) => row.schoolId === school2.id).length
+      classes: classes.filter((row) => row.schoolId === school2.id).length,
+      /** Lessons a week in the timetable: without them no lesson opens. */
+      lessons: Number(lessons.find((row) => row.schoolId === school2.id)?.count ?? 0)
     };
   }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   res.setHeader("Cache-Control", "private, no-store");
@@ -59747,7 +59907,8 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
       classId,
       // once a stage is done it stays done; a retry keeps counting attempts
       done: sql`${lessonStageProgressTable.done} OR ${done}`,
-      attempts: sql`${lessonStageProgressTable.attempts} + 1`,
+      // answers are saved one by one while the test goes on; only a finished try counts
+      attempts: sql`${lessonStageProgressTable.attempts} + ${done ? 1 : 0}`,
       updatedAt: /* @__PURE__ */ new Date()
     }
   }).returning({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, attempts: lessonStageProgressTable.attempts });
@@ -60624,7 +60785,7 @@ router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(..
     res.status(404).json({ error: "No such pupil in the school." });
     return;
   }
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt2 = 0; attempt2 < 3; attempt2 += 1) {
     const [last] = await db.select({ value: max(tuitionPaymentsTable.receiptNo) }).from(tuitionPaymentsTable).where(eq(tuitionPaymentsTable.schoolId, schoolId));
     const receiptNo = (last?.value ?? 0) + 1;
     try {
@@ -60635,7 +60796,7 @@ router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(..
       res.status(201).json({ payment: row });
       return;
     } catch (error) {
-      if (attempt === 2) throw error;
+      if (attempt2 === 2) throw error;
     }
   }
 });

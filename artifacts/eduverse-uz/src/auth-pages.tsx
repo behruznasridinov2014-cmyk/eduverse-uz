@@ -274,7 +274,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'Maktab administratori',
     education_admin: 'Ta’lim boshqaruvi vakili',
     ministry_admin: 'Vazirlik administratori',
-    platform_superadmin: 'Platforma superadministratori',
+    platform_superadmin: 'Platforma egasi',
   },
   Русский: {
     student: 'Ученик',
@@ -284,7 +284,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'Администратор школы',
     education_admin: 'Представитель управления образования',
     ministry_admin: 'Администратор министерства',
-    platform_superadmin: 'Суперадминистратор платформы',
+    platform_superadmin: 'Владелец платформы',
   },
   English: {
     student: 'Student',
@@ -294,7 +294,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'School administrator',
     education_admin: 'Education authority representative',
     ministry_admin: 'Ministry administrator',
-    platform_superadmin: 'Platform superadministrator',
+    platform_superadmin: 'Platform owner',
   },
 };
 

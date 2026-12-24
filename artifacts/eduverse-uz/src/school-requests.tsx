@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Select } from './ui/select';
 import { customFetch } from '@workspace/api-client-react';
-import { CalendarDays, Camera, Check, FileImage, ClipboardList, History, Inbox, Pencil, Printer, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
+import { KeyRound, CalendarDays, Camera, Check, FileImage, ClipboardList, History, Inbox, Pencil, Printer, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
 import type { Language } from './school-data';
 import { classOf, parseSchoolList, SCHOOL_LIST_SAMPLE } from './school-list';
 import { readListFile } from './ui/office-text';
 import { printLogins } from './ui/print-logins';
 import { friendlyError } from './errors';
 import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
-import { CredentialList } from './ui/credentials';
+import { CredentialCard, CredentialList } from './ui/credentials';
 import { compressImage } from './homework';
 import { Modal } from './ui/modal';
 import { LensRow } from './glass-nav';
@@ -146,6 +146,7 @@ export function SchoolPeoplePanel({ schoolId, language, mode, onChanged }: { sch
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [card, setCard] = useState<{ userId: string; name: string; login: string; password: string } | null>(null);
 
   const load = useCallback(() => {
     void customFetch<{ people: Person[]; classes: string[] }>(`/api/schools/${schoolId}/people`, { method: 'GET' })
@@ -164,6 +165,20 @@ export function SchoolPeoplePanel({ schoolId, language, mode, onChanged }: { sch
     setReason('');
     setEdit({ name: person.name, phone: person.phone ?? '', className: person.classes[0] ?? '', toSchool: '', subjects: person.subjects ?? [] });
     setMessage(''); setError('');
+  }
+
+  async function newPassword(person: Person) {
+    if (!window.confirm(t(language, `${person.name}: yangi parol berilsinmi? Eskisi ishlamaydi.`, `${person.name}: выдать новый пароль? Старый перестанет работать.`, `${person.name}: give a new password? The old one stops working.`))) return;
+    setBusy(true); setError(''); setMessage(''); setAction(null);
+    try {
+      const result = await customFetch<{ name: string; login: string; password: string }>(`/api/schools/${schoolId}/members/${person.id}/reset-password`, { method: 'POST' });
+      setCard({ ...result, userId: person.id });
+    } catch (requestError) {
+      setCard(null);
+      setError(friendlyError(requestError, language));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit() {
@@ -258,6 +273,7 @@ export function SchoolPeoplePanel({ schoolId, language, mode, onChanged }: { sch
               {(!isDirector || mode === 'owner') && (
                 <div className="people-actions">
                   <button type="button" className="btn small" onClick={() => open(person, 'edit')}><Pencil size={13} /> {t(language, 'Tuzatish', 'Исправить', 'Edit')}</button>
+                  {person.status === 'active' && <button type="button" className="btn small" disabled={busy} onClick={() => void newPassword(person)}><KeyRound size={13} /> {t(language, 'Yangi parol', 'Новый пароль', 'New password')}</button>}
                   {person.role === 'student' && <DocumentButton schoolId={schoolId} person={person} language={language} onSaved={load} />}
                   {person.status === 'active' ? (
                     <>
@@ -268,6 +284,13 @@ export function SchoolPeoplePanel({ schoolId, language, mode, onChanged }: { sch
                   ) : (
                     <button type="button" className="btn small" onClick={() => open(person, 'restore')}>{t(language, 'Qayta tiklash', 'Восстановить', 'Restore')}</button>
                   )}
+                </div>
+              )}
+              {card?.userId === person.id && (
+                <div className="people-form reset-card">
+                  <CredentialCard person={card} language={language} />
+                  <small className="muted">{t(language, 'Bir marta ko‘rsatiladi. Birinchi kirishda odam o‘z parolini qo‘yadi.', 'Показывается один раз. При входе человек поставит свой пароль.', 'Shown once. They set their own password at sign-in.')}</small>
+                  <button type="button" className="btn small" onClick={() => setCard(null)}>{t(language, 'Tayyor', 'Готово', 'Done')}</button>
                 </div>
               )}
               {action?.person.id === person.id && (
@@ -596,7 +619,7 @@ export function MyRequestsPanel({ schoolId, language, revision = 0 }: { schoolId
 /* ------------------------------------------------------------------ */
 
 export function OwnerRequestsPanel({ language }: { language: Language }) {
-  const [filter, setFilter] = useState<'pending' | 'all'>('pending');
+  const [filter, setFilter] = useState<'pending' | 'all'>('all');
   const [requests, setRequests] = useState<Request[]>([]);
   const [created, setCreated] = useState<{ school: string; people: Created[] } | null>(null);
   const [error, setError] = useState('');
@@ -631,13 +654,15 @@ export function OwnerRequestsPanel({ language }: { language: Language }) {
   return (
     <section className="panel owner-queue">
       <div className="section-head">
-        <h2><Inbox size={16} /> {t(language, 'Maktablar arizalari', 'Заявки школ', 'School requests')} {filter === 'pending' && requests.length > 0 && <span className="tag gold">{requests.length}</span>}</h2>
+        <h2><Inbox size={16} /> {t(language, 'Maktablar nima qildi', 'Что сделали школы', 'What the schools did')}</h2>
         <div className="row" style={{ gap: 6 }}>
-          <button type="button" className={`btn small ${filter === 'pending' ? 'primary' : ''}`} onClick={() => setFilter('pending')}>{t(language, 'Kutilmoqda', 'Ждут', 'Pending')}</button>
-          <button type="button" className={`btn small ${filter === 'all' ? 'primary' : ''}`} onClick={() => setFilter('all')}>{t(language, 'Hammasi', 'Все', 'All')}</button>
+          {(filter === 'pending' || requests.some((request) => request.status === 'pending')) && (
+            <button type="button" className={`btn small ${filter === 'pending' ? 'primary' : ''}`} onClick={() => setFilter(filter === 'pending' ? 'all' : 'pending')}>{t(language, 'Javob kutmoqda', 'Ждут ответа', 'Waiting')}</button>
+          )}
           <button type="button" className="btn small" onClick={load}><RefreshCw size={13} /></button>
         </div>
       </div>
+      <p className="muted">{t(language, 'Maktab o‘zgarishni o‘zi darhol kiritadi, sizdan javob kerak emas. Bu yerda hammasi yozib boriladi.', 'Школа вносит изменения сама и сразу, от вас ответ не нужен. Здесь всё записывается.', 'The school makes changes itself at once; no answer is needed. Everything is recorded here.')}</p>
       {error && <div className="notice">{error}</div>}
       {created && (
         <div className="owner-created">
@@ -645,7 +670,7 @@ export function OwnerRequestsPanel({ language }: { language: Language }) {
           <CredentialList people={created.people.map((person) => ({ name: person.name, login: person.login, password: person.password, sub: [person.className, label(language, ROLE_TEXT[person.role], person.role)].filter(Boolean).join(' · ') }))} language={language} onClose={() => setCreated(null)} />
         </div>
       )}
-      {requests.length === 0 ? <p className="muted">{filter === 'pending' ? t(language, 'Yangi ariza yo‘q.', 'Новых заявок нет.', 'No new requests.') : t(language, 'Arizalar yo‘q.', 'Заявок нет.', 'No requests.')}</p> : (
+      {requests.length === 0 ? <p className="muted">{filter === 'pending' ? t(language, 'Yangi ariza yo‘q.', 'Новых заявок нет.', 'No new requests.') : t(language, 'Hali o‘zgarish yo‘q.', 'Изменений пока нет.', 'No changes yet.')}</p> : (
         <div className="people-list">
           {requests.map((request) => {
             const st = REQ_STATUS[request.status] ?? REQ_STATUS.pending;
@@ -677,7 +702,21 @@ export function AuditPanel({ schoolId, language }: { schoolId: string; language:
   useEffect(() => {
     void customFetch<{ entries: typeof entries }>(`/api/admin/audit?schoolId=${schoolId}`, { method: 'GET' }).then((data) => setEntries(data.entries)).catch(() => {});
   }, [schoolId]);
+  const plain: Record<string, [string, string, string]> = {
+    'class:create': ['Sinf yaratildi', 'Создан класс', 'Class created'], 'class:edit': ['Sinf o‘zgartirildi', 'Изменён класс', 'Class changed'],
+    'class:pupils': ['O‘quvchilar sinfga o‘tkazildi', 'Ученики переведены в класс', 'Pupils moved to a class'], 'class:subject': ['Fan o‘qituvchisi tanlandi', 'Выбран учитель предмета', 'Subject teacher chosen'],
+    timetable: ['Jadval saqlandi', 'Сохранено расписание', 'Timetable saved'], 'book:add': ['Darslik qo‘shildi', 'Добавлен учебник', 'Textbook added'],
+    'book:edit': ['Darslik tuzatildi', 'Исправлен учебник', 'Textbook changed'], 'book:remove': ['Darslik olib tashlandi', 'Убран учебник', 'Textbook removed'],
+    'book:plan': ['Darslik bo‘yicha darslar tuzildi', 'Составлены уроки по учебнику', 'Lessons made from the textbook'], 'book:topic': ['Mavzu tuzatildi', 'Исправлена тема', 'Topic changed'],
+    'homeroom:parent': ['Ota-ona qo‘shildi', 'Добавлен родитель', 'Parent added'], 'homeroom:parent-link': ['Ota-ona bog‘landi', 'Привязан родитель', 'Parent linked'],
+    'homeroom:password': ['Yangi parol berildi', 'Выдан новый пароль', 'New password given'], document: ['Hujjat qo‘shildi', 'Добавлен документ', 'Document added'],
+    'password-change': ['Parol almashtirildi', 'Сменён пароль', 'Password changed'], 'password-reset-code': ['Parol tiklandi', 'Восстановлен пароль', 'Password restored'],
+    'lessons-any-time': ['Darsni ko‘rsatish rejimi', 'Режим показа урока', 'Lesson show mode'], 'school-on': ['Maktab yoqildi', 'Школа включена', 'School switched on'], 'school-off': ['Maktab o‘chirib qo‘yildi', 'Школа отключена', 'School switched off'],
+    'demo-create': ['Demo-maktab yaratildi', 'Создана демо-школа', 'Demo school created'], 'demo-delete': ['Demo-maktab o‘chirildi', 'Удалена демо-школа', 'Demo school deleted'],
+    'recover-google': ['Google orqali tiklandi', 'Восстановлен вход через Google', 'Restored with Google'],
+  };
   const actionText = (action: string) => {
+    if (plain[action]) return label(language, plain[action], action);
     const [head, kind] = action.split(':');
     const k = (kind ?? head) as Kind;
     const base = KIND_TEXT[k] ? label(language, KIND_TEXT[k], k) : action === 'import' ? t(language, 'Import', 'Загрузка людей', 'Import') : action;

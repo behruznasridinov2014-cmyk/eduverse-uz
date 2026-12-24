@@ -262,3 +262,39 @@ html[data-theme="night"] .school-delete-btn { color: #ff453a; }
 .book-plan-q .input{min-width:0;flex:1}
 .school-book-cover{width:48px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);background:#fff}
 .school-book-edit{display:grid;gap:6px;min-width:0}
+
+/* Owner (24 Dec): one page per school — where it is now, the director, the path, a plain list of actions */
+.owner-school { display: grid; gap: 16px; }
+.owner-school > .btn { justify-self: start; }
+.owner-school > h1 { margin: 0; }
+.owner-now { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.owner-now-text { display: grid; gap: 8px; justify-items: start; }
+.owner-now-text p { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); }
+.owner-director { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.owner-director .owner-row-actions { flex-wrap: wrap; margin-top: 6px; }
+.owner-sections ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; }
+.owner-sections li + li { border-top: 1px solid var(--line); }
+.owner-section-head { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 4px; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.owner-section-head span:nth-child(2) { display: grid; gap: 2px; }
+.owner-section-head small { color: var(--text-2); font-size: 14px; line-height: 1.35; }
+.owner-section-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-primary-soft); color: var(--ev-primary); }
+.owner-section-arrow { color: var(--text-3); transition: transform .2s ease; }
+.owner-sections li.open .owner-section-arrow { transform: rotate(180deg); }
+.owner-section-body { padding: 4px 0 16px; }
+.owner-section-body > .panel { box-shadow: none; border: 0; padding: 0; background: transparent; }
+.owner-flow { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.owner-flow li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.owner-flow li > b { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; background: var(--ev-primary); color: #fff; }
+.owner-flow span { display: grid; gap: 2px; color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.owner-flow strong { color: var(--text); font-size: 15px; }
+/* Timetable made by itself */
+.tt-auto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0 0 14px; padding: 14px; border-radius: 16px; border: 1px solid var(--ev-primary-line, var(--line)); background: var(--ev-primary-soft); }
+.tt-auto > div:nth-child(2) { display: grid; gap: 4px; }
+.tt-auto small { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.tt-auto-icon { color: var(--ev-primary); }
+.tt-auto-actions { display: grid; gap: 8px; justify-items: stretch; }
+.tt-auto-result { display: grid; gap: 4px; }
+@media (max-width: 760px) {
+  .owner-now, .owner-flow, .tt-auto { grid-template-columns: 1fr; }
+  .tt-auto-icon { display: none; }
+}

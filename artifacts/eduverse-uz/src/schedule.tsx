@@ -65,16 +65,16 @@ export function weekTopics(week: Week, courses: Record<string, ClassCourse>): Ma
   return out;
 }
 
-export function SchedulePage({ user, school, language, onOpen }: { user: User; school: SchoolData; language: Language; onOpen: (path: string) => void }) {
+export function SchedulePage({ user, school, language, onOpen, bare = false }: { user: User; school: SchoolData; language: Language; onOpen: (path: string) => void; bare?: boolean }) {
   const manager = user.role === 'school_director' || user.role === 'school_admin';
   const schoolId = school.memberships[0]?.schoolId;
   return (
     <section className="schedule-page">
-      <div className="page-heading">
+      {!bare && <div className="page-heading">
         <div>
           <h1>{t(language, 'Dars jadvali', 'Расписание', 'Timetable')}</h1>
         </div>
-      </div>
+      </div>}
       {manager
         ? (schoolId ? <TimetableEditor schoolId={schoolId} language={language} /> : <LoadingBlock language={language} />)
         : <MyWeek user={user} language={language} onOpen={onOpen} />}

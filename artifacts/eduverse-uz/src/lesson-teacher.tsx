@@ -298,7 +298,7 @@ export function ClassProgressPanel({ classId, topic, language }: { classId: stri
               <span className="ls-class-name">{student.name}</span>
               {FLOW.map((item) => {
                 const value = cell(student, item.n);
-                const share = value && value.total ? value.score / value.total : null;
+                const share = value?.done && value.total ? value.score / value.total : null;
                 return <span key={item.n} className={`ls-class-cell ${value?.done ? 'done' : value ? 'part' : ''} ${share !== null ? (share >= 0.8 ? 'good' : share >= 0.5 ? 'mid' : 'low') : ''}`}>{value ? (value.total ? `${value.score}/${value.total}` : '✓') : '·'}</span>;
               })}
             </div>

@@ -144,7 +144,8 @@ router.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...e
         score, total, answers, classId,
         // once a stage is done it stays done; a retry keeps counting attempts
         done: sql`${lessonStageProgressTable.done} OR ${done}`,
-        attempts: sql`${lessonStageProgressTable.attempts} + 1`,
+        // answers are saved one by one while the test goes on; only a finished try counts
+        attempts: sql`${lessonStageProgressTable.attempts} + ${done ? 1 : 0}`,
         updatedAt: new Date(),
       },
     })

@@ -712,7 +712,8 @@ function buildTest(topic: CourseTopic, content: LessonContent | null, language: 
   // A school's own book has a ready test of 5 questions: all of them go to the class test.
   const choices: Choice[] = topicQuestions(topic, topic.test?.length ? 5 : 3, 'test');
   const tfs = trueFalse(topic, 3);
-  const numeric = topic.tasks.find((task) => /\d/.test(task.a) && task.a.length < 120);
+  // Not a question already asked above with options: its answer has just been shown.
+  const numeric = topic.tasks.find((task) => /\d/.test(task.a) && task.a.length < 120 && !choices.some((item) => item.prompt === task.q));
   const items: TestItem[] = [
     ...choices.map((item) => ({ kind: 'choice' as const, id: item.id, prompt: item.prompt, choices: item.choices, correct: item.correct, why: item.why })),
     ...tfs.map((item) => ({ kind: 'tf' as const, id: item.id, prompt: item.text, answer: item.answer, why: item.answer ? t(language, `Bu «${topic.title}» mavzusiga tegishli.`, `Это относится к теме «${topic.title}».`, `This belongs to “${topic.title}”.`) : t(language, `Bu boshqa mavzu: «${item.why}».`, `Это из другой темы: «${item.why}».`, `This is from another topic: “${item.why}”.`) })),
@@ -725,8 +726,10 @@ function buildTest(topic: CourseTopic, content: LessonContent | null, language: 
 
 function TestStage({ topic, book, language, save, result, ask, content, goTo }: StageProps & { goTo: (stage: number) => void }) {
   const items = useMemo(() => buildTest(topic, content, language), [topic, content, language]);
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  // An unfinished test continues from the next question: the teacher may move the class on, the page may be reloaded.
+  const [started] = useState(() => { const saved = result(5); return saved && !saved.done ? (saved.answers ?? []) as Answer[] : []; });
+  const [index, setIndex] = useState(() => { const next = items.findIndex((entry) => !started.some((given) => given.id === entry.id)); return next >= 0 ? next : items.length - 1; });
+  const [answers, setAnswers] = useState<Answer[]>(started);
   const [shown, setShown] = useState<{ ok: boolean; close?: boolean; text: string } | null>(null);
   const [typed, setTyped] = useState('');
   const previous = result(5);
@@ -754,6 +757,7 @@ function TestStage({ topic, book, language, save, result, ask, content, goTo }: 
   const answer = (ok: boolean, value: string, feedback: string, close = false) => {
     const next = [...answers.filter((entry) => entry.id !== item!.id), { id: item!.id, ok, v: value.slice(0, 280), q: item!.prompt.slice(0, 280) }];
     setAnswers(next);
+    if (!previous?.done) void save(5, { score: next.filter((entry) => entry.ok).length, total: items.length, done: false, answers: next });
     setShown({ ok, close, text: feedback });
   };
   const advance = () => {

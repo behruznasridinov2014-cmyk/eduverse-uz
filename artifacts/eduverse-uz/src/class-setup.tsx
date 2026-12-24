@@ -62,7 +62,7 @@ function Hint({ children }: { children: ReactNode }) {
   return <div className="cw-hint"><Lightbulb size={16} /><span>{children}</span></div>;
 }
 
-export function ClassSetup({ schoolId, language }: { schoolId: string; language: Language }) {
+export function ClassSetup({ schoolId, language, onChanged }: { schoolId: string; language: Language; onChanged?: () => void }) {
   const [data, setData] = useState<Setup | null>(null);
   const [loadError, setLoadError] = useState('');
   const [openId, setOpenId] = useState<string | 'new' | null>(null);
@@ -87,7 +87,7 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
     setStep(row === 'new' ? 1 : at ?? nextStep(row));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const close = () => { setOpenId(null); void load(); };
+  const close = () => { setOpenId(null); void load(); onChanged?.(); };
   const addCreated = (people: Created[]) => setCreated((current) => [...current, ...people]);
 
   if (!data) return loadError ? <div className="notice" role="alert">{loadError}</div> : <div className="panel cw-panel"><p className="muted">{t(language, 'Yuklanmoqda…', 'Загружаем…', 'Loading…')}</p></div>;
@@ -139,11 +139,11 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
         </div>
       ) : (
         <>
-        {data.classes.some((row) => nextStep(row) !== 5) && <Hint>{t(language, 'Sinfni bosing — keyingi qadam ochiladi (o‘quvchilar ro‘yxati, keyin sinf rahbari).', 'Нажмите на класс — откроется следующий шаг (список учеников, потом классный руководитель).', 'Press a class to open its next step (pupil list, then class teacher).')}</Hint>}
+        {data.classes.some((row) => nextStep(row) !== 6) && <Hint>{t(language, 'Sinfni bosing — keyingi qadam ochiladi (o‘quvchilar ro‘yxati, keyin sinf rahbari).', 'Нажмите на класс — откроется следующий шаг (список учеников, потом классный руководитель).', 'Press a class to open its next step (pupil list, then class teacher).')}</Hint>}
         <div className="cw-cards">
           {data.classes.map((row) => {
             const at = nextStep(row);
-            const done = at === 5;
+            const done = at === 6;
             return (
               <button type="button" key={row.id} className={`cw-card ${done ? 'done' : ''}`} onClick={() => open(row)}>
                 <span className="cw-card-top">
@@ -648,7 +648,7 @@ function StepDone({ language, row, teachers, created, onAnother, onClose, onStep
           </li>
         ))}
       </ul>
-      {created.length > 0 ? <CreatedBlock created={created} language={language} /> : <Hint>{t(language, 'Yangi loginlar yo‘q. Parolni unutganlarga — «Odamlar» bo‘limida «Yangi parol».', 'Новых логинов нет. Тем, кто забыл пароль, — «Люди школы» → «Новый пароль».', 'No new logins. Forgot a password? «People» → «New password».')}</Hint>}
+      {created.length > 0 ? <CreatedBlock created={created} language={language} /> : <Hint>{t(language, 'Yangi loginlar yo‘q. Parolni unutganlarga — «Odamlar» bo‘limida «Yangi parol».', 'Новых логинов нет. Тем, кто забыл пароль, — «Люди» → «Новый пароль».', 'No new logins. Forgot a password? «People» → «New password».')}</Hint>}
       <div className="cw-finish">
         <button type="button" className="btn" onClick={() => onStep(5)}><BookOpen size={15} /> {t(language, 'Darsliklar va reja', 'Учебники и план', 'Textbooks and plan')}</button>
         <a className="btn primary" href="/schedule"><CalendarDays size={15} /> {t(language, 'Dars jadvalini to‘ldirish', 'Заполнить расписание', 'Fill in the timetable')}</a>
