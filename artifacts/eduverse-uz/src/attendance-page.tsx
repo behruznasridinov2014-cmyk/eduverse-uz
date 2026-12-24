@@ -69,6 +69,7 @@ const COPY: Record<Language, Record<string, string>> = {
     date: 'Дата',
     save: 'Сохранить давомат',
     saved: 'Давомат сохранён',
+    markFirst: 'Сначала отметьте учеников.',
     markAllPresent: 'Отметить всех',
     present: 'Пришёл',
     late: 'Опоздал',
@@ -96,6 +97,7 @@ const COPY: Record<Language, Record<string, string>> = {
     date: 'Sana',
     save: 'Davomatni saqlash',
     saved: 'Davomat saqlandi',
+    markFirst: 'Avval o‘quvchilarni belgilang.',
     markAllPresent: 'Hammasini belgilash',
     present: 'Keldi',
     late: 'Kechikdi',
@@ -123,6 +125,7 @@ const COPY: Record<Language, Record<string, string>> = {
     date: 'Date',
     save: 'Save attendance',
     saved: 'Attendance saved',
+    markFirst: 'Mark the pupils first.',
     markAllPresent: 'Mark all present',
     present: 'Present',
     late: 'Late',
@@ -241,7 +244,7 @@ export function AttendancePage({ user, language, lesson, onOpen3D }: { user: Use
     const payload = rows
       .filter((record) => record.status !== 'unmarked')
       .map((record) => ({ studentId: record.studentId, status: record.status as MarkStatus, note: record.note }));
-    if (payload.length === 0) return false;
+    if (payload.length === 0) { setError(copy.markFirst); return false; }
     setSaving(true);
     setError('');
     try {

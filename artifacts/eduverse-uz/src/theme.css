@@ -494,6 +494,8 @@ h3 { font-size: 15px; font-weight: 700; }
 
 @media (max-width: 1100px) {
   .app-shell .sidebar { width: min(82vw, 300px); border-right: 1px solid var(--line); box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5); }
+  /* The closed menu stands just outside the screen: its shadow must not fall on the page. */
+  .app-shell:not(.sidebar-open) .sidebar { box-shadow: none !important; }
   .sidebar-close { background: var(--surface-2); color: var(--text); }
   .mobile-drawer-backdrop { background: rgba(4, 6, 12, 0.6); }
   .topbar { padding: 0 18px; }

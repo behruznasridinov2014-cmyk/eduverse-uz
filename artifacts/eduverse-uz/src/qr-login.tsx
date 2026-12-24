@@ -11,6 +11,7 @@ import { Check, Copy, RefreshCw, ShieldCheck, Smartphone, X } from 'lucide-react
 import { useAuth } from './auth-context';
 import type { AppLanguage } from './localization';
 import { encodeQr } from './qr-encoder';
+import { copyText } from './ui/copy-text';
 
 type QrStatus = 'pending' | 'scanned' | 'approved' | 'consumed' | 'expired' | 'denied';
 
@@ -255,9 +256,11 @@ export function QrSignInPanel({
           className="btn small"
           disabled={!code}
           onClick={() => {
-            void navigator.clipboard?.writeText(code);
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1500);
+            void copyText(code).then((ok) => {
+              if (!ok) return;
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
           }}
         >
           <Copy size={13} /> {copied ? copy.qrCopied : copy.qrCopy}

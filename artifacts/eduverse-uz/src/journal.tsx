@@ -19,6 +19,7 @@ const t = (language: Language, uz: string, ru: string, en: string) => (language 
 
 type Kind = 'class' | 'homework';
 type Mark = { kind?: Kind; studentId: string; date: string; mark: number | null; absent: boolean; comment?: string | null };
+type DayTest = { userId: string; day: string; subject: string; score: number; total: number; leaves?: number };
 type Data = { subject: string; subjects: string[]; today: string; dates: string[]; students: Array<{ id: string; name: string }>; marks: Mark[]; absences: Array<{ studentId: string; date: string }> };
 
 const MONTHS_SHORT: Record<Language, string[]> = {
@@ -66,6 +67,22 @@ export function ClassJournal({ school, language }: { school: SchoolData; languag
     }
   }, [classId, subject, language]);
   useEffect(() => { setData(null); void load(); }, [load]);
+
+  // Daily tests of the last week for this subject: the teacher sees them next to the name when giving a mark.
+  const [tests, setTests] = useState<DayTest[]>([]);
+  useEffect(() => {
+    if (!classId) return;
+    let alive = true;
+    setTests([]);
+    void customFetch<{ tests: DayTest[] }>(`/api/trainer/class/${classId}`, { method: 'GET' }).then((response) => { if (alive) setTests(response.tests); }).catch(() => {});
+    return () => { alive = false; };
+  }, [classId]);
+  const testOf = (studentId: string) => tests.find((row) => row.userId === studentId && row.subject === data?.subject);
+
+  // The journal opens on the latest lessons, not on the ones of a month ago.
+  const scroller = useRef<HTMLDivElement>(null);
+  const shown = data ? `${classId}:${data.subject}` : '';
+  useEffect(() => { const box = scroller.current; if (box) box.scrollLeft = box.scrollWidth; }, [shown]);
 
   const cells = useMemo(() => {
     const map = new Map<string, Mark>();
@@ -156,7 +173,7 @@ export function ClassJournal({ school, language }: { school: SchoolData; languag
       {data && data.students.length === 0 && <p className="muted">{t(language, 'Sinfda hali o‘quvchi yo‘q.', 'В классе пока нет учеников.', 'No students in this class yet.')}</p>}
       {data && data.students.length > 0 && data.dates.length === 0 && <div className="notice">{t(language, 'Bu fan jadvalda yo‘q — jadvalni direktor yoki zavuch to‘ldiradi.', 'Этого предмета нет в расписании — расписание заполняет директор или завуч.', 'This subject is not in the timetable yet.')}</div>}
       {data && data.students.length > 0 && data.dates.length > 0 && (
-        <div className="journal-scroll">
+        <div className="journal-scroll" ref={scroller}>
           <table className="grade-table journal-table class-journal-table">
             <thead>
               <tr>
@@ -167,12 +184,15 @@ export function ClassJournal({ school, language }: { school: SchoolData; languag
             </thead>
             <tbody>
               {data.students.filter((student) => !hideAsked || !cells.get(`class:${student.id}:${data.today}`)).map((student, index) => {
+                const test = testOf(student.id);
                 const asked = Boolean(cells.get(`class:${student.id}:${data.today}`));
                 const marks = data.marks.filter((mark) => mark.studentId === student.id && mark.kind === 'class' && typeof mark.mark === 'number').map((mark) => mark.mark as number);
                 const average = marks.length ? marks.reduce((sum, mark) => sum + mark, 0) / marks.length : null;
                 return (
                   <tr key={student.id}>
-                    <td className={`journal-name ${asked ? 'is-asked' : ''}`}><span className="muted">{index + 1}.</span> <b>{student.name}</b>{asked && <span className="tag green journal-asked">✓</span>}</td>
+                    <td className={`journal-name ${asked ? 'is-asked' : ''}`}><span className="muted">{index + 1}.</span> <b>{student.name}</b>{asked && <span className="tag green journal-asked">✓</span>}{test && (
+                      <small className="journal-day-test">{t(language, 'Kun testi', 'Тест дня', 'Daily test')} {dateLabel(test.day)}: {test.score}/{test.total}{test.leaves ? <span className="ls-left-test"> · {t(language, 'testdan chiqish', 'выходы из теста', 'left the test')}: {test.leaves}</span> : null}</small>
+                    )}</td>
                     {data.dates.map((date) => {
                       const key = `${student.id}:${date}`;
                       const lessonCell = cells.get(`class:${key}`);

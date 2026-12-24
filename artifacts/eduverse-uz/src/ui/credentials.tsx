@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Eye, EyeOff, Share2 } from 'lucide-react';
 import type { Language } from '../school-data';
+import { copyText } from './copy-text';
 
 const t = (language: Language, uz: string, ru: string, en: string) =>
   language === 'Русский' ? ru : language === 'English' ? en : uz;
@@ -17,10 +18,6 @@ function asText(people: Credential[], language: Language) {
     `${t(language, 'Login', 'Логин', 'Login')}: ${person.login}`,
     `${t(language, 'Parol', 'Пароль', 'Password')}: ${person.password}`,
   ].join('\n')).join('\n\n');
-}
-
-async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
 function CopyButton({ text, language, label }: { text: string; language: Language; label?: string }) {

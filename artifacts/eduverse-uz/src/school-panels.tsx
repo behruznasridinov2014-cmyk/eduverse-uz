@@ -70,6 +70,7 @@ import { HomeworkAiCheck, PhotoPicker, SignaturePad, SignatureStamp, SubmissionP
 import { MARKS, markBand, markOf, scoreOf } from './marks';
 import { COURSE, pdfPageOf } from './course-data';
 import { CredentialCard } from './ui/credentials';
+import { copyText } from './ui/copy-text';
 
 const ASSIGNMENT_STATUSES = [
   'assigned',
@@ -1166,9 +1167,11 @@ export function ServerAccountsPanel({
               type="button"
               className="btn small"
               onClick={() => {
-                void navigator.clipboard?.writeText(credentials);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
+                void copyText(credentials).then((ok) => {
+                  if (!ok) return;
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1500);
+                });
               }}
             >
               {copied ? <CheckCircle2 size={13} /> : <Copy size={13} />}

@@ -11,6 +11,7 @@ import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, ScanLine, ShieldCheck
 import { getAuthErrorMessage } from "./auth-context";
 import type { AppLanguage } from "./localization";
 import { encodeQr } from "./qr-encoder";
+import { copyText } from './ui/copy-text';
 
 const COPY: Record<AppLanguage, {
   title: string;
@@ -28,6 +29,7 @@ const COPY: Record<AppLanguage, {
   scanOrManual: string;
   secret: string;
   secretCopied: string;
+  copySecret: string;
   enable: string;
   disable: string;
   saveCodes: string;
@@ -58,6 +60,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Skanerlang yoki kalitni qo‘lda kiriting",
     secret: "Kalit",
     secretCopied: "Nusxalandi",
+    copySecret: "Nusxalash",
     enable: "Himoyani yoqish",
     disable: "Himoyani o‘chirish",
     saveCodes: "Tushunarli",
@@ -88,6 +91,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Сканируйте или введите ключ вручную",
     secret: "Ключ",
     secretCopied: "Скопировано",
+    copySecret: "Копировать",
     enable: "Включить защиту",
     disable: "Отключить защиту",
     saveCodes: "Понятно",
@@ -118,6 +122,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Scan the QR or enter the key manually",
     secret: "Key",
     secretCopied: "Copied",
+    copySecret: "Copy",
     enable: "Enable protection",
     disable: "Disable protection",
     saveCodes: "Done",
@@ -337,13 +342,15 @@ export function TwoFactorSettings({ language }: { language: AppLanguage }) {
                   type="button"
                   className="btn small"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(secret);
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1500);
+                    void copyText(secret).then((ok) => {
+                      if (!ok) return;
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1500);
+                    });
                   }}
                 >
                   {copied ? <Check size={13} /> : <Copy size={13} />}
-                  {copied ? copy.secretCopied : "Copy"}
+                  {copied ? copy.secretCopied : copy.copySecret}
                 </button>
               </div>
             </div>

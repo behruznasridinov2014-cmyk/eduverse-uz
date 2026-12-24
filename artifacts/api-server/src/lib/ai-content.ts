@@ -1141,7 +1141,10 @@ export async function generatePracticeTest(topics: Array<{ subject: string; titl
     const choices = Array.isArray(row.choices) ? row.choices.map((choice) => str(choice)).filter(Boolean).slice(0, 4) : [];
     const correct = Number(row.correct);
     if (!str(row.prompt) || choices.length !== 4 || !Number.isInteger(correct) || correct < 0 || correct > 3 || mentionsMissingPicture(str(row.prompt))) continue;
-    out.push({ prompt: str(row.prompt).slice(0, 400), choices: choices.map((choice) => choice.slice(0, 200)), correct, hint: str(row.hint).slice(0, 240) });
+    // The model likes to put the right answer first: the order is mixed here.
+    const order = choices.map((_, index) => index);
+    for (let i = order.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j]!, order[i]!]; }
+    out.push({ prompt: str(row.prompt).slice(0, 400), choices: order.map((index) => choices[index]!.slice(0, 200)), correct: order.indexOf(correct), hint: str(row.hint).slice(0, 240) });
   }
   return out.length ? out.slice(0, 5) : null;
 }

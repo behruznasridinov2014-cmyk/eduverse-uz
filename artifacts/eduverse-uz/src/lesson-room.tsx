@@ -55,6 +55,7 @@ import { useLessonPlanTopics } from './today';
 import { loadServerIceServers, useLessonMesh } from './lesson-mesh';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
+import { copyText } from './ui/copy-text';
 
 /* -------------------------------------------------------------------------- */
 
@@ -348,9 +349,11 @@ export function LessonRoomPage({
       onParticipants={setParticipants}
       onLeave={() => void leave()}
       onCopy={() => {
-        void navigator.clipboard?.writeText(room.code);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1600);
+        void copyText(room.code).then((ok) => {
+          if (!ok) return;
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        });
       }}
       copied={copied}
       error={error}

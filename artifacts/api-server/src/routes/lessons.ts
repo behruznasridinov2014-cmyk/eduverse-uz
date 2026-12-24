@@ -107,7 +107,7 @@ router.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyRol
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE.test(topicKey)) { res.status(400).json({ error: "Invalid topic." }); return; }
   const rows = await db
-    .select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, updatedAt: lessonStageProgressTable.updatedAt })
+    .select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt })
     .from(lessonStageProgressTable)
     .where(and(eq(lessonStageProgressTable.userId, viewerOf(res).id), eq(lessonStageProgressTable.topicKey, topicKey)))
     .orderBy(asc(lessonStageProgressTable.stage));
@@ -122,6 +122,7 @@ router.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...e
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   if (!TOPIC_RE.test(topicKey) || !(await topicOf(topicKey)) || !(stage >= 1 && stage <= 7) || !answers
     || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
     res.status(400).json({ error: "Invalid result." });
@@ -135,13 +136,19 @@ router.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...e
     const own = await studentClassIds(viewer.id);
     classId = own.includes(wanted) ? wanted : own[0] ?? null;
   }
+  const kept = sql`(${lessonStageProgressTable.stage} = 5 AND ${lessonStageProgressTable.done})`;
   const [row] = await db
     .insert(lessonStageProgressTable)
-    .values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers })
+    .values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers, leaves })
     .onConflictDoUpdate({
       target: [lessonStageProgressTable.userId, lessonStageProgressTable.topicKey, lessonStageProgressTable.stage],
       set: {
-        score, total, answers, classId,
+        classId,
+        // The first finished test is the pupil's result: after it the right answers are known, so another try is practice.
+        score: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.score} ELSE ${score}::int END`,
+        total: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.total} ELSE ${total}::int END`,
+        answers: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.answers} ELSE ${JSON.stringify(answers)}::jsonb END`,
+        leaves: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.leaves} ELSE GREATEST(${lessonStageProgressTable.leaves}, ${leaves}::int) END`,
         // once a stage is done it stays done; a retry keeps counting attempts
         done: sql`${lessonStageProgressTable.done} OR ${done}`,
         // answers are saved one by one while the test goes on; only a finished try counts
@@ -172,7 +179,7 @@ router.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRo
   const ids = students.map((item) => item.id);
   const rows = ids.length
     ? await db
-      .select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, updatedAt: lessonStageProgressTable.updatedAt })
+      .select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt })
       .from(lessonStageProgressTable)
       .where(and(inArray(lessonStageProgressTable.userId, ids), eq(lessonStageProgressTable.topicKey, topicKey)))
     : [];
@@ -191,7 +198,7 @@ router.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRo
     students: students.map((student) => ({
       id: student.id,
       name: student.name,
-      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, updatedAt }) => ({ stage, score, total, done, updatedAt })),
+      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, leaves, updatedAt }) => ({ stage, score, total, done, leaves, updatedAt })),
     })),
     questions: [...questions.values()].sort((a, b) => b.wrong - a.wrong).slice(0, 40),
   });

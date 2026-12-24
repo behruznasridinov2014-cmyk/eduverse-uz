@@ -96,11 +96,14 @@ function testQuestions(book: CourseBook, topic: CourseTopic, seed: string, langu
   return picked.slice(0, count);
 }
 const progressKey = (userId: string) => `eduverse:trainer:${userId}`;
-type Progress = { id: string; step: number; score: number; chosen: string | null; checked: boolean; round?: number };
+type Progress = { id: string; step: number; score: number; chosen: string | null; checked: boolean; round?: number; leaves?: number };
 
 /** `review`: a subject with no lesson today — the last topic the class covered, to keep it fresh. */
 type Test = { id: string; day: string; subject: string; classId: string; book: CourseBook; topic: CourseTopic; until: number; isToday: boolean; review?: boolean };
 const langCode = (language: Language) => (language === 'English' ? 'en' : language === 'Русский' ? 'ru' : 'uz');
+
+/** The subject of a test as the timetable and the journal write it: "biology" also for a school's own biology book. */
+const testSubject = (book: CourseBook): string => (book.subject === 'other' ? book.school?.subject ?? book.subject : book.subject);
 
 /**
  * Trainer: one test of 8 questions for each textbook subject of today's lessons (after the
@@ -129,11 +132,11 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
       if (isToday && statusOf(lesson, now) === 'upcoming') return;
       const until = Date.parse(lesson.endsAt) + 24 * 3600000;
       if (!isToday && until < now) return;
-      const id = `${day}:${(book.school?.subject ?? book.subject)}`;
+      const id = `${day}:${testSubject(book)}`;
       if (out.some((test) => test.id === id)) return;
       const topic = topicForLesson(lesson, courses[lesson.classId], day);
       if (!topic) return;
-      out.push({ id, day, subject: (book.school?.subject ?? book.subject), classId: lesson.classId, book, topic, until, isToday });
+      out.push({ id, day, subject: testSubject(book), classId: lesson.classId, book, topic, until, isToday });
     };
     for (const lesson of data.lessons) add(lesson, data.date, true);
     for (const lesson of data.prev?.lessons ?? []) add(lesson, data.prev!.date, false);
@@ -144,11 +147,11 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
       const todaySubjects = new Set(data.lessons.map((lesson) => lesson.subject));
       const until = Date.parse(`${data.date}T23:59:59+05:00`);
       for (const book of allCourseBooks().filter((item) => item.grade === anyLesson.grade)) {
-        const id = `${data.date}:${(book.school?.subject ?? book.subject)}`;
-        if (todaySubjects.has((book.school?.subject ?? book.subject)) || out.some((test) => test.id === id)) continue;
+        const id = `${data.date}:${testSubject(book)}`;
+        if (todaySubjects.has(testSubject(book)) || out.some((test) => test.id === id)) continue;
         const last = book.topics.reduce((index, item, i) => (covered.has(item.key) ? i : index), -1);
         if (last < 0) continue;
-        out.push({ id, day: data.date, subject: book.subject, classId: anyLesson.classId, book, topic: book.topics[last]!, until, isToday: true, review: true });
+        out.push({ id, day: data.date, subject: testSubject(book), classId: anyLesson.classId, book, topic: book.topics[last]!, until, isToday: true, review: true });
       }
     }
     return out;
@@ -168,6 +171,16 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
   const [result, setResult] = useState<{ score: number; total: number } | null>(null);
 
   const [checked, setChecked] = useState(false);
+  // How many times the pupil left the test or pressed a screenshot key: the teacher sees it with the result.
+  const [leaves, setLeaves] = useState(0);
+  const leftTest = () => {
+    setLeaves((value) => value + 1);
+    // Kept on the device at once: the pupil may have opened another page and this one is gone.
+    try {
+      const saved = JSON.parse(localStorage.getItem(progressKey(user.id)) ?? 'null') as Progress | null;
+      if (saved) localStorage.setItem(progressKey(user.id), JSON.stringify({ ...saved, leaves: leaves + 1 } satisfies Progress));
+    } catch { /* private mode */ }
+  };
   // A test in progress survives a closed tab: the place, the score and the open answer are kept on the device.
   const [restored, setRestored] = useState(false);
   useEffect(() => {
@@ -177,15 +190,15 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
       const raw = localStorage.getItem(progressKey(user.id));
       const saved = raw ? JSON.parse(raw) as Progress : null;
       const test = saved ? tests.find((item) => item.id === saved.id && !done[item.id]) : null;
-      if (test && saved) { setActive(test); setRound(saved.round ?? 0); setStep(saved.step); setScore(saved.score); setChosen(saved.chosen); setChecked(saved.checked); }
+      if (test && saved) { setActive(test); setRound(saved.round ?? 0); setStep(saved.step); setScore(saved.score); setChosen(saved.chosen); setChecked(saved.checked); setLeaves(saved.leaves ?? 0); }
     } catch { /* private mode */ }
   }, [restored, done, tests, active, user.id]);
   useEffect(() => {
     try {
-      if (active && !result) localStorage.setItem(progressKey(user.id), JSON.stringify({ id: active.id, step, score, chosen, checked, round } satisfies Progress));
+      if (active && !result) localStorage.setItem(progressKey(user.id), JSON.stringify({ id: active.id, step, score, chosen, checked, round, leaves } satisfies Progress));
       else if (result || (!active && restored)) localStorage.removeItem(progressKey(user.id));
     } catch { /* private mode */ }
-  }, [active, step, score, chosen, checked, result, restored, user.id, round]);
+  }, [active, step, score, chosen, checked, result, restored, user.id, round, leaves]);
 
   // The lesson topics arrive a moment after the tests: keep the open test on the real topic of the lesson.
   useEffect(() => {
@@ -194,7 +207,7 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
     if (fresh && fresh.topic.key !== active.topic.key) setActive(fresh);
   }, [tests, active]);
 
-  function start(test: Test, nextRound = 0) { setAsking(null); setActive(test); setRound(nextRound); setStep(0); setChosen(null); setChecked(false); setExplain(null); setScore(0); setResult(null); }
+  function start(test: Test, nextRound = 0) { setAsking(null); setActive(test); setRound(nextRound); setStep(0); setChosen(null); setChecked(false); setExplain(null); setScore(0); setLeaves(0); setResult(null); }
   /** The helper explains the question the pupil got wrong, at home, in simple words. */
   async function askHelper() {
     if (!active) return;
@@ -227,9 +240,17 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
     setExplain(null);
     if (step + 1 < questions.length) { setStep(step + 1); setChosen(null); setChecked(false); return; }
     setResult({ score: total, total: questions.length });
-    if (isStudent) {
-      await customFetch('/api/trainer/tests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: active.day, subject: active.subject, topicKey: active.topic.key, score: total, total: questions.length }) }).catch(() => {});
-    }
+    if (isStudent) await send(total);
+  }
+  // The result is called saved only when it really is: without internet the pupil can send it again.
+  const [sending, setSending] = useState<'busy' | 'saved' | 'failed'>('busy');
+  async function send(points: number) {
+    if (!active) return;
+    setSending('busy');
+    try {
+      await customFetch('/api/trainer/tests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ day: active.day, subject: active.subject, topicKey: active.topic.key, score: points, total: questions.length, leaves }) });
+      setSending('saved');
+    } catch { setSending('failed'); }
   }
   const subjectName = (subject: string) => { const label = SUBJECT_LABEL[subject as keyof typeof SUBJECT_LABEL]; return label ? t(language, label[0], label[1], label[2]) : subject; };
   const untilText = (test: Test) => {
@@ -249,7 +270,7 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
           <p className="page-subtitle">{t(language, 'Har bir fandan 8 ta savol — sinfda o‘tilgan mavzu bo‘yicha.', 'По каждому предмету 8 вопросов — по теме, которую прошли в классе.', '8 questions per subject, on the topic covered in class.')}</p>
         </div>
       </div>
-      {isStudent && <PracticeTest userId={user.id} language={language} />}
+      {isStudent && !(active && !result) && <PracticeTest userId={user.id} language={language} />}
 
       {loading ? (
         <div className="trainer-loading" role="status" aria-label={t(language, 'Yuklanmoqda', 'Загрузка', 'Loading')}>
@@ -260,16 +281,19 @@ export function TrainerPage({ user, language }: { user: User; school: SchoolData
           <div className="panel trainer-result trainer-pop">
             <Trophy size={30} />
             <h2>{result.score} / {result.total}</h2>
-            <p className="muted">{result.score >= Math.ceil(result.total * 0.75)
+            <p className="muted" role="status">{sending === 'busy' ? t(language, 'Saqlanmoqda…', 'Сохраняем…', 'Saving…')
+              : sending === 'failed' ? t(language, 'Natija saqlanmadi. Internetni tekshirib, yana yuboring.', 'Результат не сохранился. Проверьте интернет и отправьте ещё раз.', 'The result was not saved. Check the internet and send it again.')
+              : result.score >= Math.ceil(result.total * 0.75)
               ? t(language, 'Zo‘r! O‘qituvchi baho qo‘yganda buni ko‘radi.', 'Отлично! Учитель увидит это, когда будет ставить оценку.', 'Great! The teacher sees it when grading.')
               : t(language, 'Natija saqlandi. O‘qituvchi ko‘radi.', 'Результат сохранён, учитель его увидит.', 'Saved. The teacher will see it.')}</p>
             <div className="row trainer-result-actions">
+              {sending === 'failed' && <button type="button" className="btn primary" onClick={() => void send(result.score)}>{t(language, 'Yana yuborish', 'Отправить ещё раз', 'Send again')}</button>}
               <button type="button" className="btn" onClick={() => start(active, round + 1)}><RefreshCw size={15} /> {t(language, 'Yangi savollar', 'Новые вопросы', 'New questions')}</button>
               <button type="button" className="btn primary" onClick={back}>{t(language, 'Testlarga qaytish', 'К тестам', 'Back to tests')}</button>
             </div>
           </div>
         ) : question ? (
-          <Protected className="panel trainer-card trainer-pop" key={step}>
+          <Protected className="panel trainer-card trainer-pop" key={step} language={language} active={!checked} leaves={leaves} onLeave={leftTest}>
             <div className="trainer-progress"><span style={{ width: `${(step / questions.length) * 100}%` }} /></div>
             <small className="muted">{subjectName(active.subject)}{round ? ` · ${t(language, 'qo‘shimcha', 'дополнительно', 'extra')}` : ''} · {step + 1} / {questions.length} · {question.topic}</small>
             <h2>{question.q}</h2>

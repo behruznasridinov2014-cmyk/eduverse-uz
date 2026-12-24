@@ -43311,6 +43311,8 @@ var init_learning = __esm({
       score: integer("score").notNull(),
       total: integer("total").notNull(),
       attempts: integer("attempts").notNull().default(1),
+      /** how many times the pupil left the best try or pressed a screenshot key */
+      leaves: integer("leaves").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
@@ -43370,6 +43372,8 @@ var init_learning = __esm({
       done: boolean("done").notNull().default(false),
       answers: jsonb("answers").notNull().default([]),
       attempts: integer("attempts").notNull().default(1),
+      /** the test: how many times the pupil left it or pressed a screenshot key */
+      leaves: integer("leaves").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
@@ -44722,7 +44726,12 @@ ${CLEAR_TASK_RULES}
     const choices = Array.isArray(row.choices) ? row.choices.map((choice) => str(choice)).filter(Boolean).slice(0, 4) : [];
     const correct = Number(row.correct);
     if (!str(row.prompt) || choices.length !== 4 || !Number.isInteger(correct) || correct < 0 || correct > 3 || mentionsMissingPicture(str(row.prompt))) continue;
-    out.push({ prompt: str(row.prompt).slice(0, 400), choices: choices.map((choice) => choice.slice(0, 200)), correct, hint: str(row.hint).slice(0, 240) });
+    const order = choices.map((_, index2) => index2);
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    out.push({ prompt: str(row.prompt).slice(0, 400), choices: order.map((index2) => choices[index2].slice(0, 200)), correct: order.indexOf(correct), hint: str(row.hint).slice(0, 240) });
   }
   return out.length ? out.slice(0, 5) : null;
 }
@@ -56088,6 +56097,25 @@ var school_books_default = router6;
 // src/routes/course.ts
 var import_express7 = __toESM(require_express2(), 1);
 init_src();
+
+// src/lib/school-topics.ts
+init_drizzle_orm();
+init_src();
+var isSchoolTopicKey = (key) => /^sb[0-9a-f]{10}-\d{1,3}$/.test(key);
+async function schoolTopicOf(key, schoolId) {
+  if (!isSchoolTopicKey(key)) return null;
+  const rows = await db.select({ bookId: schoolBookPlansTable.bookId, schoolId: schoolBookPlansTable.schoolId, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(and(sql`${schoolBookPlansTable.topics} @> ${JSON.stringify([{ key }])}::jsonb`, schoolId ? eq(schoolBookPlansTable.schoolId, schoolId) : void 0)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const topic = row.topics.find((item) => item.key === key);
+  if (!topic) return null;
+  return {
+    book: { id: `school-${row.bookId}`, subject: row.subject, grade: row.grade ?? 0, schoolId: row.schoolId },
+    topic: { key: topic.key, code: topic.code, title: topic.title, essence: topic.essence }
+  };
+}
+
+// src/routes/course.ts
 init_inbox();
 init_notify();
 var router7 = (0, import_express7.Router)();
@@ -56374,10 +56402,11 @@ router7.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimit
   const body = isRecord7(req.body) ? req.body : {};
   const total = Number(body.total);
   const score = Number(body.score);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   const day2 = typeof body.day === "string" ? body.day : "";
   const subject = typeof body.subject === "string" ? body.subject : "";
   const topicKey = typeof body.topicKey === "string" ? body.topicKey.slice(0, 60) : "";
-  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !TRAINER_SUBJECTS.has(subject)) {
+  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !subject || subject.length > 60) {
     res.status(400).json({ error: "Invalid result." });
     return;
   }
@@ -56387,9 +56416,17 @@ router7.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimit
     return;
   }
   const classId = await pupilClass(viewer.id);
-  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day: day2, subject, topicKey, score, total }).onConflictDoUpdate({
+  if (!TRAINER_SUBJECTS.has(subject)) {
+    const topic = await schoolTopicOf(topicKey);
+    const own = topic && classId ? await db.select({ id: classesTable.id }).from(classesTable).where(and(eq(classesTable.id, classId), eq(classesTable.schoolId, topic.book.schoolId))).limit(1) : [];
+    if (!own.length) {
+      res.status(400).json({ error: "Invalid result." });
+      return;
+    }
+  }
+  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day: day2, subject, topicKey, score, total, leaves }).onConflictDoUpdate({
     target: [trainerTestsTable.userId, trainerTestsTable.day, trainerTestsTable.subject],
-    set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: /* @__PURE__ */ new Date() }
+    set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, leaves: sql`case when ${score}::int > ${trainerTestsTable.score} then ${leaves}::int else ${trainerTestsTable.leaves} end`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: /* @__PURE__ */ new Date() }
   }).returning({ attempts: trainerTestsTable.attempts });
   if (saved?.attempts === 1) await announceTrainer(viewer.id, score, total, subject);
   res.status(201).json({ saved: true });
@@ -56407,7 +56444,7 @@ router7.get("/trainer/class/:classId", requireAuthenticatedRole("teacher", "scho
     return;
   }
   const since = tashkentDay(-6);
-  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total }).from(trainerTestsTable).where(and(eq(trainerTestsTable.classId, classId), gte(trainerTestsTable.day, since))).orderBy(desc(trainerTestsTable.day));
+  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total, leaves: trainerTestsTable.leaves }).from(trainerTestsTable).where(and(eq(trainerTestsTable.classId, classId), gte(trainerTestsTable.day, since))).orderBy(desc(trainerTestsTable.day));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ tests: rows });
 });
@@ -59699,25 +59736,6 @@ init_drizzle_orm();
 var import_express16 = __toESM(require_express2(), 1);
 init_src();
 init_ai_content();
-
-// src/lib/school-topics.ts
-init_drizzle_orm();
-init_src();
-var isSchoolTopicKey = (key) => /^sb[0-9a-f]{10}-\d{1,3}$/.test(key);
-async function schoolTopicOf(key, schoolId) {
-  if (!isSchoolTopicKey(key)) return null;
-  const rows = await db.select({ bookId: schoolBookPlansTable.bookId, schoolId: schoolBookPlansTable.schoolId, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(and(sql`${schoolBookPlansTable.topics} @> ${JSON.stringify([{ key }])}::jsonb`, schoolId ? eq(schoolBookPlansTable.schoolId, schoolId) : void 0)).limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  const topic = row.topics.find((item) => item.key === key);
-  if (!topic) return null;
-  return {
-    book: { id: `school-${row.bookId}`, subject: row.subject, grade: row.grade ?? 0, schoolId: row.schoolId },
-    topic: { key: topic.key, code: topic.code, title: topic.title, essence: topic.essence }
-  };
-}
-
-// src/routes/ai-tools.ts
 var router16 = (0, import_express16.Router)();
 var viewerOf11 = (res) => res.locals.authenticatedUser;
 var perSession5 = (req) => {
@@ -59728,6 +59746,7 @@ var everyRole7 = ["student", "teacher", "parent", "school_director", "school_adm
 var explainLimiter = createRateLimiter(40, 10 * 60 * 1e3, "Too many questions. Wait a few minutes.", "ai-explain", perSession5);
 var testLimiter = createRateLimiter(12, 60 * 60 * 1e3, "Too many tests. Try again later.", "ai-practice", perSession5);
 var COURSE2 = book_topics_default;
+var subjectCode = (name) => ["math", "physics", "chemistry", "biology"].find((code) => sameSubject(code, name)) ?? name;
 var langOf = (value) => value === "uz" || value === "en" ? value : "ru";
 router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLimiter, async (req, res) => {
   const body = typeof req.body === "object" && req.body ? req.body : {};
@@ -59769,16 +59788,20 @@ router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimi
     res.status(404).json({ error: "You are not in a class yet." });
     return;
   }
-  const [marks, tests, progress] = await Promise.all([
+  const [marks, tests, progress, passed] = await Promise.all([
     db.select({ subject: journalMarksTable.subject, mark: journalMarksTable.mark }).from(journalMarksTable).where(eq(journalMarksTable.studentId, viewer.id)),
     db.select({ subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total }).from(trainerTestsTable).where(eq(trainerTestsTable.userId, viewer.id)).orderBy(desc(trainerTestsTable.day)).limit(30),
-    db.select({ topicKey: courseProgressTable.topicKey, doneOn: courseProgressTable.doneOn }).from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds)).orderBy(desc(courseProgressTable.doneOn))
+    db.select({ topicKey: courseProgressTable.topicKey, doneOn: courseProgressTable.doneOn }).from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds)).orderBy(desc(courseProgressTable.doneOn)),
+    // Topics the pupil went through in class: this is how the topics of a school's own book are known.
+    db.select({ topicKey: lessonStageProgressTable.topicKey }).from(lessonStageProgressTable).where(eq(lessonStageProgressTable.userId, viewer.id)).orderBy(desc(lessonStageProgressTable.updatedAt)).limit(60)
   ]);
+  const ownKeys = [...new Set([...progress, ...passed].map((row) => row.topicKey))].filter(isSchoolTopicKey).slice(0, 8);
+  const own = (await Promise.all(ownKeys.map((key) => schoolTopicOf(key)))).flatMap((item) => item ? [{ subject: subjectCode(item.book.subject), topic: item.topic }] : []);
   const weakness = /* @__PURE__ */ new Map();
-  for (const subject of ["math", "physics", "chemistry", "biology"]) {
-    const own = marks.filter((row) => (row.subject === subject || row.subject === `homework:${subject}`) && typeof row.mark === "number").map((row) => row.mark);
+  for (const subject of /* @__PURE__ */ new Set(["math", "physics", "chemistry", "biology", ...own.map((item) => item.subject)])) {
+    const given = marks.filter((row) => (row.subject === subject || row.subject === `homework:${subject}`) && typeof row.mark === "number").map((row) => row.mark);
     const tried = tests.filter((row) => row.subject === subject);
-    const average = own.length ? own.reduce((sum, mark) => sum + mark, 0) / own.length / 2 : 4.5;
+    const average = given.length ? given.reduce((sum, mark) => sum + mark, 0) / given.length / 2 : 4.5;
     const share = tried.length ? tried.reduce((sum, row) => sum + row.score / Math.max(1, row.total), 0) / tried.length : 0.8;
     weakness.set(subject, 5 - average + (1 - share) * 3);
   }
@@ -59787,9 +59810,8 @@ router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimi
   const picked = [];
   for (const subject of subjects) {
     const book = COURSE2.find((item) => item.subject === subject);
-    if (!book) continue;
-    for (const row of progress) {
-      const topic = book.topics.find((item) => item.key === row.topicKey);
+    for (const row of [...own.filter((item) => item.subject === subject).map((item) => ({ topicKey: item.topic.key })), ...progress]) {
+      const topic = own.find((item) => item.subject === subject && item.topic.key === row.topicKey)?.topic ?? book?.topics.find((item) => item.key === row.topicKey);
       if (topic && !picked.some((item) => item.key === topic.key)) {
         picked.push({ subject, title: `\xA7${topic.code} ${topic.title}`, essence: topic.essence ?? "", key: topic.key });
         if (picked.filter((item) => item.subject === subject).length >= (only ? 3 : 2)) break;
@@ -59876,7 +59898,7 @@ router17.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyR
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf12(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
+  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf12(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ stages: rows });
 });
@@ -59887,6 +59909,7 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || !(stage >= 1 && stage <= 7) || !answers || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
     res.status(400).json({ error: "Invalid result." });
     return;
@@ -59899,13 +59922,16 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
     const own = await studentClassIds(viewer.id);
     classId = own.includes(wanted) ? wanted : own[0] ?? null;
   }
-  const [row] = await db.insert(lessonStageProgressTable).values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers }).onConflictDoUpdate({
+  const kept = sql`(${lessonStageProgressTable.stage} = 5 AND ${lessonStageProgressTable.done})`;
+  const [row] = await db.insert(lessonStageProgressTable).values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers, leaves }).onConflictDoUpdate({
     target: [lessonStageProgressTable.userId, lessonStageProgressTable.topicKey, lessonStageProgressTable.stage],
     set: {
-      score,
-      total,
-      answers,
       classId,
+      // The first finished test is the pupil's result: after it the right answers are known, so another try is practice.
+      score: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.score} ELSE ${score}::int END`,
+      total: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.total} ELSE ${total}::int END`,
+      answers: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.answers} ELSE ${JSON.stringify(answers)}::jsonb END`,
+      leaves: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.leaves} ELSE GREATEST(${lessonStageProgressTable.leaves}, ${leaves}::int) END`,
       // once a stage is done it stays done; a retry keeps counting attempts
       done: sql`${lessonStageProgressTable.done} OR ${done}`,
       // answers are saved one by one while the test goes on; only a finished try counts
@@ -59929,7 +59955,7 @@ router17.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticated
   }
   const students = await db.select({ id: usersTable.id, name: usersTable.username }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student"))).orderBy(asc(usersTable.username));
   const ids = students.map((item) => item.id);
-  const rows = ids.length ? await db.select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(inArray(lessonStageProgressTable.userId, ids), eq(lessonStageProgressTable.topicKey, topicKey))) : [];
+  const rows = ids.length ? await db.select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(inArray(lessonStageProgressTable.userId, ids), eq(lessonStageProgressTable.topicKey, topicKey))) : [];
   const questions = /* @__PURE__ */ new Map();
   for (const row of rows) {
     for (const answer of Array.isArray(row.answers) ? row.answers : []) {
@@ -59945,7 +59971,7 @@ router17.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticated
     students: students.map((student) => ({
       id: student.id,
       name: student.name,
-      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, updatedAt }) => ({ stage, score, total, done, updatedAt }))
+      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, leaves, updatedAt }) => ({ stage, score, total, done, leaves, updatedAt }))
     })),
     questions: [...questions.values()].sort((a, b) => b.wrong - a.wrong).slice(0, 40)
   });

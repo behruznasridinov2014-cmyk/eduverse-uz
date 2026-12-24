@@ -19,6 +19,7 @@ import {
   type AccountRole,
 } from "@workspace/db";
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
+import { schoolTopicOf } from "../lib/school-topics";
 import { canManageClass, isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { pushNotice, withParents } from "../lib/inbox";
 import { notifyFamily, subjectText, tl } from "../lib/notify";
@@ -357,10 +358,11 @@ router.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimite
   const body = isRecord(req.body) ? req.body : {};
   const total = Number(body.total);
   const score = Number(body.score);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   const day = typeof body.day === "string" ? body.day : "";
   const subject = typeof body.subject === "string" ? body.subject : "";
   const topicKey = typeof body.topicKey === "string" ? body.topicKey.slice(0, 60) : "";
-  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !TRAINER_SUBJECTS.has(subject)) {
+  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !subject || subject.length > 60) {
     res.status(400).json({ error: "Invalid result." });
     return;
   }
@@ -368,10 +370,16 @@ router.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimite
   const allowed = [0, -1, -2, -3].map((offset) => tashkentDay(offset));
   if (!allowed.includes(day)) { res.status(400).json({ error: "The time for this test is over." }); return; }
   const classId = await pupilClass(viewer.id);
-  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day, subject, topicKey, score, total })
+  // History, geography…: only for a topic of the pupil's own school book.
+  if (!TRAINER_SUBJECTS.has(subject)) {
+    const topic = await schoolTopicOf(topicKey);
+    const own = topic && classId ? await db.select({ id: classesTable.id }).from(classesTable).where(and(eq(classesTable.id, classId), eq(classesTable.schoolId, topic.book.schoolId))).limit(1) : [];
+    if (!own.length) { res.status(400).json({ error: "Invalid result." }); return; }
+  }
+  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day, subject, topicKey, score, total, leaves })
     .onConflictDoUpdate({
       target: [trainerTestsTable.userId, trainerTestsTable.day, trainerTestsTable.subject],
-      set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: new Date() },
+      set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, leaves: sql`case when ${score}::int > ${trainerTestsTable.score} then ${leaves}::int else ${trainerTestsTable.leaves} end`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: new Date() },
     })
     .returning({ attempts: trainerTestsTable.attempts });
   // Only the first try of the day is announced: retries do not flood the family's Telegram.
@@ -387,7 +395,7 @@ router.get("/trainer/class/:classId", requireAuthenticatedRole("teacher", "schoo
   const access = await classAccess(viewer, classId);
   if (!access.read) { res.status(403).json({ error: "Not your class." }); return; }
   const since = tashkentDay(-6);
-  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total })
+  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total, leaves: trainerTestsTable.leaves })
     .from(trainerTestsTable).where(and(eq(trainerTestsTable.classId, classId), gte(trainerTestsTable.day, since)))
     .orderBy(desc(trainerTestsTable.day));
   res.setHeader("Cache-Control", "private, no-store");

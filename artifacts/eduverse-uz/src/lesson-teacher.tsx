@@ -257,7 +257,7 @@ export function StudentBoard({ classId, state, language, follow, onFollow, onAns
 /* Class results: who is on which stage, what the class gets wrong      */
 /* ------------------------------------------------------------------ */
 type ClassProgress = {
-  students: Array<{ id: string; name: string; stages: Array<{ stage: number; score: number; total: number; done: boolean; updatedAt: string }> }>;
+  students: Array<{ id: string; name: string; stages: Array<{ stage: number; score: number; total: number; done: boolean; leaves?: number; updatedAt: string }> }>;
   questions: Array<{ id: string; q: string; right: number; wrong: number }>;
 };
 
@@ -295,7 +295,7 @@ export function ClassProgressPanel({ classId, topic, language }: { classId: stri
           </div>
           {data.students.map((student) => (
             <div className="ls-class-row" role="row" key={student.id}>
-              <span className="ls-class-name">{student.name}</span>
+              <span className="ls-class-name">{student.name}{(cell(student, 5)?.leaves ?? 0) > 0 && <small className="ls-left-test" title={t(language, 'Test paytida boshqa oynaga o‘tgan yoki ekranni olgan', 'Во время теста уходил в другое окно или снимал экран', 'Left the test for another window or took a screenshot')}>{t(language, 'testdan chiqdi', 'выходы из теста', 'left the test')}: {cell(student, 5)!.leaves}</small>}</span>
               {FLOW.map((item) => {
                 const value = cell(student, item.n);
                 const share = value?.done && value.total ? value.score / value.total : null;

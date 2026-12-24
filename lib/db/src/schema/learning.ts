@@ -459,6 +459,8 @@ export const trainerTestsTable = pgTable("trainer_tests", {
   score: integer("score").notNull(),
   total: integer("total").notNull(),
   attempts: integer("attempts").notNull().default(1),
+  /** how many times the pupil left the best try or pressed a screenshot key */
+  leaves: integer("leaves").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -544,6 +546,8 @@ export const lessonStageProgressTable = pgTable("lesson_stage_progress", {
   done: boolean("done").notNull().default(false),
   answers: jsonb("answers").notNull().default([]),
   attempts: integer("attempts").notNull().default(1),
+  /** the test: how many times the pupil left it or pressed a screenshot key */
+  leaves: integer("leaves").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

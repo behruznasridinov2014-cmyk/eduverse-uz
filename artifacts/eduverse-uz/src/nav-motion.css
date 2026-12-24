@@ -83,6 +83,8 @@ html.swipe-tabs-on, html.swipe-tabs-on body { overscroll-behavior-x: none; }
 /* content comes in from the side it was pushed to */
 .cabinet-pane.slide-from-right { animation: nav-from-right .46s var(--ease-out) backwards !important; }
 .cabinet-pane.slide-from-left { animation: nav-from-left .46s var(--ease-out) backwards !important; }
+/* A page slides in from the side: no horizontal scrollbar may flash for that moment. */
+.content { overflow-x: clip; }
 @keyframes nav-from-right { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: none; } }
 @keyframes nav-from-left { from { opacity: 0; transform: translateX(-48px); } to { opacity: 1; transform: none; } }
 
