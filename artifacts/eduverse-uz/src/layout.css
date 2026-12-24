@@ -298,3 +298,19 @@ html[data-theme="night"] .school-delete-btn { color: #ff453a; }
   .owner-now, .owner-flow, .tt-auto { grid-template-columns: 1fr; }
   .tt-auto-icon { display: none; }
 }
+
+/* Textbook library: the filters stay under the header, the search takes a full row on a phone */
+.library-filters { margin-bottom: 20px; }
+.library-count { margin: 0 0 12px; }
+.library-count .muted { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.library-count .muted svg { flex: none; }
+@media (max-width: 760px) {
+  .content .library-filters { gap: 12px; }
+  .content .library-filters .control:first-child { grid-column: 1 / -1; }
+}
+
+/* Small icons stay on the line of their words */
+.cw-card-line > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cw-card-line:has(> span + span) { gap: 4px 14px; }
+.lab-today-head .eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.schedule-topic small { font-size: inherit; }

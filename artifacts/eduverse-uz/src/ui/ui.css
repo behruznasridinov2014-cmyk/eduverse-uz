@@ -102,10 +102,6 @@ html[data-theme="night"] .ev-icon-btn { color: #EDC08C; background: rgba(227, 17
 .ev-select.top-select .ev-select-trigger, .auth-language .ev-select-trigger { min-height: var(--control-h-sm, 34px); font-size: 13px; }
 .attendance-toolbar .ev-select, .filters .ev-select { width: 100%; }
 
-/* An open list stays above the cards below it (the cards are animated layers of their own). */
-.filters { position: relative; z-index: 40; }
-.filters:has(.ev-select.is-open), .control:has(.ev-select.is-open), .people-filters:has(.ev-select.is-open), .section-head:has(.ev-select.is-open) { position: relative; z-index: 80; }
-.ev-select.is-open { z-index: 81; }
 
 /* ---- Loading animation (ui/loading.tsx) ---- */
 .ev-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 34px 16px; min-height: 160px; color: var(--text-3); animation: ev-fade-in .4s ease both; }

@@ -151,7 +151,10 @@ export function ClassSetup({ schoolId, language, onChanged }: { schoolId: string
                   {row.teachLanguage ? <span className="tag blue">{row.teachLanguage === 'uz' ? 'UZ' : 'RU'}</span> : <span className="tag gold">{t(language, 'til?', 'язык?', 'language?')}</span>}
                 </span>
                 <span className="cw-card-line"><GraduationCap size={14} /> {teacherName(row.homeroomTeacherId) || <i>{t(language, 'Sinf rahbari yo‘q', 'Нет кл. руководителя', 'No class teacher')}</i>}</span>
-                <span className="cw-card-line"><Users size={14} /> {t(language, `${row.pupils} o‘quvchi`, `Учеников: ${row.pupils}`, `${row.pupils} pupils`)} · <BookOpen size={14} /> {t(language, `${row.subjects.length} fan`, `Предметов: ${row.subjects.length}`, `${row.subjects.length} subjects`)}</span>
+                <span className="cw-card-line">
+                  <span><Users size={14} /> {t(language, `${row.pupils} o‘quvchi`, `Учеников: ${row.pupils}`, `${row.pupils} pupils`)}</span>
+                  <span><BookOpen size={14} /> {t(language, `${row.subjects.length} fan`, `Предметов: ${row.subjects.length}`, `${row.subjects.length} subjects`)}</span>
+                </span>
                 <span className={`cw-card-next ${done ? 'ok' : ''}`}>
                   {done ? <><Check size={14} /> {t(language, 'Tayyor', 'Готово', 'Ready')}</> : <>{t(language, 'Keyingi qadam', 'Следующий шаг', 'Next step')}: {stepTitle(language, at)}</>}
                   <ChevronRight size={15} />
