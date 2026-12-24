@@ -55259,7 +55259,8 @@ function readOutline(raw, bookId, pages) {
     topics.push({
       key: `${prefix}-${topics.length + 1}`,
       n: topics.length + 1,
-      code: text2(item.code, 12) || String(topics.length + 1),
+      // The site writes the «§» sign itself: a code that already has it would show it twice.
+      code: text2(item.code, 12).replace(/^[§\s]+/, "") || String(topics.length + 1),
       title,
       chapter: text2(item.chapter, 160),
       page: Number.isFinite(page) && page >= 1 && (!pages || page <= pages) ? page : 0,

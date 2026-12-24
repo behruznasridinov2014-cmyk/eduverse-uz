@@ -66,7 +66,7 @@ export function ParentCabinet({ language }: { language: Language }) {
         </div>
       </div>
       <div className="kpi-grid">
-        <Kpi icon={GraduationCap} label={t(language, 'O‘rtacha baho', 'Средняя оценка', 'Average grade')} value={child.average !== null ? child.average.toFixed(1) : '—'} />
+        <Kpi icon={GraduationCap} label={t(language, 'Uy vazifasi o‘rtachasi', 'Средняя за домашку', 'Homework average')} value={child.average !== null ? child.average.toFixed(1) : '—'} />
         <Kpi icon={CalendarCheck2} label={t(language, 'Davomat', 'Посещаемость', 'Attendance')} value={child.attendancePercent !== null ? `${child.attendancePercent}%` : '—'} />
       </div>
     </section>
@@ -117,7 +117,7 @@ export function DirectorDashboard({ schoolId, language }: { schoolId: string; la
         <Kpi icon={GraduationCap} label={t(language, 'O‘qituvchilar', 'Учителя', 'Teachers')} value={String(data.teachers)} />
         <Kpi icon={School} label={t(language, 'Sinflar', 'Классы', 'Classes')} value={String(data.classes)} />
         <Kpi icon={CalendarCheck2} label={t(language, 'Davomat, 30 kun', 'Посещаемость, 30 дней', 'Attendance, 30 days')} value={data.attendancePercent !== null ? `${data.attendancePercent}%` : '—'} warn={data.attendancePercent !== null && data.attendancePercent < 85} />
-        <Kpi icon={NotebookPen} label={t(language, 'O‘rtacha baho', 'Средняя оценка', 'Average grade')} value={data.average !== null ? data.average.toFixed(1) : '—'} />
+        <Kpi icon={NotebookPen} label={t(language, 'Uy vazifasi o‘rtachasi', 'Средняя за домашку', 'Homework average')} value={data.average !== null ? data.average.toFixed(1) : '—'} />
         <Kpi icon={Video} label={t(language, 'Onlayn darslar, 30 kun', 'Онлайн-уроков, 30 дней', 'Online lessons, 30 days')} value={String(data.lessons30d)} />
       </div>
       {data.absentToday > 0 && (

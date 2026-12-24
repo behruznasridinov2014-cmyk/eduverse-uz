@@ -247,7 +247,7 @@ function StepPerson({ schoolId, language, role, existing, single = false, onCrea
             {tried && !name.trim() && <small className="field-error">{t(language, 'F.I.Sh. yozing', 'Впишите ФИО', 'Enter the name')}</small>}
           </label>
           <label className="cw-field">
-            <span className="cw-label"><Phone size={13} /> {t(language, 'Telefon', 'Телефон', 'Phone')}</span>
+            <span className="cw-label">{t(language, 'Telefon', 'Телефон', 'Phone')}</span>
             <input className="input" type="tel" inputMode="tel" value={phone} maxLength={24} onChange={(event) => setPhone(event.target.value.replace(/[^\d+ ()-]/g, ''))} placeholder="+998 90 123 45 67" />
           </label>
           <button type="submit" className="btn primary" disabled={busy}><UserPlus size={15} /> {busy ? '…' : t(language, `${who}ni qo‘shish`, `Добавить: ${who.toLowerCase()}`, `Add ${who.toLowerCase()}`)}</button>

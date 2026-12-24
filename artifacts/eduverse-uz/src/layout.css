@@ -81,7 +81,8 @@
 .home-guide-head p{margin:4px 0 0;color:var(--text-2);font-size:14px;line-height:1.4}
 .home-guide-close{border:0;background:transparent;color:var(--text-3);width:32px;height:32px;border-radius:999px;display:grid;place-items:center;cursor:pointer}
 .home-guide-close:hover{background:var(--surface-2);color:var(--text)}
-.home-guide-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.home-guide-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.home-guide-steps>li{flex:1 1 220px;min-width:0}
 .home-guide-steps button{width:100%;height:100%;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,background .2s}
 .home-guide-steps button:hover{border-color:var(--ev-primary-line,var(--ev-primary))}
 .home-guide-num{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--ev-primary);color:#fff}
@@ -91,7 +92,7 @@
 .home-guide-text b{font-size:15px}
 .home-guide-text small{color:var(--text-2);font-size:13px;line-height:1.35}
 .home-guide-go{color:var(--text-3)}
-@media (max-width:760px){.home-guide-steps{grid-template-columns:1fr}.content .home-guide{padding:14px}}
+@media (max-width:760px){.home-guide-steps>li{flex-basis:100%}.content .home-guide{padding:14px}}
 
 /* Medium spacing everywhere (owner, 1 Dec): one gap between blocks, not too tight and not too loose. */
 .content .page-stack, .content .cabinet-pane { gap: 16px; }
@@ -115,11 +116,11 @@
 .school-book-file{display:grid;gap:4px;font-size:14px}
 .school-book-file>span{color:var(--text-2)}
 .school-book-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-.school-book-card{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.school-book-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:10px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
 .school-book-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ev-primary-soft);color:var(--ev-primary)}
 .school-book-text{display:grid;gap:3px;min-width:0}
 .school-book-text b{overflow-wrap:anywhere}
-.school-book-actions{display:flex;gap:6px}
+.school-book-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .school-book-reader{display:grid;gap:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
 .school-book-reader-head b{display:flex;align-items:center;gap:8px}
 .school-book-loading{display:grid;justify-items:center;gap:8px;padding:20px}

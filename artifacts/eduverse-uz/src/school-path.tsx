@@ -76,7 +76,7 @@ export function SchoolSetupPath({ schoolId, language, onOpen, hideWhenDone = fal
               <span className="home-guide-num">{step.done ? <Check size={14} /> : n + 1}</span>
               <span className="home-guide-text">
                 <small className="school-path-who">{step.who}</small>
-                <b>{step.title}{step.count !== undefined && <span className="school-path-count"> · {step.count}</span>}</b>
+                <b>{step.title}{step.count !== undefined && <span className="school-path-count">{"\u00a0·\u00a0"}{step.count}</span>}</b>
                 <small>{step.hint}</small>
               </span>
               {!readOnly && step.target && <ArrowRight size={16} className="home-guide-go" />}

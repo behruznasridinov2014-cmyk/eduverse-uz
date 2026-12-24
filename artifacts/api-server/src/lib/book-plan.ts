@@ -89,7 +89,8 @@ export function readOutline(raw: unknown, bookId: string, pages: number): PlanTo
     const hours = Math.round(Number(item.hours));
     topics.push({
       key: `${prefix}-${topics.length + 1}`, n: topics.length + 1,
-      code: text(item.code, 12) || String(topics.length + 1), title, chapter: text(item.chapter, 160),
+      // The site writes the «§» sign itself: a code that already has it would show it twice.
+      code: text(item.code, 12).replace(/^[§\s]+/, "") || String(topics.length + 1), title, chapter: text(item.chapter, 160),
       page: Number.isFinite(page) && page >= 1 && (!pages || page <= pages) ? page : 0,
       hours: Number.isFinite(hours) && hours >= 1 && hours <= 6 ? hours : 1,
       quarter: 1, week: 1, ready: false,
