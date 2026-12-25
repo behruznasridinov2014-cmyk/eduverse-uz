@@ -43870,12 +43870,13 @@ __export(notify_exports, {
   notifyFamily: () => notifyFamily,
   notifyUsers: () => notifyUsers,
   parentsOf: () => parentsOf,
+  subjectPlain: () => subjectPlain,
   subjectText: () => subjectText,
   tl: () => tl
 });
-function subjectText(lang, value) {
-  const found = SUBJECTS.find(([names]) => names.includes(value.trim().toLowerCase()));
-  return found ? tl(lang, ...found[1]) : escapeHtml(value);
+function subjectPlain(lang, value) {
+  const found = SUBJECT_BY_NAME.get(value.trim().toLowerCase());
+  return found ? tl(lang, found[0], found[1], found[2]) : value;
 }
 async function notifyUsers(userIds, notice) {
   if (!telegramBotConfigured() || userIds.length === 0) return 0;
@@ -43913,7 +43914,7 @@ async function notifyFamily(studentId, notice, includeStudent = false) {
     logger.error({ err: error }, "family notification failed");
   }
 }
-var tl, SUBJECTS, dateText, escapeHtml;
+var tl, SUBJECTS, SUBJECT_BY_NAME, subjectText, dateText, escapeHtml;
 var init_notify = __esm({
   "src/lib/notify.ts"() {
     "use strict";
@@ -43924,11 +43925,24 @@ var init_notify = __esm({
     init_inbox();
     tl = (lang, uz, ru, en) => lang === "ru" ? ru : lang === "en" ? en : uz;
     SUBJECTS = [
-      [["physics", "\u0444\u0438\u0437\u0438\u043A\u0430", "fizika"], ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"]],
-      [["chemistry", "\u0445\u0438\u043C\u0438\u044F", "kimyo"], ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"]],
-      [["biology", "\u0431\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "biologiya"], ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"]],
-      [["math", "mathematics", "\u043C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "matematika"], ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths"]]
+      ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"],
+      ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"],
+      ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"],
+      ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths", "math"],
+      ["Algebra", "\u0410\u043B\u0433\u0435\u0431\u0440\u0430", "Algebra"],
+      ["Geometriya", "\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F", "Geometry"],
+      ["Informatika", "\u0418\u043D\u0444\u043E\u0440\u043C\u0430\u0442\u0438\u043A\u0430", "Computer science", "informatics"],
+      ["Geografiya", "\u0413\u0435\u043E\u0433\u0440\u0430\u0444\u0438\u044F", "Geography"],
+      ["Tarix", "\u0418\u0441\u0442\u043E\u0440\u0438\u044F", "History"],
+      ["Ingliz tili", "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "English", "english language"],
+      ["Ona tili", "\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A", "Native language"],
+      ["O\u2018zbek tili", "\u0423\u0437\u0431\u0435\u043A\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "Uzbek language", "uzbek"],
+      ["Rus tili", "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "Russian language", "russian"],
+      ["Adabiyot", "\u041B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430", "Literature"],
+      ["Jismoniy tarbiya", "\u0424\u0438\u0437\u043A\u0443\u043B\u044C\u0442\u0443\u0440\u0430", "Physical education"]
     ];
+    SUBJECT_BY_NAME = new Map(SUBJECTS.flatMap((item) => item.filter(Boolean).map((name) => [name.toLowerCase(), item])));
+    subjectText = (lang, value) => escapeHtml(subjectPlain(lang, value));
     dateText = (iso) => iso.slice(0, 10).split("-").reverse().join(".");
     escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
@@ -57216,16 +57230,7 @@ var timetable_default = router8;
 // src/lib/bot-commands.ts
 var SITE = "https://eduverse-uz1.vercel.app";
 var T = (lang, uz, ru, en) => lang === "ru" ? ru : lang === "en" ? en : uz;
-var SUBJECT = {
-  physics: ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"],
-  chemistry: ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"],
-  biology: ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"],
-  math: ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths"]
-};
-var subjectName = (L, value) => {
-  const names = SUBJECT[value];
-  return names ? T(L, ...names) : value;
-};
+var subjectName = (L, value) => subjectPlain(L, value);
 function langFromTelegram(code) {
   const value = typeof code === "string" ? code.toLowerCase() : "";
   return value.startsWith("uz") ? "uz" : value.startsWith("en") ? "en" : "ru";
@@ -57296,7 +57301,7 @@ async function homework(person, L) {
       const sent = mine.find((row) => row.assignmentId === task.id);
       const state = sent ? sent.score !== null ? `\u2705 ${T(L, "baho", "\u043E\u0446\u0435\u043D\u043A\u0430", "mark")} ${gradeOf(sent.score)}/10` : `\u{1F4E4} ${T(L, "tekshiruvda", "\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0435", "in review")}` : `\u23F3 ${T(L, "topshirilmagan", "\u043D\u0435 \u0441\u0434\u0430\u043D\u043E", "not handed in")}`;
       const first = task.description.split("\n")[0].slice(0, 90);
-      out.push(`\u2022 <b>${escapeHtml(task.subject)}</b>: ${escapeHtml(first)} \u2014 ${state}`);
+      out.push(`\u2022 <b>${escapeHtml(subjectName(L, task.subject))}</b>: ${escapeHtml(first)} \u2014 ${state}`);
     }
   }
   return out.join("\n") || T(L, "Vazifa yo\u2018q.", "\u0417\u0430\u0434\u0430\u043D\u0438\u0439 \u043D\u0435\u0442.", "No homework.");

@@ -513,7 +513,7 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
           <label className="cw-field">
             <span className="cw-label">{t(language, 'Har bir o‘quvchi — yangi qatorda. Vergul bilan: ota-ona telefoni va F.I.Sh.', 'Каждый ученик — с новой строки. Через запятую: телефон и ФИО родителя.', 'One pupil per line. After a comma: parent phone and name.')}</span>
             <textarea className="import-area" rows={6} value={text} onChange={(event) => { setText(event.target.value); setFileName(''); }} spellCheck={false}
-              placeholder={'Каримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n…'} />
+              placeholder={t(language, 'Karimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n…', 'Каримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n…', 'Karimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n…')} />
           </label>
           {text.trim() && (
             <div className="import-summary">

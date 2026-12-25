@@ -29,7 +29,7 @@ const DAYS: Array<[string, string, string]> = [
   ['Payshanba', 'Четверг', 'Thursday'], ['Juma', 'Пятница', 'Friday'], ['Shanba', 'Суббота', 'Saturday'],
 ];
 /** Textbook subjects first (they open topics and 3D), then the other school subjects. */
-const SUBJECT_CHOICES = ['math', 'physics', 'chemistry', 'biology', 'Узбекский язык', 'Русский язык', 'Английский язык', 'История', 'География', 'Информатика', 'Литература', 'Физкультура'];
+const SUBJECT_CHOICES = ['math', 'physics', 'chemistry', 'biology', 'Алгебра', 'Геометрия', 'Родной язык', 'Узбекский язык', 'Русский язык', 'Английский язык', 'История', 'География', 'Информатика', 'Литература', 'Физкультура'];
 
 /** Cyrillic and Latin spellings of a name compare equal ("Ахмедов" = "Ahmedov" = "Axmedov"). */
 const CYR: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h' };

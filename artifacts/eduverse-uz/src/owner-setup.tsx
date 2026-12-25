@@ -243,7 +243,7 @@ function StepPerson({ schoolId, language, role, existing, single = false, onCrea
         <form className="owner-person-form" onSubmit={(event) => void submit(event)} noValidate>
           <label className={`cw-field ${tried && !name.trim() ? 'is-missing' : ''}`}>
             <span className="cw-label">{t(language, 'F.I.Sh.', 'Фамилия Имя Отчество', 'Full name')}</span>
-            <input className="input" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder={isDirector ? 'Рахимова Нигора Алишеровна' : 'Каримов Акмал Тохирович'} autoFocus />
+            <input className="input" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder={isDirector ? t(language, 'Rahimova Nigora Alisherovna', 'Рахимова Нигора Алишеровна', 'Rahimova Nigora Alisherovna') : t(language, 'Karimov Akmal Tohirovich', 'Каримов Акмал Тохирович', 'Karimov Akmal Tohirovich')} autoFocus />
             {tried && !name.trim() && <small className="field-error">{t(language, 'F.I.Sh. yozing', 'Впишите ФИО', 'Enter the name')}</small>}
           </label>
           <label className="cw-field">

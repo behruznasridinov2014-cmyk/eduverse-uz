@@ -19,6 +19,8 @@ import { ClassPupilsModal, PupilModal } from './school-panels';
  * EDUVERSE as one school system: the director's analytics, the teacher's day,
  * parent ↔ teacher messages, the parent's weekly report, tuition payments and timetable changes.
  */
+/** «8-A · Физика · Химия» from the server → subject names in the reader's language. */
+const subjLine = (text: string, language: Language) => text.split(' · ').map((part) => lessonSubjectName(part, language)).join(' · ');
 const subj = (subject: string, language: Language) => (subject ? lessonSubjectName(subject, language) : '');
 import { MediaRecorderBar, ReadTicks, VideoNote, VoiceBubble, rememberMedia, type MediaKind } from './chat-media';
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
@@ -467,7 +469,7 @@ export function MessagesPage({ user, language }: { user: User; language: Languag
                   <span className="eco-avatar">{item.otherName.slice(0, 1).toUpperCase()}</span>
                   <span className="eco-thread-text">
                     <b>{item.otherName}</b>
-                    <small>{isParent ? `${item.studentName} · ${item.subtitle}` : `${t(language, 'O‘quvchi', 'Ученик', 'Pupil')}: ${item.studentName} · ${item.subtitle}`}</small>
+                    <small>{isParent ? `${item.studentName} · ${subjLine(item.subtitle, language)}` : `${t(language, 'O‘quvchi', 'Ученик', 'Pupil')}: ${item.studentName} · ${subjLine(item.subtitle, language)}`}</small>
                     {item.last && <small className="muted eco-last">{item.last.mine && <ReadTicks read={Boolean(item.last.read)} language={language} />}{item.last.kind === 'voice' ? `🎤 ${t(language, 'Ovozli xabar', 'Голосовое сообщение', 'Voice message')}` : item.last.kind === 'video' ? `📹 ${t(language, 'Videoxabar', 'Видеосообщение', 'Video message')}` : item.last.body}</small>}
                   </span>
                   {item.unread > 0 && <span className="eco-unread">{item.unread}</span>}
@@ -530,7 +532,7 @@ function Conversation({ thread, language, onBack, onSent }: { thread: Thread; la
       <header className="eco-conv-head">
         <button type="button" className="btn small eco-back" onClick={onBack} aria-label={t(language, 'Orqaga', 'Назад', 'Back')}><X size={14} /></button>
         <span className="eco-avatar">{thread.otherName.slice(0, 1).toUpperCase()}</span>
-        <div><b>{thread.otherName}</b><small className="muted">{thread.studentName} · {thread.subtitle}</small></div>
+        <div><b>{thread.otherName}</b><small className="muted">{thread.studentName} · {subjLine(thread.subtitle, language)}</small></div>
       </header>
       <div className="eco-messages" aria-live="polite">
         {error ? <ErrorNote error={error} language={language} /> : !data ? <LoadingBlock language={language} /> : data.messages.length === 0

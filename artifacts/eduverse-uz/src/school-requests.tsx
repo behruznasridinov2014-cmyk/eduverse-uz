@@ -514,7 +514,7 @@ export function EnrollRequestPanel({ schoolId, language, onSent }: { schoolId: s
           <label className="add-field">
             <small>{t(language, 'Har bir odam — yangi qatorda. «7-A» qatori keyingi ismlarni shu sinfga qo‘yadi. Ota-ona telefoni va F.I.Sh. vergul bilan.', 'Каждый — с новой строки. Строка «7-А» ставит имена ниже в этот класс. Телефон и ФИО родителя — через запятую.', 'One person per line. A «7-A» line puts the names below into that class. Parent phone and name after a comma.')}</small>
             <textarea className="import-area" rows={7} value={many} onChange={(event) => { setMany(event.target.value); setManyFile(''); }} spellCheck={false}
-              placeholder={'7-А\nКаримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n7-Б\n…'} />
+              placeholder={t(language, '7-A\nKarimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n7-B\n…', '7-А\nКаримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n7-Б\n…', '7-A\nKarimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n7-B\n…')} />
           </label>
           {many.trim() && (
             <div className="import-summary">
