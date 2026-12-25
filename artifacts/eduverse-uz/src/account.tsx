@@ -13,6 +13,7 @@ import { GoogleLinkPanel } from './google-auth';
 import { QrScannerButton } from './qr-scanner';
 import { GlassSwitch, GlassTabs, useSwipeTabs } from './glass-nav';
 import { friendlyError } from './errors';
+import { uzDate } from './school-data';
 import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
 import { useDismiss } from './ui/dismiss';
 import { LoadingBlock } from './ui/loading';
@@ -20,7 +21,7 @@ import { LoadingBlock } from './ui/loading';
 const tx = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
 const locale = (language: Language) => (language === 'English' ? 'en-GB' : 'ru-RU');
 const when = (value: string | null | undefined, language: Language) =>
-  value ? new Date(value).toLocaleString(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  value ? language === 'Uzbek' ? uzDate(new Date(value), true) : new Date(value).toLocaleString(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 function ago(value: string, language: Language) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
   if (minutes < 2) return tx(language, 'hozir', 'сейчас', 'now');
@@ -481,7 +482,7 @@ export function NotificationsBell({ userId, language, onOpen }: { userId: string
     return () => window.removeEventListener('eduverse:prefs-changed', loadPrefs);
   }, [userId]);
   const load = useCallback(() => {
-    void customFetch<{ items: Notice[]; unread: number }>('/api/me/notifications', { method: 'GET' }).then((r) => {
+    void customFetch<{ items: Notice[]; unread: number }>(`/api/me/notifications?lang=${tx(language, 'uz', 'ru', 'en')}`, { method: 'GET' }).then((r) => {
       setItems(r.items); setUnread(r.unread);
       const newest = r.items[0];
       if (newest && seen.current && newest.id !== seen.current && !newest.readAt && push.current && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
@@ -489,7 +490,7 @@ export function NotificationsBell({ userId, language, onOpen }: { userId: string
       }
       seen.current = newest?.id ?? '';
     }).catch(() => {});
-  }, []);
+  }, [language]);
   useEffect(() => {
     load();
     const timer = window.setInterval(load, 45000);

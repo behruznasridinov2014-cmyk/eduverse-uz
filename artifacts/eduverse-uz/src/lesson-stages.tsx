@@ -530,7 +530,7 @@ function videoEmbed(url: string): string | null {
 }
 function modelEmbed(url: string): string | null {
   const sketchfab = url.match(/sketchfab\.com\/(?:3d-models\/[^/?#]*-|models\/)([0-9a-f]{32})/i);
-  if (sketchfab) return `https://sketchfab.com/models/${sketchfab[1]}/embed?autostart=1&ui_infos=0&ui_watermark=0`;
+  if (sketchfab) return `https://sketchfab.com/models/${sketchfab[1]}/embed?autostart=1`;
   if (/^https:\/\/(phet\.colorado\.edu|www\.geogebra\.org|biodigital\.com|human\.biodigital\.com)\//.test(url)) return url;
   return null;
 }

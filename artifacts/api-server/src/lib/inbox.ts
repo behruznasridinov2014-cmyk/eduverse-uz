@@ -62,19 +62,35 @@ export async function usersWanting(userIds: string[], kind: NotifyKind): Promise
     .filter((row) => mergePrefs(row.prefs)[kind]).map((row) => row.id);
 }
 
+/** A text in the reader's language: the bell keeps all three and the site shows the one that is switched on. */
+export type NoticeText = string | ((lang: "uz" | "ru" | "en") => string);
+const LANG_BREAK = "\u001f";
+export const packText = (text: NoticeText, max: number) => typeof text === "string"
+  ? text.slice(0, max)
+  : (["uz", "ru", "en"] as const).map((lang) => text(lang).slice(0, max)).join(LANG_BREAK);
+/** The stored text in one language (older notices were kept in one language only). */
+export function noticeIn(stored: string, lang: string): string {
+  const parts = stored.split(LANG_BREAK);
+  return parts.length === 3 ? parts[lang === "uz" ? 0 : lang === "en" ? 2 : 1]! : stored;
+}
+
 /**
  * Put a notification in the bell of each user who wants this kind.
  * Never throws: a notification must not break the action that caused it.
  */
-export async function pushNotice(userIds: string[], kind: Exclude<NotifyKind, "telegram" | "push">, title: string, body = "", link?: string, options: { telegram?: boolean } = {}): Promise<void> {
+export async function pushNotice(userIds: string[], kind: Exclude<NotifyKind, "telegram" | "push">, title: NoticeText, body: NoticeText = "", link?: string, options: { telegram?: boolean } = {}): Promise<void> {
   try {
     const targets = await usersWanting(userIds, kind);
     if (targets.length === 0) return;
-    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: title.slice(0, 160), body: body.slice(0, 400), link: link ?? null })));
+    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: packText(title, 160), body: packText(body, 400), link: link ?? null })));
     // The same notice in Telegram, for those who connected the bot (callers that send their own Telegram text leave this off).
     if (options.telegram) {
       const { escapeHtml, notifyUsers } = await import("./notify");
-      await notifyUsers(targets, `🔔 <b>${escapeHtml(title)}</b>${body ? `\n${escapeHtml(body)}` : ""}`);
+      await notifyUsers(targets, (lang) => {
+        const head = typeof title === "string" ? title : title(lang);
+        const text = typeof body === "string" ? body : body(lang);
+        return `🔔 <b>${escapeHtml(head)}</b>${text ? `\n${escapeHtml(text)}` : ""}`;
+      });
     }
   } catch (error) {
     logger.error({ err: error }, "in-app notification failed");
@@ -89,7 +105,8 @@ export async function checkNewDevice(userId: string, sessionId: string, device: 
       .from(sessionsTable)
       .where(and(eq(sessionsTable.userId, userId), ne(sessionsTable.id, sessionId)));
     if (Number(earlier?.total ?? 0) > 0 && Number(earlier?.same ?? 0) === 0) {
-      await pushNotice([userId], "newDevice", `Новый вход: ${device ?? "неизвестное устройство"}`, "Если это были не вы, откройте Профиль → Безопасность и выйдите со всех устройств.", "/profile");
+      await pushNotice([userId], "newDevice", (lang) => lang === "ru" ? `Новый вход: ${device ?? "неизвестное устройство"}` : lang === "en" ? `New sign-in: ${device ?? "unknown device"}` : `Yangi kirish: ${device ?? "noma’lum qurilma"}`,
+        (lang) => lang === "ru" ? "Если это были не вы, откройте Профиль → Безопасность и выйдите со всех устройств." : lang === "en" ? "If it was not you, open Profile → Security and sign out everywhere." : "Bu siz bo‘lmasangiz, Profil → Xavfsizlik bo‘limida barcha qurilmalardan chiqing.", "/profile");
     }
   } catch (error) {
     logger.error({ err: error }, "new device check failed");

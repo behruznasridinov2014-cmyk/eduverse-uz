@@ -15735,23 +15735,187 @@ var require_type_is = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/utils.js
-var require_utils = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/utils.js"(exports, module) {
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js
+var require_read = __commonJS({
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js"(exports, module) {
     "use strict";
-    var bytes = require_bytes();
+    var createError = require_http_errors();
+    var getBody = require_raw_body();
+    var iconv = require_lib();
+    var onFinished = require_on_finished();
+    var zlib = __require("node:zlib");
+    var hasBody = require_type_is().hasBody;
     var contentType = require_dist();
-    var typeis = require_type_is();
-    module.exports = {
-      getCharset,
-      normalizeOptions,
-      passthrough
-    };
+    module.exports = read;
+    var hasZstandardSupport = "createZstdDecompress" in zlib;
+    function read(req, res, next, parse, debug, options) {
+      if (onFinished.isFinished(req)) {
+        debug("body already parsed");
+        next();
+        return;
+      }
+      if (!("body" in req)) {
+        req.body = void 0;
+      }
+      if (!hasBody(req)) {
+        debug("skip empty body");
+        next();
+        return;
+      }
+      debug("content-type %j", req.headers["content-type"]);
+      if (!options.shouldParse(req)) {
+        debug("skip parsing");
+        next();
+        return;
+      }
+      let encoding = null;
+      if (options?.skipCharset !== true) {
+        encoding = getCharset(req) || options.defaultCharset;
+        if (!!options?.isValidCharset && !options.isValidCharset(encoding)) {
+          debug("invalid charset");
+          next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+            charset: encoding,
+            type: "charset.unsupported"
+          }));
+          return;
+        }
+      }
+      let length;
+      let stream;
+      const verify = options.verify;
+      if (verify && encoding !== null && !iconv.encodingExists(encoding)) {
+        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+          charset: encoding.toLowerCase(),
+          type: "charset.unsupported"
+        }));
+      }
+      try {
+        const contentEncoding = (req.headers["content-encoding"] || "identity").toLowerCase();
+        debug('content-encoding "%s"', contentEncoding);
+        if (options.inflate === false && contentEncoding !== "identity") {
+          throw createError(415, "content encoding unsupported", {
+            encoding: contentEncoding,
+            type: "encoding.unsupported"
+          });
+        }
+        if (contentEncoding === "identity") {
+          length = req.headers["content-length"];
+          stream = req;
+        } else {
+          stream = createDecompressionStream(contentEncoding, debug);
+          req.pipe(stream);
+        }
+      } catch (err) {
+        return next(err);
+      }
+      const rawBodyOptions = {
+        length,
+        encoding: verify ? null : encoding,
+        limit: options.limit
+      };
+      debug("read body");
+      getBody(stream, rawBodyOptions, function(error, body) {
+        if (error) {
+          let _error;
+          if (error.type === "encoding.unsupported") {
+            _error = createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+              charset: encoding.toLowerCase(),
+              type: "charset.unsupported"
+            });
+          } else {
+            _error = createError(400, error);
+          }
+          if (stream !== req) {
+            req.unpipe();
+            stream.destroy();
+          }
+          dump(req, function onfinished() {
+            next(createError(400, _error));
+          });
+          return;
+        }
+        if (stream !== req) {
+          req.unpipe(stream);
+          stream.on("error", () => {
+          });
+          stream.destroy();
+          req.resume();
+        }
+        if (verify) {
+          try {
+            debug("verify body");
+            verify(req, res, body, encoding);
+          } catch (err) {
+            next(createError(403, err, {
+              body,
+              type: err.type || "entity.verify.failed"
+            }));
+            return;
+          }
+        }
+        let str4 = body;
+        try {
+          debug("parse body");
+          str4 = typeof body !== "string" && encoding !== null ? iconv.decode(body, encoding) : body;
+          req.body = parse(str4, encoding);
+        } catch (err) {
+          next(createError(400, err, {
+            body: str4,
+            type: err.type || "entity.parse.failed"
+          }));
+          return;
+        }
+        next();
+      });
+    }
+    function createDecompressionStream(encoding, debug) {
+      switch (encoding) {
+        case "deflate":
+          debug("inflate body");
+          return zlib.createInflate();
+        case "gzip":
+          debug("gunzip body");
+          return zlib.createGunzip();
+        case "br":
+          debug("brotli decompress body");
+          return zlib.createBrotliDecompress();
+        case "zstd":
+          if (hasZstandardSupport) {
+            debug("zstd decompress body");
+            return zlib.createZstdDecompress();
+          }
+      }
+      throw createError(415, 'unsupported content encoding "' + encoding + '"', {
+        encoding,
+        type: "encoding.unsupported"
+      });
+    }
+    function dump(req, callback) {
+      if (onFinished.isFinished(req)) {
+        callback(null);
+      } else {
+        onFinished(req, callback);
+        req.resume();
+      }
+    }
     function getCharset(req) {
       const header = req.headers["content-type"];
       if (!header) return void 0;
       return contentType.parse(header).parameters.charset?.toLowerCase();
     }
+  }
+});
+
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/utils.js
+var require_utils = __commonJS({
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/utils.js"(exports, module) {
+    "use strict";
+    var bytes = require_bytes();
+    var typeis = require_type_is();
+    module.exports = {
+      normalizeOptions,
+      passthrough
+    };
     function typeChecker(type) {
       return function checkType(req) {
         return Boolean(typeis(req, type));
@@ -15787,173 +15951,15 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/read.js
-var require_read = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/read.js"(exports, module) {
-    "use strict";
-    var createError = require_http_errors();
-    var getBody = require_raw_body();
-    var iconv = require_lib();
-    var onFinished = require_on_finished();
-    var zlib = __require("node:zlib");
-    var hasBody = require_type_is().hasBody;
-    var { getCharset } = require_utils();
-    module.exports = read;
-    function read(req, res, next, parse, debug, options) {
-      if (onFinished.isFinished(req)) {
-        debug("body already parsed");
-        next();
-        return;
-      }
-      if (!("body" in req)) {
-        req.body = void 0;
-      }
-      if (!hasBody(req)) {
-        debug("skip empty body");
-        next();
-        return;
-      }
-      debug("content-type %j", req.headers["content-type"]);
-      if (!options.shouldParse(req)) {
-        debug("skip parsing");
-        next();
-        return;
-      }
-      let encoding = null;
-      if (options?.skipCharset !== true) {
-        encoding = getCharset(req) || options.defaultCharset;
-        if (!!options?.isValidCharset && !options.isValidCharset(encoding)) {
-          debug("invalid charset");
-          next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-            charset: encoding,
-            type: "charset.unsupported"
-          }));
-          return;
-        }
-      }
-      let length;
-      const opts = options;
-      let stream;
-      const verify = opts.verify;
-      try {
-        stream = contentstream(req, debug, opts.inflate);
-        length = stream.length;
-        stream.length = void 0;
-      } catch (err) {
-        return next(err);
-      }
-      opts.length = length;
-      opts.encoding = verify ? null : encoding;
-      if (opts.encoding === null && encoding !== null && !iconv.encodingExists(encoding)) {
-        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-          charset: encoding.toLowerCase(),
-          type: "charset.unsupported"
-        }));
-      }
-      debug("read body");
-      getBody(stream, opts, function(error, body) {
-        if (error) {
-          let _error;
-          if (error.type === "encoding.unsupported") {
-            _error = createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-              charset: encoding.toLowerCase(),
-              type: "charset.unsupported"
-            });
-          } else {
-            _error = createError(400, error);
-          }
-          if (stream !== req) {
-            req.unpipe();
-            stream.destroy();
-          }
-          dump(req, function onfinished() {
-            next(createError(400, _error));
-          });
-          return;
-        }
-        if (verify) {
-          try {
-            debug("verify body");
-            verify(req, res, body, encoding);
-          } catch (err) {
-            next(createError(403, err, {
-              body,
-              type: err.type || "entity.verify.failed"
-            }));
-            return;
-          }
-        }
-        let str4 = body;
-        try {
-          debug("parse body");
-          str4 = typeof body !== "string" && encoding !== null ? iconv.decode(body, encoding) : body;
-          req.body = parse(str4, encoding);
-        } catch (err) {
-          next(createError(400, err, {
-            body: str4,
-            type: err.type || "entity.parse.failed"
-          }));
-          return;
-        }
-        next();
-      });
-    }
-    function contentstream(req, debug, inflate) {
-      const encoding = (req.headers["content-encoding"] || "identity").toLowerCase();
-      const length = req.headers["content-length"];
-      debug('content-encoding "%s"', encoding);
-      if (inflate === false && encoding !== "identity") {
-        throw createError(415, "content encoding unsupported", {
-          encoding,
-          type: "encoding.unsupported"
-        });
-      }
-      if (encoding === "identity") {
-        req.length = length;
-        return req;
-      }
-      const stream = createDecompressionStream(encoding, debug);
-      req.pipe(stream);
-      return stream;
-    }
-    function createDecompressionStream(encoding, debug) {
-      switch (encoding) {
-        case "deflate":
-          debug("inflate body");
-          return zlib.createInflate();
-        case "gzip":
-          debug("gunzip body");
-          return zlib.createGunzip();
-        case "br":
-          debug("brotli decompress body");
-          return zlib.createBrotliDecompress();
-        default:
-          throw createError(415, 'unsupported content encoding "' + encoding + '"', {
-            encoding,
-            type: "encoding.unsupported"
-          });
-      }
-    }
-    function dump(req, callback) {
-      if (onFinished.isFinished(req)) {
-        callback(null);
-      } else {
-        onFinished(req, callback);
-        req.resume();
-      }
-    }
-  }
-});
-
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/json.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js
 var require_json = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/json.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:json");
     var read = require_read();
     var { normalizeOptions } = require_utils();
     module.exports = json2;
-    var FIRST_CHAR_REGEXP = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d])/;
+    var FIRST_NON_WHITESPACE_REGEXP = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d]|$)/;
     var JSON_SYNTAX_CHAR = "#";
     var JSON_SYNTAX_REGEXP = /#+/g;
     function json2(options) {
@@ -15976,10 +15982,12 @@ var require_json = __commonJS({
           if (body.length === 0) {
             return {};
           }
-          const first = firstchar(body);
-          if (first !== "{" && first !== "[") {
-            debug("strict violation");
-            throw createStrictSyntaxError(body, first);
+          if (body[0] !== "{" && body[0] !== "[") {
+            const first = firstNonWhitespaceChar(body);
+            if (first !== "{" && first !== "[") {
+              debug("strict violation");
+              throw createStrictSyntaxError(body, first);
+            }
           }
           try {
             debug("parse json");
@@ -16025,9 +16033,9 @@ var require_json = __commonJS({
         });
       }
     }
-    function firstchar(str4) {
-      const match = FIRST_CHAR_REGEXP.exec(str4);
-      return match ? match[1] : void 0;
+    function firstNonWhitespaceChar(str4) {
+      const match = FIRST_NON_WHITESPACE_REGEXP.exec(str4);
+      return match && match[1] ? match[1] : void 0;
     }
     function normalizeJsonSyntaxError(error, obj) {
       const keys = Object.getOwnPropertyNames(error);
@@ -16044,9 +16052,9 @@ var require_json = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/raw.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/raw.js
 var require_raw = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/raw.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/raw.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:raw");
     var read = require_read();
@@ -16066,9 +16074,9 @@ var require_raw = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/text.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/text.js
 var require_text = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/text.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/text.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:text");
     var read = require_read();
@@ -17709,15 +17717,16 @@ var require_side_channel = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/formats.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/formats.js
 var require_formats = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/formats.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/formats.js"(exports, module) {
     "use strict";
     var replace = String.prototype.replace;
     var percentTwenties = /%20/g;
     var Format = {
       RFC1738: "RFC1738",
-      RFC3986: "RFC3986"
+      RFC3986: "RFC3986",
+      WHATWG: "WHATWG"
     };
     module.exports = {
       "default": Format.RFC3986,
@@ -17727,23 +17736,28 @@ var require_formats = __commonJS({
         },
         RFC3986: function(value) {
           return String(value);
+        },
+        WHATWG: function(value) {
+          return replace.call(value, percentTwenties, "+");
         }
       },
       RFC1738: Format.RFC1738,
-      RFC3986: Format.RFC3986
+      RFC3986: Format.RFC3986,
+      WHATWG: Format.WHATWG
     };
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/utils.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/utils.js
 var require_utils2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/utils.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/utils.js"(exports, module) {
     "use strict";
     var formats = require_formats();
     var getSideChannel = require_side_channel();
     var defineProperty = require_es_define_property();
     var has = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
+    var objectToString = Object.prototype.toString;
     var overflowChannel = getSideChannel();
     var markOverflow = function markOverflow2(obj, maxIndex) {
       overflowChannel.set(obj, maxIndex);
@@ -17758,6 +17772,25 @@ var require_utils2 = __commonJS({
     var setMaxIndex = function setMaxIndex2(obj, maxIndex) {
       overflowChannel.set(obj, maxIndex);
     };
+    var conflictChannel = getSideChannel();
+    var markConflict = function markConflict2(obj, maxIndex) {
+      conflictChannel.set(obj, maxIndex);
+      return obj;
+    };
+    var isConflict = function isConflict2(obj) {
+      return conflictChannel.has(obj);
+    };
+    var getConflictIndex = function getConflictIndex2(obj) {
+      return conflictChannel.get(obj);
+    };
+    var namedOverflowChannel = getSideChannel();
+    var markNamedOverflow = function markNamedOverflow2(obj) {
+      namedOverflowChannel.set(obj, true);
+    };
+    var isIndexKey = function isIndexKey2(key) {
+      var index2 = parseInt(key, 10);
+      return String(index2) === key && index2 >= 0;
+    };
     var hexTable = (function() {
       var array = [];
       for (var i = 0; i < 256; ++i) {
@@ -17765,15 +17798,27 @@ var require_utils2 = __commonJS({
       }
       return array;
     })();
+    var arrayIndices = function arrayIndices2(arr) {
+      var keys = Object.keys(arr);
+      var indices = [];
+      for (var i = 0; i < keys.length; ++i) {
+        var index2 = parseInt(keys[i], 10);
+        if (String(index2) === keys[i] && index2 >= 0 && index2 < arr.length) {
+          indices[indices.length] = index2;
+        }
+      }
+      return indices;
+    };
     var compactQueue = function compactQueue2(queue) {
       while (queue.length > 1) {
         var item = queue.pop();
         var obj = item.obj[item.prop];
         if (isArray(obj)) {
           var compacted = [];
-          for (var j = 0; j < obj.length; ++j) {
-            if (typeof obj[j] !== "undefined") {
-              compacted[compacted.length] = obj[j];
+          var indices = arrayIndices(obj);
+          for (var j = 0; j < indices.length; ++j) {
+            if (typeof obj[indices[j]] !== "undefined") {
+              compacted[compacted.length] = obj[indices[j]];
             }
           }
           item.obj[item.prop] = compacted;
@@ -17782,9 +17827,10 @@ var require_utils2 = __commonJS({
     };
     var arrayToObject = function arrayToObject2(source, options) {
       var obj = options && options.plainObjects ? { __proto__: null } : {};
-      for (var i = 0; i < source.length; ++i) {
-        if (typeof source[i] !== "undefined") {
-          obj[i] = source[i];
+      var indices = arrayIndices(source);
+      for (var i = 0; i < indices.length; ++i) {
+        if (typeof source[indices[i]] !== "undefined") {
+          obj[indices[i]] = source[indices[i]];
         }
       }
       return obj;
@@ -17801,64 +17847,168 @@ var require_utils2 = __commonJS({
         obj[key] = value;
       }
     };
-    var merge = function merge2(target, source, options) {
-      if (!source) {
+    var maxNumericIndex = function maxNumericIndex2(obj, min) {
+      var max2 = min;
+      var keys = Object.keys(obj);
+      for (var i = 0; i < keys.length; ++i) {
+        var num3 = parseInt(keys[i], 10);
+        if (String(num3) === keys[i] && num3 > max2) {
+          max2 = num3;
+        }
+      }
+      return max2;
+    };
+    var countElements = function countElements2(arr) {
+      var count2 = 0;
+      for (var i = 0; i < arr.length; ++i) {
+        if (has.call(arr, i)) {
+          count2 += 1;
+        }
+      }
+      return count2;
+    };
+    var limitedPair = function limitedPair2(first, second, options) {
+      var pair = [first, second];
+      if (options && typeof options.arrayLimit === "number" && pair.length > options.arrayLimit) {
+        if (options.throwOnLimitExceeded) {
+          throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+        }
+        return markOverflow(arrayToObject(pair, options), 1);
+      }
+      return pair;
+    };
+    var isOpaqueObject = function isOpaqueObject2(value) {
+      return !!value && typeof value === "object" && !isArray(value) && objectToString.call(value) !== "[object Object]";
+    };
+    var mergeIntoOverflow = function mergeIntoOverflow2(merge2, target, source, options, merging) {
+      var keys = Object.keys(source);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        var item = source[key];
+        if (has.call(target, key)) {
+          var targetItem = target[key];
+          if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
+            setProperty(target, key, merge2(targetItem, item, options, merging));
+          } else {
+            var next = getMaxIndex(target) + 1;
+            target[next] = item;
+            setMaxIndex(target, next);
+          }
+        } else {
+          setProperty(target, key, item);
+          if (!isIndexKey(key)) {
+            markNamedOverflow(target);
+          } else if (parseInt(key, 10) > getMaxIndex(target)) {
+            setMaxIndex(target, parseInt(key, 10));
+          }
+        }
+      }
+      return target;
+    };
+    var arrayLikeOverflowTarget = function arrayLikeOverflowTarget2(target, source, options) {
+      if (!isArray(source)) {
+        if (!isOverflow(source) || isConflict(target)) {
+          return void 0;
+        }
+        if (isArray(target)) {
+          return markOverflow(arrayToObject(target, options), target.length - 1);
+        }
+      }
+      return isOverflow(target) && !namedOverflowChannel.has(target) ? target : void 0;
+    };
+    var mergeOnce = function mergeOnce2(merge2, target, source, options, merging) {
+      var inProgress = merging.get(target) || [];
+      for (var i = 0; i < inProgress.length; i++) {
+        if (inProgress[i] === source) {
+          return target;
+        }
+      }
+      inProgress[inProgress.length] = source;
+      merging.set(target, inProgress);
+      var merged = merge2(target, source, options, merging, true);
+      inProgress.length -= 1;
+      return merged;
+    };
+    var merge = function merge2(target, source, options, merging, entered) {
+      if (typeof source === "undefined") {
         return target;
       }
-      if (typeof source !== "object" && typeof source !== "function") {
+      if (source === null || typeof source !== "object" && typeof source !== "function" || isOpaqueObject(source)) {
         if (isArray(target)) {
           var nextIndex = target.length;
-          if (options && typeof options.arrayLimit === "number" && nextIndex >= options.arrayLimit) {
+          if (options && typeof options.arrayLimit === "number" && target.length >= options.arrayLimit && countElements(target) >= options.arrayLimit) {
             if (options.throwOnLimitExceeded) {
               throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
             }
             return markOverflow(arrayToObject(target.concat(source), options), nextIndex);
           }
           target[nextIndex] = source;
-        } else if (target && typeof target === "object") {
+        } else if (target && typeof target === "object" && !isOpaqueObject(target)) {
           if (isOverflow(target)) {
             var newIndex = getMaxIndex(target) + 1;
             target[newIndex] = source;
             setMaxIndex(target, newIndex);
+          } else if (options && options.strictMerge && isConflict(target)) {
+            var nextConflict = getConflictIndex(target) + 1;
+            if (options.throwOnLimitExceeded && typeof options.arrayLimit === "number" && nextConflict >= options.arrayLimit) {
+              throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+            }
+            target[nextConflict] = source;
+            markConflict(target, nextConflict);
           } else if (options && options.strictMerge) {
-            return [target, source];
-          } else if (options && (options.plainObjects || options.allowPrototypes) || !has.call(Object.prototype, source)) {
+            var conflict = limitedPair(target, source, options);
+            return isArray(conflict) ? markConflict(conflict, 1) : conflict;
+          } else if (isOpaqueObject(source)) {
+            return limitedPair(target, source, options);
+          } else if (source !== null && source !== "" && (options && (options.plainObjects || options.allowPrototypes) || !has.call(Object.prototype, source))) {
             target[source] = true;
           }
         } else {
-          return [target, source];
+          return limitedPair(target, source, options);
         }
         return target;
       }
-      if (!target || typeof target !== "object") {
+      if (!target || typeof target !== "object" || isOpaqueObject(target)) {
         if (isOverflow(source)) {
+          var shift = has.call(source, 0) ? 1 : 0;
           var sourceKeys = Object.keys(source);
           var result = options && options.plainObjects ? { __proto__: null, 0: target } : { 0: target };
           for (var m = 0; m < sourceKeys.length; m++) {
             var oldKey = parseInt(sourceKeys[m], 10);
-            result[oldKey + 1] = source[sourceKeys[m]];
+            result[oldKey + shift] = source[sourceKeys[m]];
           }
-          return markOverflow(result, getMaxIndex(source) + 1);
+          return markOverflow(result, getMaxIndex(source) + shift);
         }
         var combined = [target].concat(source);
-        if (options && typeof options.arrayLimit === "number" && combined.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && countElements(combined) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
           return markOverflow(arrayToObject(combined, options), combined.length - 1);
         }
+        if (options && options.strictMerge && !isArray(source)) {
+          markConflict(combined, combined.length - 1);
+        }
         return combined;
       }
-      var mergeTarget = target;
-      if (isArray(target) && !isArray(source)) {
-        mergeTarget = arrayToObject(target, options);
+      if (merging && !entered) {
+        return mergeOnce(merge2, target, source, options, merging);
+      }
+      var overflowTarget = arrayLikeOverflowTarget(target, source, options);
+      if (overflowTarget) {
+        return mergeIntoOverflow(merge2, overflowTarget, source, options, merging);
+      }
+      var mergeTarget = isArray(target) && !isArray(source) ? arrayToObject(target, options) : target;
+      if (mergeTarget !== target && isConflict(target)) {
+        markConflict(mergeTarget, target.length - 1);
       }
       if (isArray(target) && isArray(source)) {
-        source.forEach(function(item, i) {
+        Object.keys(source).forEach(function(i) {
+          var item = source[i];
           if (has.call(target, i)) {
             var targetItem = target[i];
             if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
-              target[i] = merge2(targetItem, item, options);
+              target[i] = merge2(targetItem, item, options, merging);
             } else {
               target[target.length] = item;
             }
@@ -17866,7 +18016,7 @@ var require_utils2 = __commonJS({
             target[i] = item;
           }
         });
-        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit && countElements(target) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
@@ -17877,17 +18027,23 @@ var require_utils2 = __commonJS({
       return Object.keys(source).reduce(function(acc, key) {
         var value = source[key];
         if (has.call(acc, key)) {
-          setProperty(acc, key, merge2(acc[key], value, options));
+          setProperty(acc, key, merge2(acc[key], value, options, merging));
         } else {
           setProperty(acc, key, value);
         }
         if (isOverflow(source) && !isOverflow(acc)) {
-          markOverflow(acc, getMaxIndex(source));
+          markOverflow(acc, maxNumericIndex(acc, getMaxIndex(source)));
         }
         if (isOverflow(acc)) {
-          var keyNum = parseInt(key, 10);
-          if (String(keyNum) === key && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
-            setMaxIndex(acc, keyNum);
+          markNamedOverflow(acc);
+          if (isIndexKey(key) && parseInt(key, 10) > getMaxIndex(acc)) {
+            setMaxIndex(acc, parseInt(key, 10));
+          }
+        }
+        if (isConflict(acc)) {
+          var conflictKey = parseInt(key, 10);
+          if (String(conflictKey) === key && conflictKey > getConflictIndex(acc)) {
+            markConflict(acc, conflictKey);
           }
         }
         return acc;
@@ -17900,6 +18056,9 @@ var require_utils2 = __commonJS({
       }, target);
     };
     var decode = function(str4, defaultDecoder, charset) {
+      if (typeof str4 === "string" && str4.indexOf("%") === -1) {
+        return str4.indexOf("+") === -1 ? str4 : str4.replace(/\+/g, " ");
+      }
       var strWithoutPlus = str4.replace(/\+/g, " ");
       if (charset === "iso-8859-1") {
         return strWithoutPlus.replace(/%[0-9a-f]{2}/gi, unescape);
@@ -17910,25 +18069,100 @@ var require_utils2 = __commonJS({
         return strWithoutPlus;
       }
     };
+    var hasToPrimitive = typeof Symbol === "function" && typeof Symbol.toPrimitive === "symbol";
+    var arrayJoin = Array.prototype.join;
+    var arrayToString = Array.prototype.toString;
+    var toCoercible = function toCoercible2(value, joining) {
+      if (typeof value === "symbol") {
+        return Symbol.prototype.toString.call(value);
+      }
+      if (!value || typeof value !== "object" && typeof value !== "function") {
+        return value;
+      }
+      if (hasToPrimitive && value[Symbol.toPrimitive] != null) {
+        return value;
+      }
+      if (isArray(value) && value.toString === arrayToString && value.join === arrayJoin) {
+        var ancestors = joining || getSideChannel();
+        if (ancestors.has(value)) {
+          return "";
+        }
+        ancestors.set(value, true);
+        var copy;
+        for (var i = 0; i < value.length; i += 1) {
+          var item = value[i];
+          var coerced = toCoercible2(item, ancestors);
+          if (!copy && coerced !== item) {
+            copy = [];
+            for (var j = 0; j < i; j += 1) {
+              copy[j] = value[j];
+            }
+          }
+          if (copy) {
+            copy[i] = coerced;
+          }
+        }
+        ancestors["delete"](value);
+        return copy || value;
+      }
+      if (typeof value.toString === "function") {
+        return value;
+      }
+      var valueOf = value.valueOf;
+      if (typeof valueOf === "function") {
+        var primitive = valueOf.call(value);
+        if (!primitive || typeof primitive !== "object" && typeof primitive !== "function") {
+          return String(primitive);
+        }
+      }
+      return objectToString.call(value);
+    };
     var limit = 1024;
+    var reservedChar = /[^\w.-]/;
+    var isUnreserved = function isUnreserved2(c) {
+      return c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c === 45 || c === 46 || c === 95;
+    };
     var encode = function encode2(str4, defaultEncoder, charset, kind, format) {
-      if (str4.length === 0) {
+      if (str4.length === 0 && (typeof str4 === "string" || isArray(str4))) {
         return str4;
       }
       var string = str4;
       if (typeof str4 === "symbol") {
         string = Symbol.prototype.toString.call(str4);
       } else if (typeof str4 !== "string") {
-        string = String(str4);
+        string = String(toCoercible(str4));
       }
       if (charset === "iso-8859-1") {
-        return escape(string).replace(/%u[0-9a-f]{4}/gi, function($0) {
-          return "%26%23" + parseInt($0.slice(2), 16) + "%3B";
-        });
+        return escape(string).replace(/%u(D[89AB][0-9A-F]{2})%u(D[C-F][0-9A-F]{2})|%u([0-9A-F]{4})/gi, function($0, high, low, unit) {
+          var codePoint;
+          if (high) {
+            codePoint = 65536 + (parseInt(high, 16) - 55296 << 10) + (parseInt(low, 16) - 56320);
+          } else {
+            codePoint = parseInt(unit, 16);
+            if (codePoint >= 55296 && codePoint <= 57343) {
+              codePoint = 65533;
+            }
+          }
+          return "%26%23" + codePoint + "%3B";
+        }).replace(/\+/g, "%2B");
       }
-      var out = "";
-      for (var j = 0; j < string.length; j += limit) {
-        var segment = string.length >= limit ? string.slice(j, j + limit) : string;
+      var start = 0;
+      if (string.length > 16) {
+        start = string.search(reservedChar);
+        if (start === -1) {
+          start = string.length;
+        }
+      } else {
+        while (start < string.length && isUnreserved(string.charCodeAt(start))) {
+          start += 1;
+        }
+      }
+      if (start === string.length) {
+        return string;
+      }
+      var out = string.slice(0, start);
+      for (var j = start; j < string.length; j += limit) {
+        var segment = string.slice(j, j + limit);
         if (j + limit < string.length) {
           var last = segment.charCodeAt(segment.length - 1);
           if (last >= 55296 && last <= 56319) {
@@ -17936,30 +18170,37 @@ var require_utils2 = __commonJS({
             j -= 1;
           }
         }
-        var arr = [];
+        var arr = string.length >= limit ? [] : null;
         for (var i = 0; i < segment.length; ++i) {
           var c = segment.charCodeAt(i);
-          if (c === 45 || c === 46 || c === 95 || c === 126 || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || format === formats.RFC1738 && (c === 40 || c === 41)) {
-            arr[arr.length] = segment.charAt(i);
-            continue;
+          var piece;
+          if (c === 45 || c === 46 || c === 95 || c === 126 && format !== formats.WHATWG || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || format === formats.RFC1738 && (c === 40 || c === 41) || format === formats.WHATWG && c === 42) {
+            piece = segment.charAt(i);
+          } else if (c < 128) {
+            piece = hexTable[c];
+          } else if (c < 2048) {
+            piece = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
+          } else if (c < 55296 || c >= 57344) {
+            piece = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+          } else {
+            var next = segment.charCodeAt(i + 1);
+            if (c <= 56319 && next >= 56320 && next <= 57343) {
+              i += 1;
+              c = 65536 + ((c & 1023) << 10 | next & 1023);
+              piece = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+            } else {
+              piece = "%EF%BF%BD";
+            }
           }
-          if (c < 128) {
-            arr[arr.length] = hexTable[c];
-            continue;
+          if (arr) {
+            arr[arr.length] = piece;
+          } else {
+            out += piece;
           }
-          if (c < 2048) {
-            arr[arr.length] = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
-            continue;
-          }
-          if (c < 55296 || c >= 57344) {
-            arr[arr.length] = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
-            continue;
-          }
-          i += 1;
-          c = 65536 + ((c & 1023) << 10 | segment.charCodeAt(i) & 1023);
-          arr[arr.length] = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
         }
-        out += arr.join("");
+        if (arr) {
+          out += arr.join("");
+        }
       }
       return out;
     };
@@ -17991,10 +18232,23 @@ var require_utils2 = __commonJS({
       }
       return !!(obj.constructor && typeof obj.constructor.isBuffer === "function" && obj.constructor.isBuffer(obj));
     };
+    var isPrimitive = function isPrimitive2(value) {
+      return value === null || typeof value !== "object" && typeof value !== "function";
+    };
+    var appendOverflow = function appendOverflow2(target, offset, source) {
+      var keys = Object.keys(source);
+      for (var i = 0; i < keys.length; ++i) {
+        target[offset + parseInt(keys[i], 10)] = source[keys[i]];
+      }
+      return markOverflow(target, offset + getMaxIndex(source));
+    };
     var combine = function combine2(a, b, arrayLimit, plainObjects, throwOnLimitExceeded) {
       if (isOverflow(a)) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+        }
+        if (isOverflow(b)) {
+          return appendOverflow(a, getMaxIndex(a) + 1, b);
         }
         var bValues = isArray(b) ? b : [b];
         var newIndex = getMaxIndex(a);
@@ -18005,7 +18259,11 @@ var require_utils2 = __commonJS({
         setMaxIndex(a, newIndex);
         return a;
       }
-      var result = [].concat(a, b);
+      if (isOverflow(b)) {
+        var head = [].concat(a);
+        return appendOverflow(arrayToObject(head, { plainObjects }), head.length, b);
+      }
+      var result = isPrimitive(a) && isPrimitive(b) ? [a, b] : [].concat(a, b);
       if (result.length > arrayLimit) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
@@ -18033,17 +18291,20 @@ var require_utils2 = __commonJS({
       encode,
       isBuffer,
       isOverflow,
+      isPrimitive,
       isRegExp,
       markOverflow,
       maybeMap,
-      merge
+      merge,
+      setProperty,
+      toCoercible
     };
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/stringify.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/stringify.js
 var require_stringify = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/stringify.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/stringify.js"(exports, module) {
     "use strict";
     var getSideChannel = require_side_channel();
     var utils = require_utils2();
@@ -18067,6 +18328,36 @@ var require_stringify = __commonJS({
       push.apply(arr, isArray(valueOrArray) ? valueOrArray : [valueOrArray]);
     };
     var toISO = Date.prototype.toISOString;
+    var arrayJoin = Array.prototype.join;
+    var arrayToString = Array.prototype.toString;
+    var serializeJoinedDates = function serializeJoinedDates2(value, serializeDate, ancestors) {
+      if (value instanceof Date) {
+        return serializeDate(value);
+      }
+      if (!isArray(value) || value.toString !== arrayToString || value.join !== arrayJoin) {
+        return value;
+      }
+      var joining = ancestors || getSideChannel();
+      if (joining.has(value)) {
+        return "";
+      }
+      joining.set(value, true);
+      var copy;
+      for (var i = 0; i < value.length; i += 1) {
+        var serialized = serializeJoinedDates2(value[i], serializeDate, joining);
+        if (!copy && serialized !== value[i]) {
+          copy = [];
+          for (var j = 0; j < i; j += 1) {
+            copy[j] = value[j];
+          }
+        }
+        if (copy) {
+          copy[i] = serialized;
+        }
+      }
+      joining["delete"](value);
+      return copy || value;
+    };
     var defaultFormat = formats["default"];
     var defaults2 = {
       addQueryPrefix: false,
@@ -18096,27 +18387,25 @@ var require_stringify = __commonJS({
     var isNonNullishPrimitive = function isNonNullishPrimitive2(v) {
       return typeof v === "string" || typeof v === "number" || typeof v === "boolean" || typeof v === "symbol" || typeof v === "bigint";
     };
-    var sentinel = {};
+    var cannotCycle = function cannotCycle2(value, filter) {
+      return typeof filter !== "function" && (!value || typeof value !== "object" && typeof value !== "function");
+    };
+    var encodeKeysOnly = function encodeKeysOnly2(encoder, encodedValue) {
+      return function(str4, defaultEncoder, charset, type, format) {
+        return type === "value" && str4 === encodedValue ? str4 : encoder(str4, defaultEncoder, charset, type, format);
+      };
+    };
     var stringify = function stringify2(object, prefix, generateArrayPrefix, commaRoundTrip, allowEmptyArrays, strictNullHandling, skipNulls, encodeDotInKeys, encoder, filter, sort, allowDots, serializeDate, format, formatter, encodeValuesOnly, charset, sideChannel, depth, currentDepth) {
       var obj = object;
       if (currentDepth > depth) {
         throw new RangeError("Input depth exceeded depth option of " + depth);
       }
-      var tmpSc = sideChannel;
+      var ancestor = cannotCycle(object, filter) ? void 0 : sideChannel.get(object);
       var step = 0;
-      var findFlag = false;
-      while ((tmpSc = tmpSc.get(sentinel)) !== void 0 && !findFlag) {
-        var pos = tmpSc.get(object);
-        step += 1;
-        if (typeof pos !== "undefined") {
-          if (pos === step) {
-            throw new RangeError("Cyclic object value");
-          } else {
-            findFlag = true;
-          }
-        }
-        if (typeof tmpSc.get(sentinel) === "undefined") {
-          step = 0;
+      if (ancestor && ancestor.depth > 0) {
+        step = currentDepth - ancestor.depth;
+        if (ancestor.step === step) {
+          throw new RangeError("Cyclic object value");
         }
       }
       obj = typeof filter === "function" ? filter(prefix, obj) : obj;
@@ -18124,10 +18413,7 @@ var require_stringify = __commonJS({
         obj = serializeDate(obj);
       } else if (generateArrayPrefix === "comma" && isArray(obj)) {
         obj = utils.maybeMap(obj, function(value2) {
-          if (value2 instanceof Date) {
-            return serializeDate(value2);
-          }
-          return value2;
+          return serializeJoinedDates(value2, serializeDate);
         });
       }
       if (obj === null) {
@@ -18149,34 +18435,32 @@ var require_stringify = __commonJS({
       }
       var objKeys;
       if (generateArrayPrefix === "comma" && isArray(obj)) {
-        if (encodeValuesOnly && encoder) {
+        if (encoder) {
           obj = utils.maybeMap(obj, function(v) {
-            return v == null ? v : encoder(v);
+            return v == null ? v : encoder(v, defaults2.encoder, charset, "value", format);
           });
         }
-        objKeys = [{ value: obj.length > 0 ? obj.join(",") || null : void 0 }];
+        objKeys = [{ value: obj.length > 0 ? obj.length === 1 && obj[0] == null ? null : utils.toCoercible(obj).join(",") : void 0 }];
       } else if (isArray(filter)) {
         objKeys = filter;
       } else {
         var keys = Object.keys(obj);
         objKeys = sort ? keys.sort(sort) : keys;
       }
-      var encodedPrefix = encodeDotInKeys ? String(prefix).replace(/\./g, "%2E") : String(prefix);
+      var encodedPrefix = String(prefix);
       var adjustedPrefix = commaRoundTrip && isArray(obj) && obj.length === 1 ? encodedPrefix + "[]" : encodedPrefix;
       if (allowEmptyArrays && isArray(obj) && obj.length === 0 && Object.keys(obj).length === 0) {
-        return adjustedPrefix + "[]";
+        return formatter(encoder && !encodeValuesOnly ? encoder(adjustedPrefix, defaults2.encoder, charset, "key", format) : adjustedPrefix) + "[]";
       }
+      sideChannel.set(object, { depth: currentDepth, step });
       for (var j = 0; j < objKeys.length; ++j) {
         var key = objKeys[j];
         var value = typeof key === "object" && key && typeof key.value !== "undefined" ? key.value : obj[key];
-        if (skipNulls && value === null) {
+        if (key == null || skipNulls && value === null) {
           continue;
         }
         var encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, "%2E") : String(key);
         var keyPrefix = isArray(obj) ? typeof generateArrayPrefix === "function" ? generateArrayPrefix(adjustedPrefix, encodedKey) : adjustedPrefix : adjustedPrefix + (allowDots ? "." + encodedKey : "[" + encodedKey + "]");
-        sideChannel.set(object, step);
-        var valueSideChannel = getSideChannel();
-        valueSideChannel.set(sentinel, sideChannel);
         pushToArray(values, stringify2(
           value,
           keyPrefix,
@@ -18186,7 +18470,7 @@ var require_stringify = __commonJS({
           strictNullHandling,
           skipNulls,
           encodeDotInKeys,
-          generateArrayPrefix === "comma" && encodeValuesOnly && isArray(obj) ? null : encoder,
+          generateArrayPrefix === "comma" && encoder && isArray(obj) ? !encodeValuesOnly && encodeKeysOnly(encoder, value) || null : encoder,
           filter,
           sort,
           allowDots,
@@ -18195,10 +18479,15 @@ var require_stringify = __commonJS({
           formatter,
           encodeValuesOnly,
           charset,
-          valueSideChannel,
+          sideChannel,
           depth,
           currentDepth + 1
         ));
+      }
+      if (ancestor) {
+        sideChannel.set(object, ancestor);
+      } else {
+        sideChannel["delete"](object);
       }
       return values;
     };
@@ -18232,14 +18521,14 @@ var require_stringify = __commonJS({
         filter = opts.filter;
       }
       var arrayFormat;
-      if (opts.arrayFormat in arrayPrefixGenerators) {
+      if (has.call(arrayPrefixGenerators, opts.arrayFormat)) {
         arrayFormat = opts.arrayFormat;
       } else if ("indices" in opts) {
         arrayFormat = opts.indices ? "indices" : "repeat";
       } else {
         arrayFormat = defaults2.arrayFormat;
       }
-      if ("commaRoundTrip" in opts && typeof opts.commaRoundTrip !== "boolean") {
+      if (typeof opts.commaRoundTrip !== "undefined" && typeof opts.commaRoundTrip !== "boolean") {
         throw new TypeError("`commaRoundTrip` must be a boolean, or absent");
       }
       var allowDots = typeof opts.allowDots === "undefined" ? opts.encodeDotInKeys === true ? true : defaults2.allowDots : !!opts.allowDots;
@@ -18275,7 +18564,7 @@ var require_stringify = __commonJS({
         filter = options.filter;
         obj = filter("", obj);
       } else if (isArray(options.filter)) {
-        filter = options.filter;
+        filter = options.filter.slice();
         objKeys = filter;
       }
       var keys = [];
@@ -18311,7 +18600,7 @@ var require_stringify = __commonJS({
           options.skipNulls,
           options.encodeDotInKeys,
           options.encode ? options.encoder : null,
-          options.filter,
+          filter,
           options.sort,
           options.allowDots,
           options.serializeDate,
@@ -18338,13 +18627,58 @@ var require_stringify = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/parse.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/parse.js
 var require_parse = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/parse.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/parse.js"(exports, module) {
     "use strict";
+    var getSideChannel = require_side_channel();
     var utils = require_utils2();
     var has = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
+    var getPrototypeOf = Object.getPrototypeOf;
+    var fromCharCode = String.fromCharCode;
+    var isPlainContainer = function isPlainContainer2(value) {
+      if (!value || typeof value !== "object") {
+        return false;
+      }
+      if (isArray(value)) {
+        return true;
+      }
+      var proto = getPrototypeOf(value);
+      return proto === Object.prototype || proto === null;
+    };
+    var emptyCopyOf = function emptyCopyOf2(value, options) {
+      if (isArray(value)) {
+        var arr = [];
+        arr.length = value.length;
+        return arr;
+      }
+      return options.plainObjects || getPrototypeOf(value) === null ? { __proto__: null } : {};
+    };
+    var copyInput = function copyInput2(input, options) {
+      var copies = getSideChannel();
+      var result = {};
+      var queue = [{ source: input, target: result }];
+      for (var i = 0; i < queue.length; ++i) {
+        var source = queue[i].source;
+        var target = queue[i].target;
+        var keys = Object.keys(source);
+        for (var j = 0; j < keys.length; ++j) {
+          var value = source[keys[j]];
+          if (isPlainContainer(value)) {
+            if (!copies.has(value)) {
+              var copy = emptyCopyOf(value, options);
+              copies.set(value, copy);
+              queue[queue.length] = { source: value, target: copy };
+            }
+            utils.setProperty(target, keys[j], copies.get(value));
+          } else {
+            utils.setProperty(target, keys[j], value);
+          }
+        }
+      }
+      return result;
+    };
     var defaults2 = {
       allowDots: false,
       allowEmptyArrays: false,
@@ -18370,8 +18704,29 @@ var require_parse = __commonJS({
       throwOnLimitExceeded: false
     };
     var interpretNumericEntities = function(str4) {
-      return str4.replace(/&#(\d+);/g, function($0, numberStr) {
-        return String.fromCharCode(parseInt(numberStr, 10));
+      var skipLowSurrogate = false;
+      return str4.replace(/&#(\d+);(?=(?:&#(\d+);)?)/g, function($0, numberStr, nextStr) {
+        if (skipLowSurrogate) {
+          skipLowSurrogate = false;
+          return "";
+        }
+        var c = parseInt(numberStr, 10);
+        if (c > 1114111) {
+          return "\uFFFD";
+        }
+        if (c > 65535) {
+          c -= 65536;
+          return fromCharCode(55296 | c >> 10, 56320 | c & 1023);
+        }
+        if (c >= 55296 && c <= 57343) {
+          var next = nextStr ? parseInt(nextStr, 10) : 0;
+          if (c <= 56319 && next >= 56320 && next <= 57343) {
+            skipLowSurrogate = true;
+            return fromCharCode(c, next);
+          }
+          return "\uFFFD";
+        }
+        return fromCharCode(c);
       });
     };
     var parseArrayValue = function(val, options, currentArrayLength) {
@@ -18389,22 +18744,70 @@ var require_parse = __commonJS({
         }
         return val.split(",");
       }
-      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit) {
+      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit && currentArrayLength > 0) {
         throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
       }
       return val;
     };
-    var isoSentinel = "utf8=%26%2310003%3B";
-    var charsetSentinel = "utf8=%E2%9C%93";
+    var combineDuplicate = function combineDuplicate2(existing, val, own, options) {
+      var values = isArray(val) ? val : [val];
+      if (own && isArray(existing) && !utils.isOverflow(val) && existing.length + values.length <= options.arrayLimit) {
+        var offset = existing.length;
+        for (var i = 0; i < values.length; ++i) {
+          if (has.call(values, i)) {
+            existing[offset + i] = values[i];
+          }
+        }
+        existing.length = offset + values.length;
+        return existing;
+      }
+      return utils.combine(existing, val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+    };
+    var isoSentinel = "utf8=%26%2310003%3b";
+    var charsetSentinel = "utf8=%e2%9c%93";
+    var topLevelDotsToBrackets = function topLevelDotsToBrackets2(key) {
+      var result = "";
+      var depth = 0;
+      for (var i = 0; i < key.length; i += 1) {
+        var cu = key.charCodeAt(i);
+        if (cu === 91) {
+          depth += 1;
+          result += "[";
+        } else if (cu === 93) {
+          if (depth > 0) {
+            depth -= 1;
+          }
+          result += "]";
+        } else if (cu === 46 && depth === 0 && i + 1 < key.length && key.charCodeAt(i + 1) !== 46 && key.charCodeAt(i + 1) !== 91) {
+          var start = i + 1;
+          var j = start;
+          while (j < key.length && key.charCodeAt(j) !== 46 && key.charCodeAt(j) !== 91) {
+            j += 1;
+          }
+          result += "[" + key.slice(start, j) + "]";
+          i = j - 1;
+        } else {
+          result += key.charAt(i);
+        }
+      }
+      return result;
+    };
     var parseValues = function parseQueryStringValues(str4, options) {
       var obj = { __proto__: null };
+      var combined = { __proto__: null };
       var cleanStr = options.ignoreQueryPrefix ? str4.replace(/^\?/, "") : str4;
+      var rawStr = cleanStr;
       cleanStr = cleanStr.replace(/%5B/gi, "[").replace(/%5D/gi, "]");
       var limit = options.parameterLimit === Infinity ? void 0 : options.parameterLimit;
-      var parts = cleanStr.split(
-        options.delimiter,
-        options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit
-      );
+      var splitLimit = options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit;
+      var parts = cleanStr.split(options.delimiter, splitLimit);
+      var rawParts;
+      var hasLiteralBracketEquals = function(index2) {
+        if (!rawParts) {
+          rawParts = rawStr.split(options.delimiter, splitLimit);
+        }
+        return rawParts.length !== parts.length || rawParts[index2].indexOf("]=") !== -1;
+      };
       if (options.throwOnLimitExceeded && typeof limit !== "undefined" && parts.length > limit) {
         throw new RangeError("Parameter limit exceeded. Only " + limit + " parameter" + (limit === 1 ? "" : "s") + " allowed.");
       }
@@ -18414,9 +18817,10 @@ var require_parse = __commonJS({
       if (options.charsetSentinel) {
         for (i = 0; i < parts.length; ++i) {
           if (parts[i].indexOf("utf8=") === 0) {
-            if (parts[i] === charsetSentinel) {
+            var sentinel = parts[i].toLowerCase();
+            if (sentinel === charsetSentinel) {
               charset = "utf-8";
-            } else if (parts[i] === isoSentinel) {
+            } else if (sentinel === isoSentinel) {
               charset = "iso-8859-1";
             }
             skipIndex = i;
@@ -18429,53 +18833,63 @@ var require_parse = __commonJS({
           continue;
         }
         var part = parts[i];
+        var equalsPos = part.indexOf("=");
         var bracketEqualsPos = part.indexOf("]=");
-        var pos = bracketEqualsPos === -1 ? part.indexOf("=") : bracketEqualsPos + 1;
+        var pos = bracketEqualsPos === -1 || bracketEqualsPos + 1 === equalsPos || part.lastIndexOf("[", equalsPos) === -1 && !hasLiteralBracketEquals(i) ? equalsPos : bracketEqualsPos + 1;
+        var keyEnd = pos === -1 ? part.length : pos;
+        var isEmptyBracketKey = keyEnd > 1 && part.slice(keyEnd - 2, keyEnd) === "[]";
         var key;
         var val;
         if (pos === -1) {
           key = options.decoder(part, defaults2.decoder, charset, "key");
+          if (key === null) {
+            continue;
+          }
           val = options.strictNullHandling ? null : "";
         } else {
           key = options.decoder(part.slice(0, pos), defaults2.decoder, charset, "key");
-          if (key !== null) {
-            val = utils.maybeMap(
-              parseArrayValue(
-                part.slice(pos + 1),
-                options,
-                isArray(obj[key]) ? obj[key].length : 0
-              ),
-              function(encodedVal) {
-                return options.decoder(encodedVal, defaults2.decoder, charset, "value");
-              }
-            );
+          if (key === null) {
+            continue;
           }
         }
-        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
-          val = interpretNumericEntities(String(val));
+        if (typeof key === "string" && options.decodeDotInKeys) {
+          key = key.replace(/%2e/g, "%2E");
         }
-        if (part.indexOf("[]=") > -1) {
+        if (pos !== -1) {
+          val = utils.maybeMap(
+            parseArrayValue(
+              part.slice(pos + 1),
+              options,
+              isArray(obj[key]) && (options.duplicates === "combine" || isEmptyBracketKey) ? obj[key].length : 0
+            ),
+            function(encodedVal) {
+              return options.decoder(encodedVal, defaults2.decoder, charset, "value");
+            }
+          );
+        }
+        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
+          val = utils.maybeMap(val, function(value) {
+            return value ? interpretNumericEntities(String(value)) : value;
+          });
+        }
+        if (isEmptyBracketKey) {
           val = isArray(val) ? [val] : val;
         }
         if (options.comma && isArray(val) && val.length > options.arrayLimit) {
           val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
         }
-        if (key !== null) {
-          var existing = has.call(obj, key);
-          if (existing && (options.duplicates === "combine" || part.indexOf("[]=") > -1)) {
-            obj[key] = utils.combine(
-              obj[key],
-              val,
-              options.arrayLimit,
-              options.plainObjects,
-              options.throwOnLimitExceeded
-            );
-          } else if (!existing || options.duplicates === "last") {
-            obj[key] = val;
-          }
+        var existing = has.call(obj, key);
+        if (existing && (options.duplicates === "combine" || isEmptyBracketKey)) {
+          obj[key] = combineDuplicate(obj[key], val, obj[key] === combined[key], options);
+          combined[key] = obj[key];
+        } else if (!existing || options.duplicates === "last") {
+          obj[key] = val;
         }
       }
       return obj;
+    };
+    var stripWrappingBrackets = function stripWrappingBrackets2(key) {
+      return key.charAt(0) === "[" && key.charAt(key.length - 1) === "]" ? key.slice(1, -1) : key;
     };
     var parseObject = function(chain, val, options, valuesParsed) {
       var currentArrayLength = 0;
@@ -18484,6 +18898,9 @@ var require_parse = __commonJS({
         currentArrayLength = Array.isArray(val) && val[parentKey] ? val[parentKey].length : 0;
       }
       var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
+      if (leaf !== val && isArray(leaf) && leaf.length > options.arrayLimit) {
+        leaf = utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+      }
       for (var i = chain.length - 1; i >= 0; --i) {
         var obj;
         var root = chain[i];
@@ -18491,7 +18908,7 @@ var require_parse = __commonJS({
           if (utils.isOverflow(leaf)) {
             obj = leaf;
           } else {
-            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.combine(
+            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.isPrimitive(leaf) && options.arrayLimit >= 1 ? [leaf] : utils.combine(
               [],
               leaf,
               options.arrayLimit,
@@ -18501,12 +18918,12 @@ var require_parse = __commonJS({
           }
         } else {
           obj = options.plainObjects ? { __proto__: null } : {};
-          var cleanRoot = root.charAt(0) === "[" && root.charAt(root.length - 1) === "]" ? root.slice(1, -1) : root;
-          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/g, ".") : cleanRoot;
+          var cleanRoot = stripWrappingBrackets(root);
+          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, ".") : cleanRoot;
           var index2 = parseInt(decodedRoot, 10);
           var isValidArrayIndex = !isNaN(index2) && root !== decodedRoot && String(index2) === decodedRoot && index2 >= 0 && options.parseArrays;
           if (!options.parseArrays && decodedRoot === "") {
-            obj = { 0: leaf };
+            obj[0] = leaf;
           } else if (isValidArrayIndex && index2 < options.arrayLimit) {
             obj = [];
             obj[index2] = leaf;
@@ -18524,9 +18941,9 @@ var require_parse = __commonJS({
       return leaf;
     };
     var splitKeyIntoSegments = function splitKeyIntoSegments2(originalKey, options) {
-      var key = options.allowDots ? originalKey.replace(/\.([^.[]+)/g, "[$1]") : originalKey;
+      var key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey;
       if (options.depth <= 0) {
-        if (!options.plainObjects && has.call(Object.prototype, key)) {
+        if (!options.plainObjects && has.call(Object.prototype, stripWrappingBrackets(key))) {
           if (!options.allowPrototypes) {
             return;
           }
@@ -18583,6 +19000,9 @@ var require_parse = __commonJS({
         segments[segments.length] = "[" + key.slice(open) + "]";
       }
       return segments;
+    };
+    var isFlatKey = function isFlatKey2(key, options) {
+      return key !== "" && key !== "__proto__" && key.indexOf("[") === -1 && (!options.allowDots || key.indexOf(".") === -1) && (!options.decodeDotInKeys || key.indexOf("%") === -1) && (options.plainObjects || options.allowPrototypes || !has.call(Object.prototype, key));
     };
     var parseKeys = function parseQueryStringKeys(givenKey, val, options, valuesParsed) {
       if (!givenKey) {
@@ -18650,13 +19070,18 @@ var require_parse = __commonJS({
       if (str4 === "" || str4 === null || typeof str4 === "undefined") {
         return options.plainObjects ? { __proto__: null } : {};
       }
-      var tempObj = typeof str4 === "string" ? parseValues(str4, options) : str4;
+      var isString = typeof str4 === "string";
+      var tempObj = isString ? parseValues(str4, options) : copyInput(str4, options);
       var obj = options.plainObjects ? { __proto__: null } : {};
+      var merging = isString ? null : getSideChannel();
       var keys = Object.keys(tempObj);
       for (var i = 0; i < keys.length; ++i) {
         var key = keys[i];
-        var newObj = parseKeys(key, tempObj[key], options, typeof str4 === "string");
-        obj = utils.merge(obj, newObj, options);
+        if (isString && isFlatKey(key, options)) {
+          obj[key] = has.call(obj, key) ? utils.merge(obj[key], tempObj[key], options) : tempObj[key];
+        } else {
+          obj = utils.merge(obj, parseKeys(key, tempObj[key], options, isString), options, merging);
+        }
       }
       if (options.allowSparse === true) {
         return obj;
@@ -18666,9 +19091,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/index.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/index.js
 var require_lib2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/index.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/index.js"(exports, module) {
     "use strict";
     var stringify = require_stringify();
     var parse = require_parse();
@@ -18681,9 +19106,9 @@ var require_lib2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/urlencoded.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/urlencoded.js
 var require_urlencoded = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
     "use strict";
     var createError = require_http_errors();
     var debug = require_src()("body-parser:urlencoded");
@@ -18767,9 +19192,9 @@ var require_urlencoded = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/index.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/index.js
 var require_body_parser = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/index.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/index.js"(exports, module) {
     "use strict";
     exports = module.exports = bodyParser;
     exports.json = require_json();
@@ -43983,15 +44408,23 @@ async function usersWanting(userIds, kind) {
   const managementSkips = kind === "grades" || kind === "homework" || kind === "lessons";
   return rows.filter((row) => !(managementSkips && (row.role === "school_director" || row.role === "school_admin" || row.role === "platform_superadmin"))).filter((row) => mergePrefs(row.prefs)[kind]).map((row) => row.id);
 }
+function noticeIn(stored, lang) {
+  const parts = stored.split(LANG_BREAK);
+  return parts.length === 3 ? parts[lang === "uz" ? 0 : lang === "en" ? 2 : 1] : stored;
+}
 async function pushNotice(userIds, kind, title, body = "", link, options = {}) {
   try {
     const targets = await usersWanting(userIds, kind);
     if (targets.length === 0) return;
-    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: title.slice(0, 160), body: body.slice(0, 400), link: link ?? null })));
+    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: packText(title, 160), body: packText(body, 400), link: link ?? null })));
     if (options.telegram) {
       const { escapeHtml: escapeHtml2, notifyUsers: notifyUsers2 } = await Promise.resolve().then(() => (init_notify(), notify_exports));
-      await notifyUsers2(targets, `\u{1F514} <b>${escapeHtml2(title)}</b>${body ? `
-${escapeHtml2(body)}` : ""}`);
+      await notifyUsers2(targets, (lang) => {
+        const head = typeof title === "string" ? title : title(lang);
+        const text3 = typeof body === "string" ? body : body(lang);
+        return `\u{1F514} <b>${escapeHtml2(head)}</b>${text3 ? `
+${escapeHtml2(text3)}` : ""}`;
+      });
     }
   } catch (error) {
     logger.error({ err: error }, "in-app notification failed");
@@ -44001,7 +44434,13 @@ async function checkNewDevice(userId, sessionId, device) {
   try {
     const [earlier] = await db.select({ total: sql`count(*)`, same: sql`count(*) filter (where ${sessionsTable.device} = ${device ?? ""})` }).from(sessionsTable).where(and(eq(sessionsTable.userId, userId), ne(sessionsTable.id, sessionId)));
     if (Number(earlier?.total ?? 0) > 0 && Number(earlier?.same ?? 0) === 0) {
-      await pushNotice([userId], "newDevice", `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${device ?? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E"}`, "\u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0431\u044B\u043B\u0438 \u043D\u0435 \u0432\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u2192 \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u0438 \u0432\u044B\u0439\u0434\u0438\u0442\u0435 \u0441\u043E \u0432\u0441\u0435\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432.", "/profile");
+      await pushNotice(
+        [userId],
+        "newDevice",
+        (lang) => lang === "ru" ? `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${device ?? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E"}` : lang === "en" ? `New sign-in: ${device ?? "unknown device"}` : `Yangi kirish: ${device ?? "noma\u2019lum qurilma"}`,
+        (lang) => lang === "ru" ? "\u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0431\u044B\u043B\u0438 \u043D\u0435 \u0432\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u2192 \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u0438 \u0432\u044B\u0439\u0434\u0438\u0442\u0435 \u0441\u043E \u0432\u0441\u0435\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432." : lang === "en" ? "If it was not you, open Profile \u2192 Security and sign out everywhere." : "Bu siz bo\u2018lmasangiz, Profil \u2192 Xavfsizlik bo\u2018limida barcha qurilmalardan chiqing.",
+        "/profile"
+      );
     }
   } catch (error) {
     logger.error({ err: error }, "new device check failed");
@@ -44021,7 +44460,7 @@ async function withParents(studentIds) {
   const rows = await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, studentIds));
   return [.../* @__PURE__ */ new Set([...studentIds, ...rows.map((row) => row.id)])];
 }
-var NOTIFY_KINDS, DEFAULT_PREFS;
+var NOTIFY_KINDS, DEFAULT_PREFS, LANG_BREAK, packText;
 var init_inbox = __esm({
   "src/lib/inbox.ts"() {
     "use strict";
@@ -44030,6 +44469,8 @@ var init_inbox = __esm({
     init_logger2();
     NOTIFY_KINDS = ["grades", "homework", "messages", "announcements", "lessons", "telegram", "push", "newDevice"];
     DEFAULT_PREFS = { grades: true, homework: true, messages: true, announcements: true, lessons: true, telegram: true, push: false, newDevice: true };
+    LANG_BREAK = "";
+    packText = (text3, max2) => typeof text3 === "string" ? text3.slice(0, max2) : ["uz", "ru", "en"].map((lang) => text3(lang).slice(0, max2)).join(LANG_BREAK);
   }
 });
 
@@ -51940,6 +52381,12 @@ router3.post("/topics", requireAuthenticatedRole("teacher", "school_director", "
   }).returning();
   res.status(201).json({ topic: created, aiConfigured: isAiConfigured() });
 });
+async function canReadTopic(viewer, topic) {
+  if (topic.status === "published" && !topic.classId) return true;
+  if (topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role)) return true;
+  if (!topic.classId) return false;
+  return topic.status === "published" ? canViewClass(viewer.id, viewer.role, topic.classId) : canManage(viewer.id, viewer.role, topic.classId);
+}
 router3.get(
   "/topics/:topicId",
   requireAuthenticatedRole(
@@ -51963,12 +52410,9 @@ router3.get(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    if (topic.status !== "published" || topic.classId) {
-      const allowed = topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role) || (topic.classId ? topic.status === "published" ? await canViewClass(viewer.id, viewer.role, topic.classId) : await canManage(viewer.id, viewer.role, topic.classId) : false);
-      if (!allowed) {
-        res.status(403).json({ error: "You cannot read this topic." });
-        return;
-      }
+    if (!await canReadTopic(viewer, topic)) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     res.json({ topic });
   }
@@ -51988,10 +52432,14 @@ router3.post(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
+    if (!await canReadTopic(viewer, topic)) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
+    }
     let studentName = readString(req.body, "studentName", 80);
     const studentId = readString(req.body, "studentId", 64);
     if (!studentName && studentId && isValidUuid(studentId)) {
-      const [row] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, studentId)).limit(1);
+      const [row] = await db.select({ username: usersTable.username }).from(usersTable).innerJoin(classMembersTable, eq(classMembersTable.userId, usersTable.id)).where(and(eq(usersTable.id, studentId), topic.classId ? eq(classMembersTable.classId, topic.classId) : eq(usersTable.id, viewer.id))).limit(1);
       studentName = row?.username;
     }
     if (!studentName && viewer.role === "student") {
@@ -52606,7 +53054,7 @@ router3.post("/classes/:classId/announcements", requireAuthenticatedRole(...staf
   await notifyUsers([...studentIds, ...parentRows.map((row) => row.parentId)], (lang) => `\u{1F4E2} <b>${tl(lang, "E\u2019lon", "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435", "Announcement")} \xB7 ${escapeHtml(ctx?.name ?? "")}</b>
 
 ${escapeHtml(body)}`);
-  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", `\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \xB7 ${ctx?.name ?? ""}`, body, "/dashboard");
+  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", (lang) => `${tl(lang, "E\u2019lon", "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435", "Notice")} \xB7 ${ctx?.name ?? ""}`, body, "/dashboard");
   res.status(201).json({ announcement: created });
 });
 router3.delete("/announcements/:announcementId", requireAuthenticatedRole(...staffRoles), async (req, res) => {
@@ -53160,7 +53608,7 @@ router4.post(
     }).returning();
     if (host.role === "teacher") {
       const students = await studentsOfClasses(classId ? [classId] : await teacherClassIds(host.id));
-      await pushNotice(students, "lessons", `\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A: ${room?.title ?? ""}`, `\u041A\u043E\u0434: ${room?.code ?? ""}`, "/lesson");
+      await pushNotice(students, "lessons", (lang) => `${tl(lang, "Onlayn dars boshlandi", "\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A", "An online lesson has started")}: ${room?.title ?? ""}`, (lang) => `${tl(lang, "Kod", "\u041A\u043E\u0434", "Code")}: ${room?.code ?? ""}`, "/lesson");
       await notifyUsers(await withParents(students), (lang) => `\u{1F3A5} <b>${tl(lang, "Onlayn dars boshlandi", "\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A", "An online lesson has started")}</b>
 \u{1F4D6} ${escapeHtml(room?.title ?? "")}
 
@@ -53298,13 +53746,13 @@ router4.post(
       res.status(404).json({ error: "Lesson room not found." });
       return;
     }
-    await db.update(lessonRoomParticipantsTable).set({ leftAt: /* @__PURE__ */ new Date() }).where(
+    const left = await db.update(lessonRoomParticipantsTable).set({ leftAt: /* @__PURE__ */ new Date() }).where(
       and(
         eq(lessonRoomParticipantsTable.roomId, room.id),
         eq(lessonRoomParticipantsTable.userId, viewer.id)
       )
-    );
-    await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
+    ).returning({ id: lessonRoomParticipantsTable.id });
+    if (left.length > 0) await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
     res.status(204).end();
   }
 );
@@ -54487,7 +54935,17 @@ router5.post(
       dueAt: dueAtResult.value,
       status: requestedStatus
     }).returning();
-    await pushNotice(await studentsOfClasses([classId]), "homework", `\u041D\u043E\u0432\u043E\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435: ${title}`, `${subject}${dueAtResult.value ? ` \xB7 \u0434\u043E ${dueAtResult.value.toLocaleDateString("ru-RU")}` : ""}`, "/classes", { telegram: true });
+    await pushNotice(
+      await studentsOfClasses([classId]),
+      "homework",
+      (lang) => `${tl(lang, "Yangi vazifa", "\u041D\u043E\u0432\u043E\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435", "New homework")}: ${title}`,
+      (lang) => {
+        const due = dueAtResult.value?.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
+        return `${subjectPlain(lang, subject)}${due ? ` \xB7 ${tl(lang, `${due} gacha`, `\u0434\u043E ${due}`, `until ${due}`)}` : ""}`;
+      },
+      "/classes",
+      { telegram: true }
+    );
     res.status(201).json({ assignment });
   }
 );
@@ -55010,7 +55468,7 @@ router5.patch(
     if (typeof changes.score === "number" && before?.score !== changes.score) {
       const [info] = await db.select({ title: assignmentsTable.title, subject: assignmentsTable.subject }).from(assignmentsTable).where(eq(assignmentsTable.id, assignmentId)).limit(1);
       const grade = gradeOf(changes.score);
-      await pushNotice(await withParents([studentId]), "grades", `\u041D\u043E\u0432\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430: ${grade}/10`, info?.subject ?? "", "/classes");
+      await pushNotice(await withParents([studentId]), "grades", (lang) => `${tl(lang, "Yangi baho", "\u041D\u043E\u0432\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430", "New mark")}: ${grade}/10`, (lang) => subjectPlain(lang, info?.subject ?? ""), "/classes");
       await notifyFamily(
         studentId,
         (lang, name) => `\u{1F4DD} <b>${tl(lang, "Uy vazifasi", "\u0414\u043E\u043C\u0430\u0448\u043A\u0430", "Homework")}: ${grade}/10</b> \xB7 ${subjectText(lang, info?.subject ?? "")}
@@ -56468,7 +56926,7 @@ async function remindTrainer(teacherId, day2, lessons) {
     if (!book.length) return;
     const lastEnd = Math.max(...lessons.map((lesson) => Date.parse(lesson.endsAt)));
     if (Date.now() < lastEnd + 2 * 36e5) return;
-    const title = `\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 ${day2}`;
+    const title = packText((lang) => `${tl(lang, "Trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440", "Trainer")} ${day2}`, 160);
     const [already] = await db.select({ id: userNotificationsTable.id }).from(userNotificationsTable).where(and(eq(userNotificationsTable.userId, teacherId), eq(userNotificationsTable.title, title))).limit(1);
     if (already) return;
     const [first] = await db.insert(noticeMarksTable).values({ key: `trainer:${teacherId}:${day2}` }).onConflictDoNothing().returning({ key: noticeMarksTable.key });
@@ -56483,9 +56941,13 @@ async function remindTrainer(teacherId, day2, lessons) {
       if (!pupils.length) continue;
       const done = await db.select({ id: trainerTestsTable.userId }).from(trainerTestsTable).where(and(eq(trainerTestsTable.day, day2), eq(trainerTestsTable.subject, lesson.subject), inArray(trainerTestsTable.userId, pupils.map((row) => row.id))));
       const missing = pupils.length - done.length;
-      if (missing > 0) parts.push(`${lesson.className}: ${missing} \u0438\u0437 ${pupils.length}`);
+      if (missing > 0) parts.push({ name: lesson.className, missing, of: pupils.length });
     }
-    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: parts.length ? `\u041D\u0435 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442: ${parts.join(", ")}. \u041C\u043E\u0433\u0443\u0442 \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0442\u0435\u0447\u0435\u043D\u0438\u0435 24 \u0447\u0430\u0441\u043E\u0432.` : "\u0412\u0441\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0438 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442.", link: "/teacher" });
+    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: packText((lang) => {
+      if (!parts.length) return tl(lang, "Hamma o\u2018quvchi testdan o\u2018tdi.", "\u0412\u0441\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0438 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442.", "Every pupil has done the test.");
+      const list2 = parts.map((part) => `${part.name}: ${tl(lang, `${part.of} tadan ${part.missing} tasi`, `${part.missing} \u0438\u0437 ${part.of}`, `${part.missing} of ${part.of}`)}`).join(", ");
+      return tl(lang, `Testdan o\u2018tmaganlar: ${list2}. 24 soat ichida tuzatishlari mumkin.`, `\u041D\u0435 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442: ${list2}. \u041C\u043E\u0433\u0443\u0442 \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0442\u0435\u0447\u0435\u043D\u0438\u0435 24 \u0447\u0430\u0441\u043E\u0432.`, `Not done yet: ${list2}. They can still do it within 24 hours.`);
+    }, 400), link: "/teacher" });
   } catch {
   }
 }
@@ -56493,7 +56955,7 @@ var course_default = router7;
 async function announceTrainer(studentId, score, total, subject) {
   try {
     const people = await withParents([studentId]);
-    await pushNotice(people, "grades", `\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F: ${score} \u0438\u0437 ${total}`, subjectText("ru", subject), "/trainer");
+    await pushNotice(people, "grades", (lang) => `${tl(lang, "Kunlik trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F", "Daily trainer")}: ${score} / ${total}`, (lang) => subjectPlain(lang, subject), "/trainer");
     await notifyFamily(studentId, (lang, name) => `\u{1F9E0} <b>${tl(lang, "Kunlik trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F", "Daily trainer")}: ${score} / ${total}</b>
 \u{1F464} ${name}${subject ? `
 \u{1F4D6} ${subjectText(lang, subject)}` : ""}
@@ -56734,7 +57196,7 @@ async function pupilsAndParents(classId) {
 async function bellHomework(classId, title, homework2, subject) {
   try {
     const people = await pupilsAndParents(classId);
-    if (people.length) await pushNotice(people, "homework", `\u0414\u043E\u043C\u0430\u0448\u043D\u0435\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435: ${subject}`, `${title} \u2014 ${homework2}`, "/classes");
+    if (people.length) await pushNotice(people, "homework", (lang) => `${tl(lang, "Uy vazifasi", "\u0414\u043E\u043C\u0430\u0448\u043D\u0435\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435", "Homework")}: ${subjectPlain(lang, subject)}`, `${title} \u2014 ${homework2}`, "/classes");
   } catch (error) {
     logger.warn({ err: error }, "homework notice was not sent");
   }
@@ -58053,6 +58515,7 @@ init_drizzle_orm();
 var import_express10 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
+init_notify();
 var router10 = (0, import_express10.Router)();
 var viewerOf5 = (res) => res.locals.authenticatedUser;
 var isRecord10 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -58152,12 +58615,13 @@ router10.put("/me/notification-settings", requireAuthenticatedRole(...everyRole6
   await db.update(usersTable).set({ notifyPrefs: prefs }).where(eq(usersTable.id, viewer.id));
   res.json({ prefs });
 });
-router10.get("/me/notifications", requireAuthenticatedRole(...everyRole6), async (_req, res) => {
+router10.get("/me/notifications", requireAuthenticatedRole(...everyRole6), async (req, res) => {
   const viewer = viewerOf5(res);
   const items = await db.select().from(userNotificationsTable).where(eq(userNotificationsTable.userId, viewer.id)).orderBy(desc(userNotificationsTable.createdAt)).limit(30);
+  const lang = String(req.query.lang ?? "ru");
   const [count2] = await db.select({ n: sql`count(*)` }).from(userNotificationsTable).where(and(eq(userNotificationsTable.userId, viewer.id), isNull(userNotificationsTable.readAt)));
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ items: items.map(({ userId: _owner, ...item }) => item), unread: Number(count2?.n ?? 0) });
+  res.json({ items: items.map(({ userId: _owner, ...item }) => ({ ...item, title: noticeIn(item.title, lang), body: noticeIn(item.body, lang) })), unread: Number(count2?.n ?? 0) });
 });
 router10.post("/me/notifications/read-all", requireAuthenticatedRole(...everyRole6), async (_req, res) => {
   const viewer = viewerOf5(res);
@@ -58232,7 +58696,7 @@ router10.post("/support/thread", requireAuthenticatedRole(...everyRole6), suppor
   }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: viewer.id, channel, schoolId, authorId: viewer.id, fromStaff: false, body, readByOwner: true }).returning();
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  await pushNotice(await staffOf(channel, schoolId), "messages", `\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
+  await pushNotice(await staffOf(channel, schoolId), "messages", (lang) => `${tl(lang, "Yangi xabar", "\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "New message")}: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
   res.status(201).json({ message: messageView(created) });
 });
 router10.get("/support/inbox", requireAuthenticatedRole("platform_superadmin", "school_director", "school_admin"), async (req, res) => {
@@ -58286,7 +58750,7 @@ router10.post("/support/inbox/:userId", requireAuthenticatedRole("platform_super
   }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: userId, channel, schoolId: await schoolOf(userId), authorId: viewer.id, fromStaff: true, body, readByStaff: true }).returning();
   await db.update(supportMessagesTable).set({ readByStaff: true }).where(and(eq(supportMessagesTable.threadUserId, userId), eq(supportMessagesTable.channel, channel), eq(supportMessagesTable.readByStaff, false)));
-  await pushNotice([userId], "messages", channel === "curator" ? "\u041E\u0442\u0432\u0435\u0442 \u043A\u0443\u0440\u0430\u0442\u043E\u0440\u0430 EDUVERSE" : "\u041E\u0442\u0432\u0435\u0442 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0448\u043A\u043E\u043B\u044B", body.slice(0, 140), "/support", { telegram: true });
+  await pushNotice([userId], "messages", (lang) => channel === "curator" ? tl(lang, "EDUVERSE kuratori javobi", "\u041E\u0442\u0432\u0435\u0442 \u043A\u0443\u0440\u0430\u0442\u043E\u0440\u0430 EDUVERSE", "Reply from the EDUVERSE curator") : tl(lang, "Maktab ma\u2019muriyati javobi", "\u041E\u0442\u0432\u0435\u0442 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0448\u043A\u043E\u043B\u044B", "Reply from the school office"), body.slice(0, 140), "/support", { telegram: true });
   res.status(201).json({ message: messageView(created) });
 });
 var account_default = router10;
@@ -58531,8 +58995,15 @@ router11.post("/schools/:schoolId/requests", requireAuthenticatedRole(...SCHOOL_
   }).returning({ id: schoolRequestsTable.id });
   const owners = await ownerIds();
   const name = await schoolName(schoolId);
-  const what = { enroll: "\u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u0432", expel: "\u043E\u0442\u0447\u0438\u0441\u043B\u0438\u043B\u0438 / \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0438", transfer: "\u043F\u0435\u0440\u0435\u0432\u0435\u043B\u0438 \u0432 \u0434\u0440\u0443\u0433\u0443\u044E \u0448\u043A\u043E\u043B\u0443", graduate: "\u0432\u044B\u043F\u0443\u0441\u043A", restore: "\u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438", edit: "\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435" };
-  await pushNotice(owners, "messages", `\u0428\u043A\u043E\u043B\u0430: ${what[kind]}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin/history");
+  const what = {
+    enroll: ["o\u2018quvchilar qabul qilindi", "\u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u0432", "pupils admitted"],
+    expel: ["chiqarildi / o\u2018chirildi", "\u043E\u0442\u0447\u0438\u0441\u043B\u0438\u043B\u0438 / \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0438", "expelled / switched off"],
+    transfer: ["boshqa maktabga o\u2018tkazildi", "\u043F\u0435\u0440\u0435\u0432\u0435\u043B\u0438 \u0432 \u0434\u0440\u0443\u0433\u0443\u044E \u0448\u043A\u043E\u043B\u0443", "moved to another school"],
+    graduate: ["bitiruv", "\u0432\u044B\u043F\u0443\u0441\u043A", "graduation"],
+    restore: ["tiklandi", "\u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438", "restored"],
+    edit: ["ma\u2019lumotlar tuzatildi", "\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435", "details corrected"]
+  };
+  await pushNotice(owners, "messages", (lang) => `${tl(lang, "Maktab", "\u0428\u043A\u043E\u043B\u0430", "School")}: ${tl(lang, ...what[kind])}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin/history");
   res.status(201).json({ id: row.id, status: "approved", result });
 });
 async function listRequests(where, limit = 200) {
@@ -58684,8 +59155,7 @@ router11.post("/admin/requests/:id/:decision", requireAuthenticatedRole(...OWNER
     await writeAudit(request.schoolId, viewer.id, `reject:${request.kind}`, request.targetUserId, { requestId: id, note });
   }
   if (request.authorId) {
-    const verdict = decision === "approve" ? "\u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430" : "\u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430";
-    await pushNotice([request.authorId], "messages", `\u0417\u0430\u044F\u0432\u043A\u0430 ${verdict}`, note, "/school/people");
+    await pushNotice([request.authorId], "messages", (lang) => decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430", "Request approved") : tl(lang, "Ariza rad etildi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430", "Request rejected"), note, "/school/people");
     await notifyUsers([request.authorId], (lang) => `${decision === "approve" ? "\u2705" : "\u274C"} <b>${decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430", "Request approved") : tl(lang, "Ariza rad etildi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430", "Request rejected")}</b>${note ? `
 ${escapeHtml(note)}` : ""}`);
   }
@@ -59715,7 +60185,6 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
     await db.insert(journalMarksTable).values({ classId, studentId, subject: key, date: date2, mark: absent ? null : mark, absent, comment, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [journalMarksTable.classId, journalMarksTable.studentId, journalMarksTable.subject, journalMarksTable.date], set: { mark: absent ? null : mark, absent, comment, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
   }
   if ((mark !== null || absent) && changed) {
-    const SUBJECT_NAME2 = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
     const day2 = date2.split("-").reverse().join(".");
     await notifyFamily(studentId, (lang, name) => absent ? `\u26A0\uFE0F <b>${tl(lang, "Jurnalda \xABnb\xBB (kelmadi)", "\u0412 \u0436\u0443\u0440\u043D\u0430\u043B\u0435 \xAB\u043D\u0431\xBB (\u043D\u0435 \u0431\u044B\u043B \u043D\u0430 \u0443\u0440\u043E\u043A\u0435)", "Absent (\xABab\xBB) in the journal")}</b>
 \u{1F464} ${name}
@@ -59723,7 +60192,13 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
 \u{1F464} ${name}
 \u{1F4D6} ${subjectText(lang, subject)} \xB7 ${day2}${comment ? `
 \u{1F4AC} ${escapeHtml(comment)}` : ""}`, true);
-    await pushNotice(await withParents([studentId]), "grades", absent ? `\xAB\u043D\u0431\xBB \u0432 \u0436\u0443\u0440\u043D\u0430\u043B\u0435: ${SUBJECT_NAME2[subject] ?? subject}` : `${kind === "behavior" ? "\u041F\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435" : kind === "homework" ? "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0434\u043E\u043C\u0430\u0448\u043A\u0443" : "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0443\u0440\u043E\u043A"}: ${mark}/10`, `${SUBJECT_NAME2[subject] ?? subject}, ${day2}`, "/grades");
+    await pushNotice(
+      await withParents([studentId]),
+      "grades",
+      (lang) => absent ? `${tl(lang, "Jurnalda \xABnb\xBB", "\xAB\u043D\u0431\xBB \u0432 \u0436\u0443\u0440\u043D\u0430\u043B\u0435", "Absent in the journal")}: ${subjectPlain(lang, subject)}` : `${kind === "behavior" ? tl(lang, "Xulq", "\u041F\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435", "Behaviour") : kind === "homework" ? tl(lang, "Uy vazifasi bahosi", "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0434\u043E\u043C\u0430\u0448\u043A\u0443", "Homework mark") : tl(lang, "Darsdagi baho", "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0443\u0440\u043E\u043A", "Lesson mark")}: ${mark}/10`,
+      (lang) => `${subjectPlain(lang, subject)}, ${day2}`,
+      "/grades"
+    );
   }
   res.json({ ok: true });
 });
@@ -60219,7 +60694,7 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
     const title = (await topicOf(topicKey))?.topic.title ?? "";
-    await pushNotice(teachers, "messages", `\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
+    await pushNotice(teachers, "messages", (lang) => `${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `\u{1F64B} <b>${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}</b>
 \u{1F464} ${escapeHtml(pupil?.name ?? "")}${title ? `
 \u{1F4D6} ${escapeHtml(title)}` : ""}
@@ -60279,6 +60754,7 @@ init_drizzle_orm();
 var import_express18 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
+init_notify();
 var baseSubject = (subject) => subject.replace(/^(homework|behavior):/, "");
 var router18 = (0, import_express18.Router)();
 var viewerOf13 = (res) => res.locals.authenticatedUser;
@@ -60637,8 +61113,8 @@ router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("p
   const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body, kind, duration }).returning();
   if (kind !== "text") await db.insert(familyMessageMediaTable).values({ messageId: row.id, data: media });
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  const preview = kind === "voice" ? `\u{1F3A4} \u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : kind === "video" ? `\u{1F4F9} \u0412\u0438\u0434\u0435\u043E\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : body.slice(0, 200);
-  await pushNotice([otherId], "messages", `\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
+  const preview = (lang) => kind === "voice" ? `\u{1F3A4} ${tl(lang, "Ovozli xabar", "\u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Voice message")} \xB7 ${duration} ${tl(lang, "s", "\u0441", "s")}` : kind === "video" ? `\u{1F4F9} ${tl(lang, "Video xabar", "\u0412\u0438\u0434\u0435\u043E\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Video message")} \xB7 ${duration} ${tl(lang, "s", "\u0441", "s")}` : body.slice(0, 200);
+  await pushNotice([otherId], "messages", (lang) => `${tl(lang, "Xabar", "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Message")} \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
   res.status(201).json({ message: { id: row.id, body: row.body, fromId: row.fromId, createdAt: row.createdAt, kind, duration, readAt: null, mine: true } });
 });
 router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
@@ -60824,7 +61300,10 @@ router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(..
       const [row] = await db.insert(tuitionPaymentsTable).values({ schoolId, studentId, amount, month, method, paidOn, receiptNo, note: str3(body.note, 300), createdBy: viewer.id }).returning();
       await writeAudit(schoolId, viewer.id, "tuition.payment", studentId, { amount, month, receiptNo });
       const parents = await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(eq(parentLinksTable.studentId, studentId));
-      await pushNotice(parents.map((item) => item.id), "announcements", `\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430 \xB7 \u2116 ${receiptNo}`, `${amount.toLocaleString("ru-RU")} \u0441\u0443\u043C \u0437\u0430 ${month}`, "/parent", { telegram: true });
+      await pushNotice(parents.map((item) => item.id), "announcements", (lang) => `${tl(lang, "To\u2018lov qabul qilindi", "\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430", "Payment received")} \xB7 \u2116 ${receiptNo}`, (lang) => {
+        const sum = amount.toLocaleString("ru-RU");
+        return tl(lang, `${month} uchun ${sum} so\u2018m`, `${sum} \u0441\u0443\u043C \u0437\u0430 ${month}`, `${sum} UZS for ${month}`);
+      }, "/parent", { telegram: true });
       res.status(201).json({ payment: row });
       return;
     } catch (error) {
@@ -60951,20 +61430,20 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   const [slot] = await db.select({ teacherId: timetableSlotsTable.teacherId, subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(and(eq(timetableSlotsTable.classId, classId), eq(timetableSlotsTable.weekday, weekday), eq(timetableSlotsTable.period, period))).limit(1);
   const pupils = await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student")));
   const parents = pupils.length ? await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, pupils.map((item) => item.id))) : [];
-  const text3 = kind === "cancelled" ? "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : kind === "room" ? `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}` : "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F";
+  const text3 = (lang) => kind === "cancelled" ? tl(lang, "dars bekor qilindi", "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D", "the lesson is cancelled") : kind === "room" ? tl(lang, `dars ${room}-xonada`, `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}`, `the lesson is in room ${room}`) : tl(lang, "o\u2018qituvchi almashadi", "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F", "a substitute teacher");
   const day2 = date2.split("-").reverse().join(".");
-  const what = `${day2}, ${period}-\u0439 \u0443\u0440\u043E\u043A${slot?.subject ? ` (${slot.subject})` : ""}`;
+  const what = (lang) => `${day2}, ${tl(lang, `${period}-dars`, `${period}-\u0439 \u0443\u0440\u043E\u043A`, `lesson ${period}`)}${slot?.subject ? ` (${subjectPlain(lang, slot.subject)})` : ""}`;
   const note = values.note ? `. ${values.note}` : "";
   await pushNotice(
     [...pupils.map((item) => item.id), ...parents.map((item) => item.id), ...slot?.teacherId && slot.teacherId !== teacherId ? [slot.teacherId] : []],
     "lessons",
-    `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F \xB7 ${klass.name}`,
-    `${what}: ${text3}${note}`,
+    (lang) => `${tl(lang, "Jadval o\u2018zgardi", "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F", "Timetable change")} \xB7 ${klass.name}`,
+    (lang) => `${what(lang)}: ${text3(lang)}${note}`,
     "/schedule",
     { telegram: true }
   );
   if (kind === "substitute" && teacherId) {
-    await pushNotice([teacherId], "lessons", `\u0412\u044B \u0437\u0430\u043C\u0435\u043D\u044F\u0435\u0442\u0435 \u0443\u0440\u043E\u043A \xB7 ${klass.name}`, `${what}${room ? `, \u043A\u0430\u0431. ${room}` : ""}${note}`, "/schedule", { telegram: true });
+    await pushNotice([teacherId], "lessons", (lang) => `${tl(lang, "Siz darsni almashtirasiz", "\u0412\u044B \u0437\u0430\u043C\u0435\u043D\u044F\u0435\u0442\u0435 \u0443\u0440\u043E\u043A", "You take a lesson")} \xB7 ${klass.name}`, (lang) => `${what(lang)}${room ? `, ${tl(lang, `${room}-xona`, `\u043A\u0430\u0431. ${room}`, `room ${room}`)}` : ""}${note}`, "/schedule", { telegram: true });
   }
   res.json({ change: row });
 });

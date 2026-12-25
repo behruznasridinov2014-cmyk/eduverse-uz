@@ -281,6 +281,19 @@ router.post("/topics", requireAuthenticatedRole("teacher", "school_director", "s
   res.status(201).json({ topic: created, aiConfigured: isAiConfigured() });
 });
 
+/**
+ * A topic is either published for everybody or bound to a class. Members of the class read a
+ * published topic (it is shown in their online lesson); drafts are for its managers only.
+ */
+async function canReadTopic(viewer: { id: string; role: AccountRole }, topic: { status: string; classId: string | null; createdBy: string }): Promise<boolean> {
+  if (topic.status === "published" && !topic.classId) return true;
+  if (topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role)) return true;
+  if (!topic.classId) return false;
+  return topic.status === "published"
+    ? canViewClass(viewer.id, viewer.role, topic.classId)
+    : canManage(viewer.id, viewer.role, topic.classId);
+}
+
 router.get(
   "/topics/:topicId",
   requireAuthenticatedRole(
@@ -302,23 +315,9 @@ router.get(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    // A topic is either published for everybody or bound to a class. Drafts
-    // and topics of other classes stay hidden.
-    if (topic.status !== "published" || topic.classId) {
-      const allowed =
-        topic.createdBy === viewer.id ||
-        isGlobalAdminRole(viewer.role) ||
-        (topic.classId
-          ? topic.status === "published"
-            // Members of the class read the published topic (it is shown in
-            // their online lesson); only managers see drafts.
-            ? await canViewClass(viewer.id, viewer.role, topic.classId)
-            : await canManage(viewer.id, viewer.role, topic.classId)
-          : false);
-      if (!allowed) {
-        res.status(403).json({ error: "You cannot read this topic." });
-        return;
-      }
+    if (!(await canReadTopic(viewer, topic))) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     res.json({ topic });
   },
@@ -342,13 +341,19 @@ router.post(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
+    if (!(await canReadTopic(viewer, topic))) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
+    }
     let studentName = readString(req.body, "studentName", 80);
     const studentId = readString(req.body, "studentId", 64);
     if (!studentName && studentId && isValidUuid(studentId)) {
       const [row] = await db
         .select({ username: usersTable.username })
         .from(usersTable)
-        .where(eq(usersTable.id, studentId))
+        .innerJoin(classMembersTable, eq(classMembersTable.userId, usersTable.id))
+        // Only a pupil of the topic's own class can be named.
+        .where(and(eq(usersTable.id, studentId), topic.classId ? eq(classMembersTable.classId, topic.classId) : eq(usersTable.id, viewer.id)))
         .limit(1);
       studentName = row?.username;
     }
@@ -1133,7 +1138,7 @@ router.post("/classes/:classId/announcements", requireAuthenticatedRole(...staff
   const parentRows = studentIds.length ? await db.select({ parentId: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, studentIds)) : [];
   const [ctx] = await db.select({ name: classesTable.name }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   await notifyUsers([...studentIds, ...parentRows.map((row) => row.parentId)], (lang) => `📢 <b>${tl(lang, "E’lon", "Объявление", "Announcement")} · ${escapeHtml(ctx?.name ?? "")}</b>\n\n${escapeHtml(body)}`);
-  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", `Объявление · ${ctx?.name ?? ""}`, body, "/dashboard");
+  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", (lang) => `${tl(lang, "E’lon", "Объявление", "Notice")} · ${ctx?.name ?? ""}`, body, "/dashboard");
   res.status(201).json({ announcement: created });
 });
 

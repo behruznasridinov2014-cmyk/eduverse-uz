@@ -34,6 +34,9 @@ type Created = { role: string; name: string; className: string; login: string; p
 type StepNo = 1 | 2 | 3 | 4 | 5 | 6;
 
 const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
+const LETTERS_LATIN = ['A', 'B', 'V', 'G', 'D', 'E'];
+/** 7-Б and 7-B are the same class, whichever alphabet it was typed in. */
+const sameClass = (name: string) => name.toUpperCase().replace(/[АБВГДЕ]/g, (letter) => LETTERS_LATIN[LETTERS.indexOf(letter)]!);
 const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
 
 function nextStep(row: ClassRow): StepNo {
@@ -251,7 +254,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
   const [error, setError] = useState('');
   const chosen = [...letters, ...(other.trim() && !letters.includes(other.trim().toUpperCase()) ? [other.trim().toUpperCase()] : [])];
   const names = grade ? (chosen.length ? chosen.map((letter) => `${grade}-${letter}`) : [String(grade)]) : [];
-  const has = (name: string) => classes.some((item) => item.name.toLowerCase() === name.toLowerCase());
+  const has = (name: string) => classes.some((item) => sameClass(item.name) === sameClass(name));
   const fresh = names.filter((name) => !has(name));
   const taken = (value: string) => Boolean(grade) && has(`${grade}-${value}`);
   const toggleLetter = (value: string) => setLetters((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]));
@@ -285,7 +288,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
       <h3>{row ? t(language, 'Sinf va o‘qitish tili', 'Класс и язык обучения', 'Class and language') : t(language, 'Qaysi sinflarni yaratamiz?', 'Какие классы создаём?', 'Which classes?')}</h3>
       <Hint>{row
         ? t(language, 'O‘qitish tilini tanlang.', 'Выберите язык обучения.', 'Pick the language of teaching.')
-        : t(language, 'Raqamni va bir nechta harfni tanlang — masalan 7 va Б, Е: 7-Б va 7-Е birdan yaratiladi. Keyin sinfni tanlab, o‘quvchilar ro‘yxatini qo‘shasiz.', 'Выберите номер и одну или несколько букв — например 7 и Б, Е: сразу создадутся 7-Б и 7-Е. Потом выберете класс и добавите список учеников.', 'Pick the number and one or more letters, e.g. 7 and B, E: 7-B and 7-E are created at once. Then pick a class and add its pupils.')}</Hint>
+        : t(language, 'Raqamni va bir nechta harfni tanlang — masalan 7 va B, E: 7-B va 7-E birdan yaratiladi. Keyin sinfni tanlab, o‘quvchilar ro‘yxatini qo‘shasiz.', 'Выберите номер и одну или несколько букв — например 7 и Б, Е: сразу создадутся 7-Б и 7-Е. Потом выберете класс и добавите список учеников.', 'Pick the number and one or more letters, e.g. 7 and B, E: 7-B and 7-E are created at once. Then pick a class and add its pupils.')}</Hint>
       {!row && (
         <>
           <div className="cw-field">
@@ -297,7 +300,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
           <div className="cw-field">
             <span className="cw-label">{t(language, 'Harflar (bir nechtasini tanlash mumkin)', 'Буквы (можно несколько)', 'Letters (several allowed)')}</span>
             <div className="cw-letters">
-              {LETTERS.map((item) => <button type="button" key={item} className={`cw-pick ${letters.includes(item) ? 'on' : ''}`} aria-pressed={letters.includes(item)} disabled={taken(item)} onClick={() => toggleLetter(item)}>{item}</button>)}
+              {(language === 'Русский' ? LETTERS : LETTERS_LATIN).map((item) => <button type="button" key={item} className={`cw-pick ${letters.includes(item) ? 'on' : ''}`} aria-pressed={letters.includes(item)} disabled={taken(item)} onClick={() => toggleLetter(item)}>{item}</button>)}
               <input className="input cw-letter-input" value={other} onChange={(event) => setOther(event.target.value.replace(/[^\p{L}]/gu, '').slice(0, 1))} placeholder={t(language, 'boshqa', 'другая', 'other')} aria-label={t(language, 'Boshqa harf', 'Другая буква', 'Other letter')} />
             </div>
           </div>

@@ -396,7 +396,7 @@ export function SignatureStamp({
       <img src={signature} alt={tr(language, 'Teacher signature', 'Подпись учителя', 'O‘qituvchi imzosi')} />
       <span>
         {tr(language, 'Signed by', 'Подписал(а)', 'Imzolagan')} <b>{signedBy ?? ''}</b>
-        {signedAt ? ` · ${new Date(signedAt).toLocaleDateString()}` : ''}
+        {signedAt ? ` · ${new Date(signedAt).toLocaleDateString('ru-RU')}` : ''}
       </span>
     </div>
   );

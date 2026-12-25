@@ -22,7 +22,8 @@ import {
 } from "@workspace/db";
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { isValidUuid } from "../lib/school-access";
-import { NOTIFY_KINDS, mergePrefs, pushNotice } from "../lib/inbox";
+import { NOTIFY_KINDS, mergePrefs, noticeIn, pushNotice } from "../lib/inbox";
+import { tl } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -141,12 +142,13 @@ router.put("/me/notification-settings", requireAuthenticatedRole(...everyRole), 
   res.json({ prefs });
 });
 
-router.get("/me/notifications", requireAuthenticatedRole(...everyRole), async (_req, res) => {
+router.get("/me/notifications", requireAuthenticatedRole(...everyRole), async (req, res) => {
   const viewer = viewerOf(res);
   const items = await db.select().from(userNotificationsTable).where(eq(userNotificationsTable.userId, viewer.id)).orderBy(desc(userNotificationsTable.createdAt)).limit(30);
+  const lang = String(req.query.lang ?? "ru");
   const [count] = await db.select({ n: sql<number>`count(*)` }).from(userNotificationsTable).where(and(eq(userNotificationsTable.userId, viewer.id), isNull(userNotificationsTable.readAt)));
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ items: items.map(({ userId: _owner, ...item }) => item), unread: Number(count?.n ?? 0) });
+  res.json({ items: items.map(({ userId: _owner, ...item }) => ({ ...item, title: noticeIn(item.title, lang), body: noticeIn(item.body, lang) })), unread: Number(count?.n ?? 0) });
 });
 
 router.post("/me/notifications/read-all", requireAuthenticatedRole(...everyRole), async (_req, res) => {
@@ -241,7 +243,7 @@ router.post("/support/thread", requireAuthenticatedRole(...everyRole), supportLi
   if (channel === "school" && !schoolId) { res.status(400).json({ error: "You are not linked to a school yet." }); return; }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: viewer.id, channel, schoolId, authorId: viewer.id, fromStaff: false, body, readByOwner: true }).returning();
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  await pushNotice(await staffOf(channel, schoolId), "messages", `Новое сообщение: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
+  await pushNotice(await staffOf(channel, schoolId), "messages", (lang) => `${tl(lang, "Yangi xabar", "Новое сообщение", "New message")}: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
   res.status(201).json({ message: messageView(created!) });
 });
 
@@ -294,7 +296,7 @@ router.post("/support/inbox/:userId", requireAuthenticatedRole("platform_superad
   if (!isValidUuid(userId) || !(await canStaff(viewer, channel, userId))) { res.status(403).json({ error: "Not your inbox." }); return; }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: userId, channel, schoolId: await schoolOf(userId), authorId: viewer.id, fromStaff: true, body, readByStaff: true }).returning();
   await db.update(supportMessagesTable).set({ readByStaff: true }).where(and(eq(supportMessagesTable.threadUserId, userId), eq(supportMessagesTable.channel, channel), eq(supportMessagesTable.readByStaff, false)));
-  await pushNotice([userId], "messages", channel === "curator" ? "Ответ куратора EDUVERSE" : "Ответ администрации школы", body.slice(0, 140), "/support", { telegram: true });
+  await pushNotice([userId], "messages", (lang) => channel === "curator" ? tl(lang, "EDUVERSE kuratori javobi", "Ответ куратора EDUVERSE", "Reply from the EDUVERSE curator") : tl(lang, "Maktab ma’muriyati javobi", "Ответ администрации школы", "Reply from the school office"), body.slice(0, 140), "/support", { telegram: true });
   res.status(201).json({ message: messageView(created!) });
 });
 

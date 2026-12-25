@@ -3,6 +3,7 @@ import { Select } from './ui/select';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { Bot, CalendarCheck2, Megaphone, RefreshCw, Send, TableProperties, Trash2 } from 'lucide-react';
 import type { Language, SchoolData } from './school-data';
+import { uzDate } from './school-data';
 import { friendlyError } from './errors';
 import { SubmissionReviewDialog } from './school-panels';
 import { MARKS, markBand, scoreOf } from './marks';
@@ -111,7 +112,7 @@ export function AnnouncementsPanel({ school, user, language }: { school: SchoolD
             <article className="announce-item" key={item.id}>
               <div>
                 <p>{item.body}</p>
-                <small>{item.authorName} · {item.className} · {new Date(item.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
+                <small>{item.authorName} · {item.className} · {language === 'Uzbek' ? uzDate(new Date(item.createdAt)) : new Date(item.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
               </div>
               {canPost && (item.authorId === user.id) && (
                 <button type="button" className="btn small" onClick={() => void remove(item.id)} aria-label={t(language, 'O‘chirish', 'Удалить', 'Delete')}>

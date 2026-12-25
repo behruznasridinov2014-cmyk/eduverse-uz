@@ -16,7 +16,7 @@ import {
   type AccountRole,
 } from "@workspace/db";
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
-import { escapeHtml, notifyFamily, subjectText, tl } from "../lib/notify";
+import { escapeHtml, notifyFamily, subjectPlain, subjectText, tl } from "../lib/notify";
 import { pushNotice, studentsOfClasses, withParents } from "../lib/inbox";
 import {
   ASSIGNMENT_STATUSES,
@@ -974,7 +974,8 @@ router.post(
       })
       .returning();
 
-    await pushNotice(await studentsOfClasses([classId]), "homework", `Новое задание: ${title}`, `${subject}${dueAtResult.value ? ` · до ${dueAtResult.value.toLocaleDateString("ru-RU")}` : ""}`, "/classes", { telegram: true });
+    await pushNotice(await studentsOfClasses([classId]), "homework", (lang) => `${tl(lang, "Yangi vazifa", "Новое задание", "New homework")}: ${title}`,
+      (lang) => { const due = dueAtResult.value?.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" }); return `${subjectPlain(lang, subject)}${due ? ` · ${tl(lang, `${due} gacha`, `до ${due}`, `until ${due}`)}` : ""}`; }, "/classes", { telegram: true });
     res.status(201).json({ assignment });
   },
 );
@@ -1631,7 +1632,7 @@ router.patch(
         .where(eq(assignmentsTable.id, assignmentId))
         .limit(1);
       const grade = gradeOf(changes.score);
-      await pushNotice(await withParents([studentId]), "grades", `Новая оценка: ${grade}/10`, info?.subject ?? "", "/classes");
+      await pushNotice(await withParents([studentId]), "grades", (lang) => `${tl(lang, "Yangi baho", "Новая оценка", "New mark")}: ${grade}/10`, (lang) => subjectPlain(lang, info?.subject ?? ""), "/classes");
       await notifyFamily(
         studentId,
         (lang, name) => `📝 <b>${tl(lang, "Uy vazifasi", "Домашка", "Homework")}: ${grade}/10</b> · ${subjectText(lang, info?.subject ?? "")}

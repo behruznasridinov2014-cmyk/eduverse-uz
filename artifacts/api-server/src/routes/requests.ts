@@ -204,8 +204,12 @@ router.post("/schools/:schoolId/requests", requireAuthenticatedRole(...SCHOOL_ST
   // A quiet note for the owner in the bell only (no Telegram), so nobody is disturbed.
   const owners = await ownerIds();
   const name = await schoolName(schoolId);
-  const what: Record<Kind, string> = { enroll: "приняли учеников", expel: "отчислили / отключили", transfer: "перевели в другую школу", graduate: "выпуск", restore: "восстановили", edit: "исправили данные" };
-  await pushNotice(owners, "messages", `Школа: ${what[kind]}`, `${name}${reason ? ` · ${reason}` : ""}`, "/admin/history");
+  const what: Record<Kind, [string, string, string]> = {
+    enroll: ["o‘quvchilar qabul qilindi", "приняли учеников", "pupils admitted"], expel: ["chiqarildi / o‘chirildi", "отчислили / отключили", "expelled / switched off"],
+    transfer: ["boshqa maktabga o‘tkazildi", "перевели в другую школу", "moved to another school"], graduate: ["bitiruv", "выпуск", "graduation"],
+    restore: ["tiklandi", "восстановили", "restored"], edit: ["ma’lumotlar tuzatildi", "исправили данные", "details corrected"],
+  };
+  await pushNotice(owners, "messages", (lang) => `${tl(lang, "Maktab", "Школа", "School")}: ${tl(lang, ...what[kind])}`, `${name}${reason ? ` · ${reason}` : ""}`, "/admin/history");
   res.status(201).json({ id: row!.id, status: "approved", result });
 });
 
@@ -352,8 +356,7 @@ router.post("/admin/requests/:id/:decision", requireAuthenticatedRole(...OWNER_R
     await writeAudit(request.schoolId, viewer.id, `reject:${request.kind}`, request.targetUserId, { requestId: id, note });
   }
   if (request.authorId) {
-    const verdict = decision === "approve" ? "подтверждена" : "отклонена";
-    await pushNotice([request.authorId], "messages", `Заявка ${verdict}`, note, "/school/people");
+    await pushNotice([request.authorId], "messages", (lang) => decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "Заявка подтверждена", "Request approved") : tl(lang, "Ariza rad etildi", "Заявка отклонена", "Request rejected"), note, "/school/people");
     await notifyUsers([request.authorId], (lang) => `${decision === "approve" ? "✅" : "❌"} <b>${decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "Заявка подтверждена", "Request approved") : tl(lang, "Ariza rad etildi", "Заявка отклонена", "Request rejected")}</b>${note ? `\n${escapeHtml(note)}` : ""}`);
   }
   res.json({ status: request.status, result });

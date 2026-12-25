@@ -21,8 +21,8 @@ import {
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { schoolTopicOf } from "../lib/school-topics";
 import { canManageClass, isGlobalAdminRole, isValidUuid } from "../lib/school-access";
-import { pushNotice, withParents } from "../lib/inbox";
-import { notifyFamily, subjectText, tl } from "../lib/notify";
+import { packText, pushNotice, withParents } from "../lib/inbox";
+import { notifyFamily, subjectPlain, subjectText, tl } from "../lib/notify";
 
 const router: IRouter = Router();
 
@@ -412,14 +412,14 @@ export async function remindTrainer(teacherId: string, day: string, lessons: Arr
     if (!book.length) return;
     const lastEnd = Math.max(...lessons.map((lesson) => Date.parse(lesson.endsAt)));
     if (Date.now() < lastEnd + 2 * 3600000) return;
-    const title = `Тренажёр ${day}`;
+    const title = packText((lang) => `${tl(lang, "Trenajyor", "Тренажёр", "Trainer")} ${day}`, 160);
     const [already] = await db.select({ id: userNotificationsTable.id }).from(userNotificationsTable)
       .where(and(eq(userNotificationsTable.userId, teacherId), eq(userNotificationsTable.title, title))).limit(1);
     if (already) return;
     // Two page loads at once: only the first one writes the note.
     const [first] = await db.insert(noticeMarksTable).values({ key: `trainer:${teacherId}:${day}` }).onConflictDoNothing().returning({ key: noticeMarksTable.key });
     if (!first) return;
-    const parts: string[] = [];
+    const parts: Array<{ name: string; missing: number; of: number }> = [];
     const seen = new Set<string>();
     for (const lesson of book) {
       const key = `${lesson.classId}:${lesson.subject}`;
@@ -432,10 +432,14 @@ export async function remindTrainer(teacherId: string, day: string, lessons: Arr
       const done = await db.select({ id: trainerTestsTable.userId }).from(trainerTestsTable)
         .where(and(eq(trainerTestsTable.day, day), eq(trainerTestsTable.subject, lesson.subject), inArray(trainerTestsTable.userId, pupils.map((row) => row.id))));
       const missing = pupils.length - done.length;
-      if (missing > 0) parts.push(`${lesson.className}: ${missing} из ${pupils.length}`);
+      if (missing > 0) parts.push({ name: lesson.className, missing, of: pupils.length });
     }
     // Write the note even when everyone did it, so it is checked only once a day.
-    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: parts.length ? `Не прошли тест: ${parts.join(", ")}. Могут исправить в течение 24 часов.` : "Все ученики прошли тест.", link: "/teacher" });
+    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: packText((lang) => {
+      if (!parts.length) return tl(lang, "Hamma o‘quvchi testdan o‘tdi.", "Все ученики прошли тест.", "Every pupil has done the test.");
+      const list = parts.map((part) => `${part.name}: ${tl(lang, `${part.of} tadan ${part.missing} tasi`, `${part.missing} из ${part.of}`, `${part.missing} of ${part.of}`)}`).join(", ");
+      return tl(lang, `Testdan o‘tmaganlar: ${list}. 24 soat ichida tuzatishlari mumkin.`, `Не прошли тест: ${list}. Могут исправить в течение 24 часов.`, `Not done yet: ${list}. They can still do it within 24 hours.`);
+    }, 400), link: "/teacher" });
   } catch {
     /* a reminder never breaks the page */
   }
@@ -447,7 +451,7 @@ export default router;
 async function announceTrainer(studentId: string, score: number, total: number, subject: string): Promise<void> {
   try {
     const people = await withParents([studentId]);
-    await pushNotice(people, "grades", `Тренажёр дня: ${score} из ${total}`, subjectText("ru", subject), "/trainer");
+    await pushNotice(people, "grades", (lang) => `${tl(lang, "Kunlik trenajyor", "Тренажёр дня", "Daily trainer")}: ${score} / ${total}`, (lang) => subjectPlain(lang, subject), "/trainer");
     await notifyFamily(studentId, (lang, name) => `🧠 <b>${tl(lang, "Kunlik trenajyor", "Тренажёр дня", "Daily trainer")}: ${score} / ${total}</b>\n👤 ${name}${subject ? `\n📖 ${subjectText(lang, subject)}` : ""}\n${score / total >= 0.75 ? tl(lang, "👏 Zo‘r natija!", "👏 Отличный результат!", "👏 Great result!") : tl(lang, "Mavzuni yana bir ko‘rib chiqing.", "Стоит повторить тему.", "Worth reviewing the topic.")}`, true);
   } catch { /* a notice never breaks the test */ }
 }

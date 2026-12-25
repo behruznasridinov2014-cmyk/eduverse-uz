@@ -468,7 +468,7 @@ router.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), l
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
     const title = (await topicOf(topicKey))?.topic.title ?? "";
-    await pushNotice(teachers, "messages", `Вопрос ученика: ${pupil?.name ?? ""}`, `${title ? `«${title}» · ` : ""}${text}`.slice(0, 300), "/course");
+    await pushNotice(teachers, "messages", (lang) => `${tl(lang, "O‘quvchi savoli", "Вопрос ученика", "A pupil asks")}: ${pupil?.name ?? ""}`, `${title ? `«${title}» · ` : ""}${text}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `🙋 <b>${tl(lang, "O‘quvchi savoli", "Вопрос ученика", "A pupil asks")}</b>\n👤 ${escapeHtml(pupil?.name ?? "")}${title ? `\n📖 ${escapeHtml(title)}` : ""}\n💬 ${escapeHtml(text)}`);
   }
   res.status(201).json({ id: row?.id });

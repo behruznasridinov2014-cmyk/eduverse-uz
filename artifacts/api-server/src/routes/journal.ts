@@ -16,7 +16,7 @@ import {
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { canManageClass, isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { tashkentNow } from "./timetable";
-import { notifyFamily, subjectText, tl, escapeHtml } from "../lib/notify";
+import { notifyFamily, subjectPlain, subjectText, tl, escapeHtml } from "../lib/notify";
 import { pushNotice, withParents } from "../lib/inbox";
 
 /*
@@ -193,12 +193,14 @@ router.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF), limite
   }
   // The pupil and the parents hear about a new mark or an absence.
   if ((mark !== null || absent) && changed) {
-    const SUBJECT_NAME: Record<string, string> = { physics: "Физика", chemistry: "Химия", biology: "Биология", math: "Математика" };
     const day = date.split("-").reverse().join(".");
     await notifyFamily(studentId, (lang, name) => absent
       ? `⚠️ <b>${tl(lang, "Jurnalda «nb» (kelmadi)", "В журнале «нб» (не был на уроке)", "Absent («ab») in the journal")}</b>\n👤 ${name}\n📖 ${subjectText(lang, subject)} · ${day}`
       : `${kind === "behavior" ? "🙂" : "📘"} <b>${kind === "behavior" ? tl(lang, "Xulq", "Поведение", "Behaviour") : kind === "homework" ? tl(lang, "Uy vazifasi bahosi", "Оценка за домашку", "Homework mark") : tl(lang, "Darsdagi baho", "Оценка за урок", "Lesson mark")}: ${mark}/10</b>\n👤 ${name}\n📖 ${subjectText(lang, subject)} · ${day}${comment ? `\n💬 ${escapeHtml(comment)}` : ""}`, true);
-    await pushNotice(await withParents([studentId]), "grades", absent ? `«нб» в журнале: ${SUBJECT_NAME[subject] ?? subject}` : `${kind === "behavior" ? "Поведение" : kind === "homework" ? "Оценка за домашку" : "Оценка за урок"}: ${mark}/10`, `${SUBJECT_NAME[subject] ?? subject}, ${day}`, "/grades");
+    await pushNotice(await withParents([studentId]), "grades", (lang) => absent
+      ? `${tl(lang, "Jurnalda «nb»", "«нб» в журнале", "Absent in the journal")}: ${subjectPlain(lang, subject)}`
+      : `${kind === "behavior" ? tl(lang, "Xulq", "Поведение", "Behaviour") : kind === "homework" ? tl(lang, "Uy vazifasi bahosi", "Оценка за домашку", "Homework mark") : tl(lang, "Darsdagi baho", "Оценка за урок", "Lesson mark")}: ${mark}/10`,
+      (lang) => `${subjectPlain(lang, subject)}, ${day}`, "/grades");
   }
   res.json({ ok: true });
 });

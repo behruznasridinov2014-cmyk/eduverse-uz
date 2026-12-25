@@ -36,6 +36,7 @@ import type { AppLanguage } from './localization';
 import { ForgotPassword } from './forgot-password';
 import { getAuthErrorMessage, useAuth } from './auth-context';
 import { QrApprovePanel, QrSignInPanel, QR_COPY } from './qr-login';
+import { RightsLine } from './legal';
 import { QrScannerButton } from './qr-scanner';
 import { UserAvatar, useMustChangePassword } from './school-tools';
 import { ProfileSections } from './account';
@@ -867,7 +868,7 @@ function AuthFrame({
         </aside>
         <section className="auth-panel">{children}</section>
       </main>
-      <footer className="auth-footer">EDUVERSE-UZ <span>·</span> {copy.openMaterials}</footer>
+      <footer className="auth-footer"><RightsLine language={language} /></footer>
     </div>
   );
 }
@@ -1126,6 +1127,7 @@ export function ProfilePage({
           {copy.logout}
         </button>
       </div>
+      <RightsLine language={language} />
     </section>
   );
 }
