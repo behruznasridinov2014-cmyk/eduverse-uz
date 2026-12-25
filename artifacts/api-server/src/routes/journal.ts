@@ -38,7 +38,7 @@ const kindOf = (value: unknown): MarkKind => (value === "behavior" ? "behavior" 
 const keyOf = (subject: string, kind: MarkKind) => (kind === "class" ? subject : `${kind}:${subject}`);
 const limiter = createRateLimiter(600, 10 * 60 * 1000, "Too many changes. Try again later.", "journal-marks");
 
-async function access(viewer: Viewer, classId: string) {
+export async function classAccess(viewer: Viewer, classId: string) {
   const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   if (!klass) return null;
   if (isGlobalAdminRole(viewer.role)) return { schoolId: klass.schoolId, manager: true };
@@ -52,7 +52,7 @@ async function access(viewer: Viewer, classId: string) {
 }
 
 /** Subjects of a class from the timetable; a teacher gets only their own (all of them if the class has no timetable). */
-async function subjectsFor(viewer: Viewer, classId: string, manager: boolean) {
+export async function subjectsFor(viewer: Viewer, classId: string, manager: boolean) {
   const slots = await db.select({ subject: timetableSlotsTable.subject, weekday: timetableSlotsTable.weekday, teacherId: timetableSlotsTable.teacherId })
     .from(timetableSlotsTable).where(eq(timetableSlotsTable.classId, classId));
   const mine = manager ? slots : slots.filter((slot) => slot.teacherId === viewer.id);
@@ -76,7 +76,7 @@ router.get("/classes/:classId/marks", requireAuthenticatedRole(...STAFF), async 
   const classId = String(req.params.classId);
   if (!isValidUuid(classId)) { res.status(400).json({ error: "Invalid class." }); return; }
   const viewer = viewerOf(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess(viewer, classId);
   if (!allowed) { res.status(403).json({ error: "Not your class." }); return; }
   const { slots, subjects } = await subjectsFor(viewer, classId, allowed.manager);
   const wanted = String(req.query.subject ?? "");
@@ -116,7 +116,7 @@ router.get("/classes/:classId/overview", requireAuthenticatedRole(...STAFF), asy
   const classId = String(req.params.classId);
   if (!isValidUuid(classId)) { res.status(400).json({ error: "Invalid class." }); return; }
   const viewer = viewerOf(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess(viewer, classId);
   if (!allowed) { res.status(403).json({ error: "Not your class." }); return; }
   const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
   const today = tashkentNow().date;
@@ -162,7 +162,7 @@ router.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF), limite
   const classId = String(req.params.classId);
   if (!isValidUuid(classId)) { res.status(400).json({ error: "Invalid class." }); return; }
   const viewer = viewerOf(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess(viewer, classId);
   if (!allowed) { res.status(403).json({ error: "Not your class." }); return; }
   const body = (typeof req.body === "object" && req.body) ? req.body as Record<string, unknown> : {};
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";

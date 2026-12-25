@@ -634,3 +634,64 @@ export const lessonLiveOpenedTable = pgTable("lesson_live_opened", {
 }, (table) => [
   uniqueIndex("lesson_live_opened_unique").on(table.classId, table.topicKey),
 ]);
+
+/**
+ * A summative work of the 100-point system (grades 5–11): «БСБ» after a chapter (1–3 a quarter,
+ * 50 points together) or «ЧСБ» at the end of the quarter (40 points). The remaining 10 points are
+ * the average of the ordinary marks of the quarter, so they are never stored.
+ */
+export const summativeWorksTable = pgTable("summative_works", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  /** The school year by its first calendar year: 2026 = 2026–2027. */
+  year: integer("year").notNull(),
+  quarter: integer("quarter").notNull(),
+  /** "bsb" or "chsb". */
+  kind: text("kind").notNull(),
+  /** 1…3 for a БСБ, 1 for the ЧСБ. */
+  number: integer("number").notNull().default(1),
+  title: text("title").notNull().default(""),
+  maxPoints: integer("max_points").notNull(),
+  createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("summative_works_unique").on(table.classId, table.subject, table.year, table.quarter, table.kind, table.number),
+]);
+
+/** One pupil's result of a summative work. `points` null + `absent` = was not there and has not retaken it yet. */
+export const summativePointsTable = pgTable("summative_points", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workId: uuid("work_id").notNull().references(() => summativeWorksTable.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  points: integer("points"),
+  absent: boolean("absent").notNull().default(false),
+  /** A retake: "" (none), "valid" (good reason, full points) or "invalid" (at most 65 %). */
+  retake: text("retake").notNull().default(""),
+  markedBy: uuid("marked_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("summative_points_unique").on(table.workId, table.studentId),
+  index("summative_points_student_idx").on(table.studentId),
+]);
+
+/** «Ребёнка не будет»: a parent warns in advance; the class teacher accepts and the absence is excused at once. */
+export const absenceNoticesTable = pgTable("absence_notices", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  parentId: uuid("parent_id").references(() => usersTable.id, { onDelete: "set null" }),
+  fromDate: text("from_date").notNull(),
+  toDate: text("to_date").notNull(),
+  /** "illness", "family", "event" or "other". */
+  reason: text("reason").notNull(),
+  note: text("note").notNull().default(""),
+  /** "sent", "accepted" or "declined". */
+  status: text("status").notNull().default("sent"),
+  decidedBy: uuid("decided_by").references(() => usersTable.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("absence_notices_class_idx").on(table.classId, table.status),
+  index("absence_notices_student_idx").on(table.studentId),
+]);

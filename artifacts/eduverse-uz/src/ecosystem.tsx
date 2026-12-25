@@ -572,9 +572,8 @@ type Payments = { plan: { monthlyFee: number; discountPercent: number; due: numb
 /** Parents do not pay through the platform any more, so the tuition block is hidden (code kept). */
 const SHOW_TUITION = false as boolean;
 
-export function ParentWeekPanel({ language, onOpen }: { language: Language; onOpen: (path: string) => void }) {
+export function ParentWeekPanel({ language, onOpen, active, more }: { language: Language; onOpen: (path: string) => void; active: number; more?: (child: { id: string; name: string }) => ReactNode }) {
   const children = useLoad<{ children: Array<{ id: string; name: string }> }>('/api/me/children');
-  const [active, setActive] = useState(0);
   const child = children.data?.children[Math.min(active, (children.data?.children.length ?? 1) - 1)];
   const report = useLoad<WeekReport>(child ? `/api/me/children/${child.id}/report` : null);
   const payments = useLoad<Payments>(SHOW_TUITION && child ? `/api/students/${child.id}/payments` : null);
@@ -582,9 +581,6 @@ export function ParentWeekPanel({ language, onOpen }: { language: Language; onOp
   const r = report.data;
   return (
     <div className="eco">
-      {children.data.children.length > 1 && (
-        <LensRow>{children.data.children.map((item, index) => <button key={item.id} type="button" className={index === active ? 'on' : ''} onClick={() => setActive(index)}>{item.name}</button>)}</LensRow>
-      )}
       <Section icon={<CalendarCheck2 size={16} />} title={children.data.children.length > 1 ? t(language, `Bu hafta · ${child.name}`, `Эта неделя · ${child.name}`, `This week · ${child.name}`) : t(language, 'Bu hafta', 'Эта неделя', 'This week')} actions={<button type="button" className="btn small" onClick={() => onOpen('/messages')}><MessageCircle size={14} /> {t(language, 'O‘qituvchiga yozish', 'Написать учителю', 'Write to a teacher')}</button>}>
         {report.error ? <ErrorNote error={report.error} language={language} /> : !r ? <LoadingBlock language={language} /> : <>
           <div className="eco-stats compact">
@@ -602,6 +598,7 @@ export function ParentWeekPanel({ language, onOpen }: { language: Language; onOp
           {r.subjects.length === 0 && r.absences.length === 0 && <p className="muted">{t(language, 'Bu haftada jurnalda yozuv yo‘q.', 'За эту неделю в журнале нет записей.', 'No journal entries this week.')}</p>}
         </>}
       </Section>
+      {more?.(child)}
       {SHOW_TUITION && payments.data?.plan && (
         <Section icon={<Wallet size={16} />} title={t(language, 'O‘qish to‘lovi', 'Оплата обучения', 'Tuition')}>
           <div className="eco-stats compact">

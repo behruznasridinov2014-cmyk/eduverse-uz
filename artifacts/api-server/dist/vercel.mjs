@@ -21348,27 +21348,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router20;
+    module.exports = Router21;
     module.exports.Route = Route;
-    function Router20(options) {
-      if (!(this instanceof Router20)) {
-        return new Router20(options);
+    function Router21(options) {
+      if (!(this instanceof Router21)) {
+        return new Router21(options);
       }
       const opts = options || {};
-      function router20(req, res, next) {
-        router20.handle(req, res, next);
+      function router21(req, res, next) {
+        router21.handle(req, res, next);
       }
-      Object.setPrototypeOf(router20, this);
-      router20.caseSensitive = opts.caseSensitive;
-      router20.mergeParams = opts.mergeParams;
-      router20.params = {};
-      router20.strict = opts.strict;
-      router20.stack = [];
-      return router20;
+      Object.setPrototypeOf(router21, this);
+      router21.caseSensitive = opts.caseSensitive;
+      router21.mergeParams = opts.mergeParams;
+      router21.params = {};
+      router21.strict = opts.strict;
+      router21.stack = [];
+      return router21;
     }
-    Router20.prototype = function() {
+    Router21.prototype = function() {
     };
-    Router20.prototype.param = function param(name, fn) {
+    Router21.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -21388,7 +21388,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router20.prototype.handle = function handle(req, res, callback) {
+    Router21.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -21515,7 +21515,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router20.prototype.use = function use(handler) {
+    Router21.prototype.use = function use(handler) {
       let offset = 0;
       let path = "/";
       if (typeof handler !== "function") {
@@ -21548,7 +21548,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router20.prototype.route = function route(path) {
+    Router21.prototype.route = function route(path) {
       const route2 = new Route(path);
       const layer = new Layer(path, {
         sensitive: this.caseSensitive,
@@ -21563,7 +21563,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router20.prototype[method] = function(path) {
+      Router21.prototype[method] = function(path) {
         const route = this.route(path);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21746,13 +21746,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router20 = require_router();
+    var Router21 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router20 = null;
+      var router21 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21761,13 +21761,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router20 === null) {
-            router20 = new Router20({
+          if (router21 === null) {
+            router21 = new Router21({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router20;
+          return router21;
         }
       });
     };
@@ -21838,15 +21838,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router20 = this.router;
+      var router21 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router20.use(path, fn2);
+          return router21.use(path, fn2);
         }
         debug(".use app under %s", path);
         fn2.mountpath = path;
         fn2.parent = this;
-        router20.use(path, function mounted_app(req, res, next) {
+        router21.use(path, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -24269,7 +24269,7 @@ var require_express = __commonJS({
     var EventEmitter = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router20 = require_router();
+    var Router21 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -24291,8 +24291,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router20.Route;
-    exports.Router = Router20;
+    exports.Route = Router21.Route;
+    exports.Router = Router21;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -33290,9 +33290,9 @@ var require_postgres_interval = __commonJS({
     var NUMBER = "([+-]?\\d+)";
     var YEAR = NUMBER + "\\s+years?";
     var MONTH = NUMBER + "\\s+mons?";
-    var DAY2 = NUMBER + "\\s+days?";
+    var DAY3 = NUMBER + "\\s+days?";
     var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
-    var INTERVAL = new RegExp([YEAR, MONTH, DAY2, TIME].map(function(regexString) {
+    var INTERVAL = new RegExp([YEAR, MONTH, DAY3, TIME].map(function(regexString) {
       return "(" + regexString + ")?";
     }).join("\\s*"));
     var positions = {
@@ -43336,7 +43336,7 @@ var init_school = __esm({
 });
 
 // ../../lib/db/src/schema/learning.ts
-var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable, lessonLiveOpenedTable;
+var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable, lessonLiveOpenedTable, summativeWorksTable, summativePointsTable, absenceNoticesTable;
 var init_learning = __esm({
   "../../lib/db/src/schema/learning.ts"() {
     "use strict";
@@ -43865,6 +43865,57 @@ var init_learning = __esm({
     }, (table) => [
       uniqueIndex("lesson_live_opened_unique").on(table.classId, table.topicKey)
     ]);
+    summativeWorksTable = pgTable("summative_works", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+      subject: text("subject").notNull(),
+      /** The school year by its first calendar year: 2026 = 2026–2027. */
+      year: integer("year").notNull(),
+      quarter: integer("quarter").notNull(),
+      /** "bsb" or "chsb". */
+      kind: text("kind").notNull(),
+      /** 1…3 for a БСБ, 1 for the ЧСБ. */
+      number: integer("number").notNull().default(1),
+      title: text("title").notNull().default(""),
+      maxPoints: integer("max_points").notNull(),
+      createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      uniqueIndex("summative_works_unique").on(table.classId, table.subject, table.year, table.quarter, table.kind, table.number)
+    ]);
+    summativePointsTable = pgTable("summative_points", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      workId: uuid("work_id").notNull().references(() => summativeWorksTable.id, { onDelete: "cascade" }),
+      studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+      points: integer("points"),
+      absent: boolean("absent").notNull().default(false),
+      /** A retake: "" (none), "valid" (good reason, full points) or "invalid" (at most 65 %). */
+      retake: text("retake").notNull().default(""),
+      markedBy: uuid("marked_by").references(() => usersTable.id, { onDelete: "set null" }),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      uniqueIndex("summative_points_unique").on(table.workId, table.studentId),
+      index("summative_points_student_idx").on(table.studentId)
+    ]);
+    absenceNoticesTable = pgTable("absence_notices", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+      studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+      parentId: uuid("parent_id").references(() => usersTable.id, { onDelete: "set null" }),
+      fromDate: text("from_date").notNull(),
+      toDate: text("to_date").notNull(),
+      /** "illness", "family", "event" or "other". */
+      reason: text("reason").notNull(),
+      note: text("note").notNull().default(""),
+      /** "sent", "accepted" or "declined". */
+      status: text("status").notNull().default("sent"),
+      decidedBy: uuid("decided_by").references(() => usersTable.id, { onDelete: "set null" }),
+      decidedAt: timestamp("decided_at", { withTimezone: true }),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      index("absence_notices_class_idx").on(table.classId, table.status),
+      index("absence_notices_student_idx").on(table.studentId)
+    ]);
   }
 });
 
@@ -43969,6 +44020,7 @@ var init_ecosystem = __esm({
 var schema_exports = {};
 __export(schema_exports, {
   ACCOUNT_ROLES: () => ACCOUNT_ROLES,
+  absenceNoticesTable: () => absenceNoticesTable,
   accountRoleEnum: () => accountRoleEnum,
   assignmentStatusEnum: () => assignmentStatusEnum,
   assignmentSubmissionsTable: () => assignmentSubmissionsTable,
@@ -44025,6 +44077,8 @@ __export(schema_exports, {
   subjectsTable: () => subjectsTable,
   submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
+  summativePointsTable: () => summativePointsTable,
+  summativeWorksTable: () => summativeWorksTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
   telegramOutboxTable: () => telegramOutboxTable,
@@ -44053,6 +44107,7 @@ var init_schema2 = __esm({
 var src_exports = {};
 __export(src_exports, {
   ACCOUNT_ROLES: () => ACCOUNT_ROLES,
+  absenceNoticesTable: () => absenceNoticesTable,
   accountRoleEnum: () => accountRoleEnum,
   assignmentStatusEnum: () => assignmentStatusEnum,
   assignmentSubmissionsTable: () => assignmentSubmissionsTable,
@@ -44112,6 +44167,8 @@ __export(src_exports, {
   subjectsTable: () => subjectsTable,
   submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
+  summativePointsTable: () => summativePointsTable,
+  summativeWorksTable: () => summativeWorksTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
   telegramOutboxTable: () => telegramOutboxTable,
@@ -45469,12 +45526,12 @@ var init_honest_check = __esm({
 
 // src/app.ts
 var import_cookie_parser = __toESM(require_cookie_parser(), 1);
-var import_express20 = __toESM(require_express2(), 1);
+var import_express21 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
 // src/routes/index.ts
-var import_express19 = __toESM(require_express2(), 1);
+var import_express20 = __toESM(require_express2(), 1);
 
 // src/routes/auth.ts
 init_drizzle_orm();
@@ -52826,6 +52883,10 @@ router3.get(
     const subject = typeof req.query.subject === "string" ? req.query.subject.trim().slice(0, 40) : "";
     const marks = await db.select().from(attendanceTable).where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.subject, subject)));
     const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+    if (subject) {
+      const wholeDay = await db.select().from(attendanceTable).where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.subject, ""), eq(attendanceTable.status, "excused")));
+      for (const mark of wholeDay) if (!byStudent.has(mark.studentId)) byStudent.set(mark.studentId, mark);
+    }
     const mayManage = await canManage(viewer.id, viewer.role, classId);
     res.json({
       date: date2,
@@ -54341,17 +54402,17 @@ async function loadClassContext(classId) {
 async function authorizeClass(user3, classId) {
   const schoolClass = await loadClassContext(classId);
   if (!schoolClass) return null;
-  const [schoolRole4, classRole3] = await Promise.all([
+  const [schoolRole5, classRole3] = await Promise.all([
     schoolMembershipRole(user3.id, schoolClass.schoolId),
     classMembershipRole(user3.id, classId)
   ]);
   return {
     schoolClass,
-    schoolRole: schoolRole4,
+    schoolRole: schoolRole5,
     classRole: classRole3,
-    canAccess: isGlobalAdminRole(user3.role) || canManageSchool(user3.role, schoolRole4) || Boolean(classRole3),
-    canManage: canManageClass(user3.role, schoolRole4, classRole3),
-    canReview: canReviewAssignments(user3.role, schoolRole4, classRole3),
+    canAccess: isGlobalAdminRole(user3.role) || canManageSchool(user3.role, schoolRole5) || Boolean(classRole3),
+    canManage: canManageClass(user3.role, schoolRole5, classRole3),
+    canReview: canReviewAssignments(user3.role, schoolRole5, classRole3),
     canSubmit: canSubmitAssignment(user3.role, classRole3)
   };
 }
@@ -54469,12 +54530,12 @@ router5.get(
       res.status(404).json({ error: "School not found." });
       return;
     }
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!isGlobalAdminRole(user3.role) && !schoolRole4) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!isGlobalAdminRole(user3.role) && !schoolRole5) {
       forbidden(res);
       return;
     }
-    res.json({ school: school2, role: schoolRole4 });
+    res.json({ school: school2, role: schoolRole5 });
   }
 );
 router5.get(
@@ -54484,8 +54545,8 @@ router5.get(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54507,8 +54568,8 @@ router5.post(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54521,12 +54582,12 @@ router5.post(
     if (!isGlobalAdminRole(user3.role)) {
       const managerAssignable = [
         ...MEMBER_ROLES_A_SCHOOL_MANAGER_CAN_ADD,
-        ...schoolRole4 === "school_director" ? ["school_admin", "school_director"] : []
+        ...schoolRole5 === "school_director" ? ["school_admin", "school_director"] : []
       ];
       if (!managerAssignable.includes(role)) {
         forbidden(
           res,
-          schoolRole4 === "school_director" ? "School directors can add staff, students, and parents." : "School administrators can add students, teachers, and parents."
+          schoolRole5 === "school_director" ? "School directors can add staff, students, and parents." : "School administrators can add students, teachers, and parents."
         );
         return;
       }
@@ -54551,8 +54612,8 @@ router5.delete(
     const schoolId = String(req.params.schoolId);
     const userId = String(req.params.userId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54566,7 +54627,7 @@ router5.delete(
         forbidden(res, "Only EDUVERSE staff can remove a school director.");
         return;
       }
-      if (targetRole === "school_admin" && schoolRole4 !== "school_director") {
+      if (targetRole === "school_admin" && schoolRole5 !== "school_director") {
         forbidden(res, "Only the director can remove a deputy.");
         return;
       }
@@ -54601,13 +54662,13 @@ router5.get(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!isGlobalAdminRole(user3.role) && !schoolRole4) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!isGlobalAdminRole(user3.role) && !schoolRole5) {
       forbidden(res);
       return;
     }
     const conditions = [eq(classesTable.schoolId, schoolId)];
-    if (!isGlobalAdminRole(user3.role) && !isSchoolManagementRole(schoolRole4 ?? "")) {
+    if (!isGlobalAdminRole(user3.role) && !isSchoolManagementRole(schoolRole5 ?? "")) {
       const memberClasses = await db.select({ classId: classMembersTable.classId }).from(classMembersTable).where(eq(classMembersTable.userId, user3.id));
       if (memberClasses.length === 0) {
         res.json({ classes: [] });
@@ -54640,8 +54701,8 @@ router5.post(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54683,7 +54744,7 @@ router5.get(
       forbidden(res, "Class access denied.");
       return;
     }
-    const { schoolClass, schoolRole: schoolRole4, classRole: classRole3 } = authorization;
+    const { schoolClass, schoolRole: schoolRole5, classRole: classRole3 } = authorization;
     res.json({
       class: {
         ...schoolClass,
@@ -54691,7 +54752,7 @@ router5.get(
         teacherCount: await classMemberCount(schoolClass.id, "teacher")
       },
       role: classRole3,
-      schoolRole: schoolRole4
+      schoolRole: schoolRole5
     });
   }
 );
@@ -54780,15 +54841,15 @@ router5.post(
       return;
     }
     const member = await db.transaction(async (transaction) => {
-      const schoolRole4 = isSchoolMemberRole(accountRole) ? accountRole : null;
-      if (schoolRole4) {
+      const schoolRole5 = isSchoolMemberRole(accountRole) ? accountRole : null;
+      if (schoolRole5) {
         await transaction.insert(schoolMembersTable).values({
           schoolId: authorization.schoolClass.schoolId,
           userId,
-          role: schoolRole4
+          role: schoolRole5
         }).onConflictDoUpdate({
           target: [schoolMembersTable.schoolId, schoolMembersTable.userId],
-          set: { role: schoolRole4 }
+          set: { role: schoolRole5 }
         });
       }
       const [created] = await transaction.insert(classMembersTable).values({ classId, userId, role }).onConflictDoUpdate({
@@ -55760,14 +55821,14 @@ function readOutline(raw, bookId, pages) {
 var QUARTER_WEEKS = [8, 8, 10, 8];
 function quarterWeeks(year) {
   if (!year || !Array.isArray(year.quarters) || year.quarters.length !== 4) return QUARTER_WEEKS;
-  const DAY2 = 864e5;
+  const DAY3 = 864e5;
   const off = (year.holidays ?? []).map((item) => [Date.parse(`${item.from}T00:00:00Z`), Date.parse(`${item.to}T00:00:00Z`)]);
   const weeks = year.quarters.map((quarter) => {
     const start = Date.parse(`${quarter.start}T00:00:00Z`);
     const end = Date.parse(`${quarter.end}T00:00:00Z`);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
     let days = 0;
-    for (let at = start; at <= end; at += DAY2) {
+    for (let at = start; at <= end; at += DAY3) {
       const weekday = new Date(at).getUTCDay();
       if (weekday === 0 || weekday === 6) continue;
       if (off.some(([from, to]) => at >= from && at <= to)) continue;
@@ -56678,8 +56739,8 @@ router7.get("/classes/:classId/course", requireAuthenticatedRole(...everyRole3),
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.read) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -56690,7 +56751,7 @@ router7.get("/classes/:classId/course", requireAuthenticatedRole(...everyRole3),
     klass ? loadCalendar(klass.schoolId) : Promise.resolve(null)
   ]);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ progress, pace, calendar, canEdit: access2.edit });
+  res.json({ progress, pace, calendar, canEdit: access.edit });
 });
 router7.put("/classes/:classId/course/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), progressLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
@@ -56701,8 +56762,8 @@ router7.put("/classes/:classId/course/:topicKey", requireAuthenticatedRole("teac
     return;
   }
   const viewer = viewerOf2(res);
-  const access2 = await classAccess(viewer, classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewer, classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can mark topics." });
     return;
   }
@@ -56716,8 +56777,8 @@ router7.delete("/classes/:classId/course/:topicKey", requireAuthenticatedRole("t
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can mark topics." });
     return;
   }
@@ -56732,8 +56793,8 @@ router7.put("/classes/:classId/course-pace/:book", requireAuthenticatedRole("tea
     res.status(400).json({ error: "Lessons per week must be 1 to 10." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can change this." });
     return;
   }
@@ -56777,13 +56838,13 @@ router7.get("/schools/:schoolId/calendar", requireAuthenticatedRole(...everyRole
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const access2 = await schoolAccess(viewerOf2(res), schoolId);
-  if (!access2.read) {
+  const access = await schoolAccess(viewerOf2(res), schoolId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this school." });
     return;
   }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ calendar: await loadCalendar(schoolId), canEdit: access2.edit });
+  res.json({ calendar: await loadCalendar(schoolId), canEdit: access.edit });
 });
 router7.put("/schools/:schoolId/calendar", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), progressLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
@@ -56792,8 +56853,8 @@ router7.put("/schools/:schoolId/calendar", requireAuthenticatedRole("school_dire
     return;
   }
   const viewer = viewerOf2(res);
-  const access2 = await schoolAccess(viewer, schoolId);
-  if (!access2.edit) {
+  const access = await schoolAccess(viewer, schoolId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the director can change the calendar." });
     return;
   }
@@ -56838,8 +56899,8 @@ router7.get("/trainer/rating", requireAuthenticatedRole(...everyRole3), async (r
     return;
   }
   if (viewer.role !== "student") {
-    const access2 = await classAccess(viewer, classId);
-    if (!access2.read) {
+    const access = await classAccess(viewer, classId);
+    if (!access.read) {
       res.status(403).json({ error: "Not your class." });
       return;
     }
@@ -56904,8 +56965,8 @@ router7.get("/trainer/class/:classId", requireAuthenticatedRole("teacher", "scho
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const access2 = await classAccess(viewer, classId);
-  if (!access2.read) {
+  const access = await classAccess(viewer, classId);
+  if (!access.read) {
     res.status(403).json({ error: "Not your class." });
     return;
   }
@@ -59873,6 +59934,78 @@ var homeroom_default = router13;
 init_drizzle_orm();
 var import_express14 = __toESM(require_express2(), 1);
 init_src();
+
+// src/lib/report-card.ts
+var round1 = (value) => Math.round(value * 10) / 10;
+var toFive = (total) => total >= 86 ? 5 : total >= 66 ? 4 : total >= 30 ? 3 : 2;
+var plannedBsb = (lessonsPerWeek) => lessonsPerWeek >= 5 ? 3 : lessonsPerWeek >= 3 ? 2 : 1;
+var retakeCap = (max2) => Math.floor(max2 * 65 / 100);
+var MIN_FORMATIVE = 4;
+var schoolYearOf = (date2) => Number(date2.slice(0, 4)) - (Number(date2.slice(5, 7)) >= 8 ? 0 : 1);
+function quartersOf(year, own) {
+  if (own?.length === 4 && schoolYearOf(own[0].start) === year) return own;
+  return [
+    { start: `${year}-09-02`, end: `${year}-10-31` },
+    { start: `${year}-11-09`, end: `${year}-12-27` },
+    { start: `${year + 1}-01-12`, end: `${year + 1}-03-20` },
+    { start: `${year + 1}-03-30`, end: `${year + 1}-05-25` }
+  ];
+}
+function quarterAt(quarters, date2) {
+  let found = 1;
+  quarters.forEach((quarter, index2) => {
+    if (date2 >= quarter.start) found = index2 + 1;
+  });
+  return found;
+}
+function quarterSpan(quarters, quarter, year) {
+  const next = quarters[quarter];
+  const before = next ? new Date(Date.parse(`${next.start}T12:00:00Z`) - 864e5).toISOString().slice(0, 10) : `${year + 1}-07-31`;
+  return { from: quarter === 1 ? `${year}-08-01` : quarters[quarter - 1].start, to: before };
+}
+function quarterResult(marks, works) {
+  const exact = marks.length ? marks.reduce((sum, mark) => sum + mark, 0) / marks.length : null;
+  const bsbWorks = works.filter((work) => work.kind === "bsb");
+  const done = bsbWorks.filter((work) => work.points !== null);
+  const bsbExact = done.length ? done.reduce((sum, work) => sum + work.points, 0) / done.reduce((sum, work) => sum + work.max, 0) * 50 : null;
+  const last = works.find((work) => work.kind === "chsb");
+  const chsbExact = last && last.points !== null ? last.points / last.max * 40 : null;
+  const complete = bsbWorks.length > 0 && done.length === bsbWorks.length && chsbExact !== null;
+  const earned = (exact ?? 0) + (bsbExact ?? 0) + (chsbExact ?? 0);
+  const possible = (exact === null ? 0 : 10) + (bsbExact === null ? 0 : 50) + (chsbExact === null ? 0 : 40);
+  const total = complete ? Math.round(round1(earned)) : null;
+  return {
+    formative: exact === null ? null : round1(exact),
+    marks: marks.length,
+    bsb: bsbExact === null ? null : round1(bsbExact),
+    chsb: chsbExact === null ? null : round1(chsbExact),
+    total,
+    five: total === null ? null : toFive(total),
+    sofar: total === null && possible ? Math.round(earned / possible * 100) : null
+  };
+}
+function yearResult(totals) {
+  const known = totals.filter((total2) => total2 !== null);
+  if (!known.length) return null;
+  const total = Math.round(known.reduce((sum, value) => sum + value, 0) / known.length);
+  return { total, five: toFive(total), quarters: known.length };
+}
+function forecast(marks, works) {
+  const chsb = works.find((work) => work.kind === "chsb");
+  const others = works.filter((work) => work.kind === "bsb" && work.points !== null);
+  if (!others.length || !marks.length || chsb && chsb.points !== null) return null;
+  const max2 = chsb?.max ?? 40;
+  const least = (goal) => {
+    for (let points = 0; points <= max2; points += 1) {
+      const result = quarterResult(marks, [...others, { kind: "chsb", max: max2, points }]);
+      if (result.five !== null && result.five >= goal) return points;
+    }
+    return null;
+  };
+  return { max: max2, need: [5, 4, 3].map((five) => ({ five, points: least(five) })) };
+}
+
+// src/routes/demo.ts
 var router14 = (0, import_express14.Router)();
 var OWNER_ROLES2 = ["education_admin", "ministry_admin", "platform_superadmin"];
 var viewerOf9 = (res) => res.locals.authenticatedUser;
@@ -59915,10 +60048,10 @@ router14.post("/admin/demo-school", requireAuthenticatedRole(...OWNER_ROLES2), a
   }
   const pupils = created.filter((person) => person.role === "student");
   const statuses = ["present", "present", "present", "present", "late", "present", "absent", "present", "present", "excused"];
-  for (let day2 = 1; day2 <= 5; day2 += 1) {
+  for (let day3 = 1; day3 <= 5; day3 += 1) {
     for (let index2 = 0; index2 < pupils.length; index2 += 1) {
       const pupil = pupils[index2];
-      await db.insert(attendanceTable).values({ classId: pupil.className === "7-\u0410" ? classA : classB, studentId: pupil.userId, markedBy: physicsTeacher, attendanceDate: isoDay3(day2), subject: "\u0424\u0438\u0437\u0438\u043A\u0430", status: statuses[(index2 + day2) % statuses.length] }).onConflictDoNothing();
+      await db.insert(attendanceTable).values({ classId: pupil.className === "7-\u0410" ? classA : classB, studentId: pupil.userId, markedBy: physicsTeacher, attendanceDate: isoDay3(day3), subject: "\u0424\u0438\u0437\u0438\u043A\u0430", status: statuses[(index2 + day3) % statuses.length] }).onConflictDoNothing();
     }
   }
   const marks = [5, 4, 5, 3, 4, 5, 4, 5, 4, 5];
@@ -59961,13 +60094,25 @@ router14.post("/admin/demo-school", requireAuthenticatedRole(...OWNER_ROLES2), a
       }
     }
   }
-  for (let day2 = 0; day2 < 4; day2 += 1) {
+  for (let day3 = 0; day3 < 4; day3 += 1) {
     for (let index2 = 0; index2 < pupils.length; index2 += 2) {
       const pupil = pupils[index2];
-      await db.insert(trainerResultsTable).values({ userId: pupil.userId, classId: pupil.className === "7-\u0410" ? classA : classB, day: isoDay3(day2), score: (index2 + day2) % 6, total: 5 }).onConflictDoNothing();
+      await db.insert(trainerResultsTable).values({ userId: pupil.userId, classId: pupil.className === "7-\u0410" ? classA : classB, day: isoDay3(day3), score: (index2 + day3) % 6, total: 5 }).onConflictDoNothing();
     }
   }
   await fillDemoTimetable(schoolId);
+  const day2 = isoDay3(0);
+  const year = schoolYearOf(day2);
+  const quarters = quartersOf(year);
+  const now = quarterAt(quarters, day2);
+  for (const classId of [classA, classB]) {
+    const classPupils = pupils.filter((pupil) => (pupil.className === "7-\u0410" ? classA : classB) === classId);
+    const subjects = (await db.selectDistinct({ subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(eq(timetableSlotsTable.classId, classId))).map((row) => row.subject);
+    const works = subjects.flatMap((subject) => Array.from({ length: now }, (_, index2) => index2 + 1).flatMap((quarter) => ["bsb", "chsb"].filter((kind) => kind === "bsb" || quarter < now).map((kind) => ({ classId, subject, year, quarter, kind, number: 1, title: "", maxPoints: kind === "bsb" ? 50 : 40, createdBy: physicsTeacher }))));
+    if (!works.length) continue;
+    const saved = await db.insert(summativeWorksTable).values(works).returning({ id: summativeWorksTable.id, max: summativeWorksTable.maxPoints });
+    await db.insert(summativePointsTable).values(saved.flatMap((work, at) => classPupils.map((pupil, index2) => ({ workId: work.id, studentId: pupil.userId, points: Math.round(work.max * (62 + (index2 * 7 + at * 5) % 37) / 100), markedBy: physicsTeacher }))));
+  }
   await writeAudit(schoolId, viewer.id, "demo-create", null, { people: created.length });
   res.status(201).json({ school: school2, created: created.map(({ userId: _id, ...rest }) => rest) });
 });
@@ -60018,7 +60163,7 @@ var ATTENDANCE_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemist
 var kindOf = (value) => value === "behavior" ? "behavior" : value === "homework" ? "homework" : "class";
 var keyOf = (subject, kind) => kind === "class" ? subject : `${kind}:${subject}`;
 var limiter = createRateLimiter(600, 10 * 60 * 1e3, "Too many changes. Try again later.", "journal-marks");
-async function access(viewer, classId) {
+async function classAccess2(viewer, classId) {
   const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   if (!klass) return null;
   if (isGlobalAdminRole(viewer.role)) return { schoolId: klass.schoolId, manager: true };
@@ -60053,7 +60198,7 @@ router15.get("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), asy
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -60092,7 +60237,7 @@ router15.get("/classes/:classId/overview", requireAuthenticatedRole(...STAFF2), 
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -60134,7 +60279,7 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -60147,8 +60292,8 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
   const absent = kind === "class" && body.absent === true;
   const mark = body.mark === null || body.mark === void 0 ? null : Number(body.mark);
   const comment = typeof body.comment === "string" ? body.comment.replace(/\s+/g, " ").trim().slice(0, 200) || null : null;
-  const realDate = DATE_RE2.test(date2) && !Number.isNaN(Date.parse(`${date2}T12:00:00Z`)) && (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).toISOString().slice(0, 10) === date2;
-  if (!SUBJECT_RE2.test(subject) || !realDate || !isValidUuid(studentId)) {
+  const realDate2 = DATE_RE2.test(date2) && !Number.isNaN(Date.parse(`${date2}T12:00:00Z`)) && (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).toISOString().slice(0, 10) === date2;
+  if (!SUBJECT_RE2.test(subject) || !realDate2 || !isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid mark." });
     return;
   }
@@ -60205,13 +60350,619 @@ router15.get("/me/marks", requireAuthenticatedRole("student"), async (_req, res)
 });
 var journal_default = router15;
 
-// src/routes/ai-tools.ts
+// src/routes/report-cards.ts
 init_drizzle_orm();
 var import_express16 = __toESM(require_express2(), 1);
 init_src();
-init_ai_content();
+init_inbox();
+init_notify();
 var router16 = (0, import_express16.Router)();
 var viewerOf11 = (res) => res.locals.authenticatedUser;
+var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var MANAGERS3 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
+var STAFF3 = ["teacher", ...MANAGERS3];
+var DATE_RE3 = /^\d{4}-\d{2}-\d{2}$/;
+var DAY = 864e5;
+var limiter2 = createRateLimiter(300, 10 * 60 * 1e3, "Too many changes. Try again later.", "report-cards");
+var noticeLimiter = createRateLimiter(30, 60 * 60 * 1e3, "Too many requests. Try again later.", "absence-notices");
+var noStore = (res) => res.setHeader("Cache-Control", "private, no-store");
+var quarterOf = (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1 && number <= 4 ? number : null;
+};
+var workName = (lang, kind, number) => kind === "chsb" ? tl(lang, "ChSB", "\u0427\u0421\u0411", "Quarter test") : `${tl(lang, "BSB", "\u0411\u0421\u0411", "Chapter test")} ${number}`;
+var sameSubject2 = (value) => subjectPlain("ru", value).trim().toLowerCase();
+async function calendarOf(schoolId, today2) {
+  const [row] = await db.select({ quarters: schoolCalendarTable.quarters }).from(schoolCalendarTable).where(eq(schoolCalendarTable.schoolId, schoolId)).limit(1);
+  const year = schoolYearOf(today2);
+  const quarters = quartersOf(year, row?.quarters);
+  return { year, quarters, current: quarterAt(quarters, today2) };
+}
+async function schoolRole3(viewer, schoolId) {
+  const [row] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.userId, viewer.id))).limit(1);
+  return row?.role ?? null;
+}
+async function managesSchool(viewer, schoolId) {
+  if (isGlobalAdminRole(viewer.role)) return true;
+  const role = await schoolRole3(viewer, schoolId);
+  return role === "school_director" || role === "school_admin";
+}
+async function classForCards(viewer, classId) {
+  if (!isValidUuid(classId)) return null;
+  const [klass] = await db.select({ id: classesTable.id, schoolId: classesTable.schoolId, homeroom: classesTable.homeroomTeacherId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
+  if (!klass) return null;
+  return klass.homeroom === viewer.id || await managesSchool(viewer, klass.schoolId) ? klass : null;
+}
+var isMyChild = async (parentId, studentId) => (await db.select({ id: parentLinksTable.id }).from(parentLinksTable).where(and(eq(parentLinksTable.parentId, parentId), eq(parentLinksTable.studentId, studentId))).limit(1)).length > 0;
+async function loadCards(schoolId, classIds, onlyStudent) {
+  const today2 = tashkentNow().date;
+  const { year, quarters, current } = await calendarOf(schoolId, today2);
+  const spans = quarters.map((_, index2) => quarterSpan(quarters, index2 + 1, year));
+  const [from, to] = [spans[0].from, spans[3].to];
+  const quarterFor = (date2) => spans.findIndex((span) => date2 >= span.from && date2 <= span.to) + 1;
+  const [classes, members, slots] = await Promise.all([
+    db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade, homeroomTeacherId: classesTable.homeroomTeacherId }).from(classesTable).where(inArray(classesTable.id, classIds)).orderBy(asc(classesTable.grade), asc(classesTable.name)),
+    db.select({ classId: classMembersTable.classId, id: usersTable.id, name: usersTable.username, status: usersTable.status }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).where(and(inArray(classMembersTable.classId, classIds), eq(classMembersTable.role, "student"), ...onlyStudent ? [eq(usersTable.id, onlyStudent)] : [])).orderBy(asc(usersTable.username)),
+    db.select({ classId: timetableSlotsTable.classId, subject: timetableSlotsTable.subject, weekday: timetableSlotsTable.weekday, teacherId: timetableSlotsTable.teacherId }).from(timetableSlotsTable).where(inArray(timetableSlotsTable.classId, classIds))
+  ]);
+  const students = members.filter((row) => row.status === "active");
+  const ids = [...new Set(students.map((row) => row.id))];
+  const teacherIds = [...new Set([...slots.map((slot) => slot.teacherId), ...classes.map((item) => item.homeroomTeacherId)].filter((id) => Boolean(id)))];
+  const workColumns = { id: summativeWorksTable.id, classId: summativeWorksTable.classId, subject: summativeWorksTable.subject, quarter: summativeWorksTable.quarter, kind: summativeWorksTable.kind, number: summativeWorksTable.number, title: summativeWorksTable.title, max: summativeWorksTable.maxPoints };
+  const [teachers, journal, homework2, absences, ownWorks, points] = await Promise.all([
+    teacherIds.length ? db.select({ id: usersTable.id, name: usersTable.username }).from(usersTable).where(inArray(usersTable.id, teacherIds)) : [],
+    // A pupil who changed class inside the school keeps the marks of the old class.
+    ids.length ? db.select({ studentId: journalMarksTable.studentId, subject: journalMarksTable.subject, date: journalMarksTable.date, mark: journalMarksTable.mark }).from(journalMarksTable).innerJoin(classesTable, eq(classesTable.id, journalMarksTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(journalMarksTable.studentId, ids), gte(journalMarksTable.date, from), lte(journalMarksTable.date, to), isNotNull(journalMarksTable.mark))) : [],
+    ids.length ? db.select({ studentId: assignmentSubmissionsTable.studentId, score: assignmentSubmissionsTable.score, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentSubmissionsTable).innerJoin(assignmentsTable, eq(assignmentsTable.id, assignmentSubmissionsTable.assignmentId)).innerJoin(classesTable, eq(classesTable.id, assignmentsTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(assignmentSubmissionsTable.studentId, ids), isNotNull(assignmentSubmissionsTable.score), gte(assignmentsTable.createdAt, /* @__PURE__ */ new Date(`${from}T00:00:00+05:00`)))) : [],
+    ids.length ? db.select({ studentId: attendanceTable.studentId, date: attendanceTable.attendanceDate, subject: attendanceTable.subject, status: attendanceTable.status }).from(attendanceTable).where(and(inArray(attendanceTable.studentId, ids), inArray(attendanceTable.status, ["absent", "excused"]), gte(attendanceTable.attendanceDate, from), lte(attendanceTable.attendanceDate, today2))) : [],
+    db.select(workColumns).from(summativeWorksTable).where(and(inArray(summativeWorksTable.classId, classIds), eq(summativeWorksTable.year, year))),
+    ids.length ? db.select({ ...workColumns, studentId: summativePointsTable.studentId, points: summativePointsTable.points, absent: summativePointsTable.absent, retake: summativePointsTable.retake }).from(summativePointsTable).innerJoin(summativeWorksTable, eq(summativeWorksTable.id, summativePointsTable.workId)).innerJoin(classesTable, eq(classesTable.id, summativeWorksTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(summativePointsTable.studentId, ids), eq(summativeWorksTable.year, year))) : []
+  ]);
+  const teacherName = new Map(teachers.map((row) => [row.id, row.name]));
+  const marks = /* @__PURE__ */ new Map();
+  const names = /* @__PURE__ */ new Map();
+  const addMark = (studentId, subject, date2, mark) => {
+    const quarter = quarterFor(date2);
+    if (!quarter) return;
+    const key = `${studentId}|${sameSubject2(subject)}|${quarter}`;
+    const list2 = marks.get(key);
+    if (list2) list2.push(mark);
+    else marks.set(key, [mark]);
+    let own = names.get(studentId);
+    if (!own) {
+      own = /* @__PURE__ */ new Map();
+      names.set(studentId, own);
+    }
+    if (!own.has(sameSubject2(subject))) own.set(sameSubject2(subject), subject);
+  };
+  for (const row of journal) if (!row.subject.startsWith("behavior:")) addMark(row.studentId, row.subject.replace(/^homework:/, ""), row.date, row.mark);
+  for (const row of homework2) addMark(row.studentId, row.subject, tashkentNow(row.dueAt ?? row.createdAt).date, gradeOf(row.score));
+  const pointsOf = /* @__PURE__ */ new Map();
+  for (const row of points) {
+    const list2 = pointsOf.get(row.studentId);
+    if (list2) list2.push(row);
+    else pointsOf.set(row.studentId, [row]);
+  }
+  const plan = new Map(classes.map((klass) => {
+    const subjects = /* @__PURE__ */ new Map();
+    const day2 = /* @__PURE__ */ new Map();
+    for (const slot of slots) if (slot.classId === klass.id) {
+      const key = sameSubject2(slot.subject);
+      const item = subjects.get(key) ?? { subject: slot.subject, hours: 0, teachers: /* @__PURE__ */ new Set() };
+      item.hours += 1;
+      if (slot.teacherId) item.teachers.add(slot.teacherId);
+      subjects.set(key, item);
+      day2.set(slot.weekday, (day2.get(slot.weekday) ?? 0) + 1);
+    }
+    return [klass.id, { subjects, day: day2 }];
+  }));
+  const cards = students.map((student) => {
+    const klass = classes.find((item) => item.id === student.classId);
+    const { subjects, day: day2 } = plan.get(klass.id);
+    const mine = pointsOf.get(student.id) ?? [];
+    const all = new Map([...subjects].map(([key, item]) => [key, item.subject]));
+    for (const work of ownWorks) if (work.classId === klass.id && !all.has(sameSubject2(work.subject))) all.set(sameSubject2(work.subject), work.subject);
+    for (const [key, subject] of names.get(student.id) ?? []) if (!all.has(key)) all.set(key, subject);
+    const rows = [...all].map(([key, subject]) => {
+      const perQuarter = [1, 2, 3, 4].map((quarter) => {
+        const own = ownWorks.filter((work) => work.classId === klass.id && work.quarter === quarter && sameSubject2(work.subject) === key);
+        const got = mine.filter((row) => row.quarter === quarter && sameSubject2(row.subject) === key);
+        const here = got.filter((row) => row.classId === klass.id);
+        const works = (here.length || !got.length ? own : got).map((work) => {
+          const result = got.find((row) => row.id === work.id);
+          return { id: work.id, kind: work.kind, number: work.number, title: work.title, max: work.max, points: result?.points ?? null, absent: result?.absent ?? false, retake: result?.retake ?? "" };
+        }).sort((a, b) => a.kind.localeCompare(b.kind) || a.number - b.number);
+        const list2 = marks.get(`${student.id}|${key}|${quarter}`) ?? [];
+        const plain = works;
+        return { quarter, ...quarterResult(list2, plain), works, need: quarter === current ? forecast(list2, plain) : null };
+      });
+      const info = subjects.get(key);
+      return { subject, hours: info?.hours ?? 0, teacher: [...info?.teachers ?? []].map((id) => teacherName.get(id) ?? "").filter(Boolean).join(", "), quarters: perQuarter, year: yearResult(perQuarter.map((item) => item.total)) };
+    });
+    const missed = [1, 2, 3, 4].map((quarter) => {
+      const own = absences.filter((row) => row.studentId === student.id && quarterFor(String(row.date).slice(0, 10)) === quarter);
+      let absent = 0;
+      let excused = 0;
+      for (const date2 of new Set(own.map((row) => String(row.date).slice(0, 10)))) {
+        const rowsOfDay = own.filter((row) => String(row.date).slice(0, 10) === date2);
+        const lessons = rowsOfDay.filter((row) => row.subject);
+        if (lessons.length) for (const row of lessons) {
+          if (row.status === "excused") excused += 1;
+          else absent += 1;
+        }
+        else {
+          const count2 = day2.get((/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay() || 7) ?? 1;
+          if (rowsOfDay[0].status === "excused") excused += count2;
+          else absent += count2;
+        }
+      }
+      return { quarter, absent, excused };
+    });
+    return { student: { id: student.id, name: student.name }, classId: klass.id, className: klass.name, scale: klass.grade >= 5 ? 100 : 10, homeroom: klass.homeroomTeacherId ? teacherName.get(klass.homeroomTeacherId) ?? "" : "", subjects: rows, missed };
+  });
+  return { year, quarters, current, classes, plan, works: ownWorks, teacherName, cards };
+}
+async function cardAnswer(schoolId, loaded, cards) {
+  const [school2] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolId)).limit(1);
+  return { school: school2?.name ?? "", year: loaded.year, quarters: loaded.quarters, current: loaded.current, cards };
+}
+async function pupilCard(studentId) {
+  const [klass] = await db.select({ id: classesTable.id, schoolId: classesTable.schoolId }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student"))).orderBy(desc(classesTable.grade)).limit(1);
+  if (!klass) return { school: "", year: schoolYearOf(tashkentNow().date), quarters: [], current: 1, cards: [] };
+  const loaded = await loadCards(klass.schoolId, [klass.id], studentId);
+  return cardAnswer(klass.schoolId, loaded, loaded.cards);
+}
+router16.get("/me/report-card", requireAuthenticatedRole("student"), async (_req, res) => {
+  noStore(res);
+  res.json(await pupilCard(viewerOf11(res).id));
+});
+router16.get("/me/children/:studentId/report-card", requireAuthenticatedRole("parent"), async (req, res) => {
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  noStore(res);
+  res.json(await pupilCard(studentId));
+});
+router16.get("/classes/:classId/report-cards", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+  const klass = await classForCards(viewerOf11(res), String(req.params.classId));
+  if (!klass) {
+    res.status(403).json({ error: "Only the class teacher and the management see the report cards." });
+    return;
+  }
+  const loaded = await loadCards(klass.schoolId, [klass.id]);
+  noStore(res);
+  res.json(await cardAnswer(klass.schoolId, loaded, loaded.cards));
+});
+router16.get("/classes/:classId/summative", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+  const classId = String(req.params.classId);
+  if (!isValidUuid(classId)) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  const viewer = viewerOf11(res);
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) {
+    res.status(403).json({ error: "Not your class." });
+    return;
+  }
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  const wanted = String(req.query.subject ?? "");
+  const subject = subjects.includes(wanted) ? wanted : subjects[0] ?? "";
+  const loaded = await loadCards(allowed.schoolId, [classId]);
+  const quarter = quarterOf(req.query.quarter) ?? loaded.current;
+  const key = sameSubject2(subject);
+  const works = subject ? loaded.works.filter((work) => work.quarter === quarter && sameSubject2(work.subject) === key).sort((a, b) => a.kind.localeCompare(b.kind) || a.number - b.number) : [];
+  const hours = loaded.plan.get(classId)?.subjects.get(key)?.hours ?? 0;
+  noStore(res);
+  res.json({
+    subject,
+    subjects,
+    quarter,
+    current: loaded.current,
+    quarters: loaded.quarters,
+    year: loaded.year,
+    grade: loaded.classes[0]?.grade ?? 0,
+    planned: plannedBsb(hours),
+    hours,
+    works: works.map(({ classId: _class, subject: _subject, quarter: _quarter, ...work }) => work),
+    students: loaded.cards.map((card) => {
+      const row = card.subjects.find((item) => sameSubject2(item.subject) === key)?.quarters[quarter - 1];
+      return {
+        ...card.student,
+        formative: row?.formative ?? null,
+        marks: row?.marks ?? 0,
+        bsb: row?.bsb ?? null,
+        chsb: row?.chsb ?? null,
+        total: row?.total ?? null,
+        five: row?.five ?? null,
+        sofar: row?.sofar ?? null,
+        points: (row?.works ?? []).filter((work) => works.some((item) => item.id === work.id)).map(({ id, points, absent, retake }) => ({ workId: id, points, absent, retake }))
+      };
+    })
+  });
+});
+router16.put("/classes/:classId/summative/works", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const classId = String(req.params.classId);
+  if (!isValidUuid(classId)) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  const viewer = viewerOf11(res);
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) {
+    res.status(403).json({ error: "Not your class." });
+    return;
+  }
+  const body = isRecord14(req.body) ? req.body : {};
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  const quarter = quarterOf(body.quarter);
+  const kind = body.kind === "bsb" || body.kind === "chsb" ? body.kind : null;
+  const number = kind === "chsb" ? 1 : Number(body.number);
+  const max2 = Number(body.max);
+  if (!quarter || !kind || !Number.isInteger(number) || number < 1 || number > 3) {
+    res.status(400).json({ error: "Invalid work." });
+    return;
+  }
+  if (!Number.isInteger(max2) || max2 < 5 || max2 > 100) {
+    res.status(400).json({ error: "The most points are from 5 to 100." });
+    return;
+  }
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  if (!subjects.includes(subject)) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const [klass] = await db.select({ grade: classesTable.grade }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
+  if ((klass?.grade ?? 0) < 5) {
+    res.status(400).json({ error: "The 100-point system is for grades 5\u201311." });
+    return;
+  }
+  const today2 = tashkentNow().date;
+  const { year, quarters } = await calendarOf(allowed.schoolId, today2);
+  if (quarters[quarter - 1].start > today2) {
+    res.status(400).json({ error: "This quarter has not started yet." });
+    return;
+  }
+  const where = and(eq(summativeWorksTable.classId, classId), eq(summativeWorksTable.subject, subject), eq(summativeWorksTable.year, year), eq(summativeWorksTable.quarter, quarter), eq(summativeWorksTable.kind, kind), eq(summativeWorksTable.number, number));
+  const [existing] = await db.select({ id: summativeWorksTable.id }).from(summativeWorksTable).where(where).limit(1);
+  if (existing) {
+    const [top] = await db.select({ points: summativePointsTable.points }).from(summativePointsTable).where(and(eq(summativePointsTable.workId, existing.id), isNotNull(summativePointsTable.points))).orderBy(desc(summativePointsTable.points)).limit(1);
+    if ((top?.points ?? 0) > max2) {
+      res.status(400).json({ error: "A pupil already has more points than this." });
+      return;
+    }
+  }
+  const title = cleanText(body.title, 120) ?? "";
+  const [work] = await db.insert(summativeWorksTable).values({ classId, subject, year, quarter, kind, number, title, maxPoints: max2, createdBy: viewer.id }).onConflictDoUpdate({ target: [summativeWorksTable.classId, summativeWorksTable.subject, summativeWorksTable.year, summativeWorksTable.quarter, summativeWorksTable.kind, summativeWorksTable.number], set: { title, maxPoints: max2, updatedAt: /* @__PURE__ */ new Date() } }).returning({ id: summativeWorksTable.id });
+  res.status(existing ? 200 : 201).json({ id: work.id });
+});
+async function workFor(viewer, classId, workId) {
+  if (!isValidUuid(classId) || !isValidUuid(workId)) return null;
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) return null;
+  const [work] = await db.select().from(summativeWorksTable).where(and(eq(summativeWorksTable.id, workId), eq(summativeWorksTable.classId, classId))).limit(1);
+  if (!work) return null;
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  return subjects.includes(work.subject) ? { ...work, schoolId: allowed.schoolId } : null;
+}
+router16.delete("/classes/:classId/summative/works/:workId", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const work = await workFor(viewer, String(req.params.classId), String(req.params.workId));
+  if (!work) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const removed = await db.select({ id: summativePointsTable.id }).from(summativePointsTable).where(eq(summativePointsTable.workId, work.id));
+  await db.delete(summativeWorksTable).where(eq(summativeWorksTable.id, work.id));
+  await writeAudit(work.schoolId, viewer.id, "summative:delete", null, { classId: work.classId, subject: work.subject, quarter: work.quarter, kind: work.kind, number: work.number, results: removed.length });
+  res.json({ deleted: true });
+});
+router16.put("/classes/:classId/summative/works/:workId/points", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const work = await workFor(viewer, String(req.params.classId), String(req.params.workId));
+  if (!work) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const raw = isRecord14(req.body) && Array.isArray(req.body.points) ? req.body.points : [];
+  if (raw.length === 0 || raw.length > 100) {
+    res.status(400).json({ error: "Invalid points." });
+    return;
+  }
+  const rows = /* @__PURE__ */ new Map();
+  for (const item of raw) {
+    if (!isRecord14(item) || !isValidUuid(item.studentId)) {
+      res.status(400).json({ error: "Invalid points." });
+      return;
+    }
+    const absent = item.absent === true;
+    const points = absent || item.points === null || item.points === void 0 ? null : Number(item.points);
+    if (points !== null && (!Number.isInteger(points) || points < 0 || points > work.maxPoints)) {
+      res.status(400).json({ error: "The points are more than the work allows." });
+      return;
+    }
+    rows.set(item.studentId, { points, absent, retake: item.retake === "valid" || item.retake === "invalid" ? item.retake : "" });
+  }
+  const ids = [...rows.keys()];
+  const [members, before] = await Promise.all([
+    db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, work.classId), eq(classMembersTable.role, "student"), inArray(classMembersTable.userId, ids))),
+    db.select({ studentId: summativePointsTable.studentId, points: summativePointsTable.points, absent: summativePointsTable.absent, retake: summativePointsTable.retake }).from(summativePointsTable).where(and(eq(summativePointsTable.workId, work.id), inArray(summativePointsTable.studentId, ids)))
+  ]);
+  if (new Set(members.map((row) => row.id)).size !== ids.length) {
+    res.status(404).json({ error: "This pupil is not in the class." });
+    return;
+  }
+  const old = new Map(before.map((row) => [row.studentId, row]));
+  for (const [studentId, row] of rows) {
+    if (!row.retake) continue;
+    const was = old.get(studentId);
+    if (row.points === null || !was || !(was.absent || was.retake || was.points !== null && was.points * 100 < work.maxPoints * 30)) {
+      res.status(400).json({ error: "A retake is for a pupil who was absent or got under 30 %." });
+      return;
+    }
+    if (row.retake === "invalid") row.points = Math.min(row.points, retakeCap(work.maxPoints));
+  }
+  await db.transaction(async (tx) => {
+    const cleared = ids.filter((id) => rows.get(id).points === null && !rows.get(id).absent);
+    if (cleared.length) await tx.delete(summativePointsTable).where(and(eq(summativePointsTable.workId, work.id), inArray(summativePointsTable.studentId, cleared)));
+    for (const studentId of ids) {
+      const row = rows.get(studentId);
+      if (row.points === null && !row.absent) continue;
+      await tx.insert(summativePointsTable).values({ workId: work.id, studentId, ...row, markedBy: viewer.id }).onConflictDoUpdate({ target: [summativePointsTable.workId, summativePointsTable.studentId], set: { ...row, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
+    }
+  });
+  const news = ids.filter((id) => {
+    const row = rows.get(id);
+    const was = old.get(id);
+    return (row.points !== null || row.absent) && (!was || was.points !== row.points || was.absent !== row.absent);
+  });
+  for (let at = 0; at < news.length; at += 8) {
+    await Promise.all(news.slice(at, at + 8).map(async (studentId) => {
+      const row = rows.get(studentId);
+      const text3 = (lang) => row.absent ? tl(lang, "topshirmagan, qayta topshirish kerak", "\u043D\u0435 \u043F\u0438\u0441\u0430\u043B(\u0430), \u043D\u0443\u0436\u043D\u0430 \u043F\u0435\u0440\u0435\u0441\u0434\u0430\u0447\u0430", "missed, a retake is needed") : tl(lang, `${work.maxPoints} dan ${row.points} ball`, `${row.points} \u0438\u0437 ${work.maxPoints} \u0431\u0430\u043B\u043B\u043E\u0432`, `${row.points} of ${work.maxPoints} points`);
+      await notifyFamily(studentId, (lang, name) => `\u{1F4DD} <b>${workName(lang, work.kind, work.number)}: ${text3(lang)}</b>
+\u{1F464} ${name}
+\u{1F4D6} ${subjectText(lang, work.subject)}${work.title ? ` \xB7 ${escapeHtml(work.title)}` : ""}`, true);
+      await pushNotice(await withParents([studentId]), "grades", (lang) => `${workName(lang, work.kind, work.number)}: ${text3(lang)}`, (lang) => `${subjectPlain(lang, work.subject)}${work.title ? ` \xB7 ${work.title}` : ""}`, "/grades");
+    }));
+  }
+  res.json({ saved: ids.length });
+});
+router16.get("/schools/:schoolId/quarter-control", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!await managesSchool(viewerOf11(res), schoolId)) {
+    res.status(403).json({ error: "You cannot manage this school." });
+    return;
+  }
+  const classIds = (await db.select({ id: classesTable.id }).from(classesTable).where(and(eq(classesTable.schoolId, schoolId), gte(classesTable.grade, 5)))).map((row) => row.id);
+  noStore(res);
+  if (!classIds.length) {
+    const calendar = await calendarOf(schoolId, tashkentNow().date);
+    res.json({ quarter: calendar.current, current: calendar.current, quarters: calendar.quarters, rows: [] });
+    return;
+  }
+  const loaded = await loadCards(schoolId, classIds);
+  const quarter = quarterOf(req.query.quarter) ?? loaded.current;
+  const rows = loaded.classes.flatMap((klass) => {
+    const pupils = loaded.cards.filter((card) => card.classId === klass.id);
+    if (!pupils.length) return [];
+    return [...loaded.plan.get(klass.id).subjects].map(([key, info]) => {
+      const works = loaded.works.filter((work) => work.classId === klass.id && work.quarter === quarter && sameSubject2(work.subject) === key);
+      const results = pupils.map((card) => card.subjects.find((item) => sameSubject2(item.subject) === key).quarters[quarter - 1]);
+      const totals = results.map((row) => row.total).filter((total) => total !== null);
+      const planned = plannedBsb(info.hours);
+      const bsb = works.filter((work) => work.kind === "bsb").length;
+      const chsb = works.some((work) => work.kind === "chsb");
+      const missing = results.reduce((sum, row) => sum + row.works.filter((work) => work.points === null).length, 0);
+      const fewMarks = results.filter((row) => row.marks < MIN_FORMATIVE).length;
+      const optional = info.hours === 1 && quarter % 2 === 1 && works.length === 0;
+      return {
+        classId: klass.id,
+        className: klass.name,
+        subject: info.subject,
+        teacher: [...info.teachers].map((id) => loaded.teacherName.get(id) ?? "").filter(Boolean).join(", "),
+        planned,
+        bsb,
+        chsb,
+        missing,
+        fewMarks,
+        pupils: pupils.length,
+        closed: totals.length,
+        optional,
+        ready: optional || bsb >= planned && chsb && missing === 0,
+        average: totals.length ? Math.round(totals.reduce((sum, total) => sum + total, 0) / totals.length) : null,
+        quality: totals.length ? Math.round(totals.filter((total) => total >= 66).length / totals.length * 100) : null
+      };
+    });
+  });
+  res.json({ quarter, current: loaded.current, quarters: loaded.quarters, rows });
+});
+router16.post("/schools/:schoolId/quarter-control/remind", requireAuthenticatedRole(...MANAGERS3), limiter2, async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  const body = isRecord14(req.body) ? req.body : {};
+  const quarter = quarterOf(body.quarter);
+  const subject = typeof body.subject === "string" ? body.subject : "";
+  if (!isValidUuid(schoolId) || !isValidUuid(body.classId) || !quarter) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  if (!await managesSchool(viewerOf11(res), schoolId)) {
+    res.status(403).json({ error: "You cannot manage this school." });
+    return;
+  }
+  const [klass] = await db.select({ name: classesTable.name }).from(classesTable).where(and(eq(classesTable.id, body.classId), eq(classesTable.schoolId, schoolId))).limit(1);
+  const slots = klass ? await db.selectDistinct({ teacherId: timetableSlotsTable.teacherId }).from(timetableSlotsTable).where(and(eq(timetableSlotsTable.classId, body.classId), eq(timetableSlotsTable.subject, subject), isNotNull(timetableSlotsTable.teacherId))) : [];
+  if (!klass || !slots.length) {
+    res.status(404).json({ error: "This lesson has no teacher yet." });
+    return;
+  }
+  await pushNotice(
+    slots.map((slot) => slot.teacherId),
+    "announcements",
+    (lang) => tl(lang, `${quarter}-chorak ballarini to\u2018ldiring`, `\u0417\u0430\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u0431\u0430\u043B\u043B\u044B \u0437\u0430 ${quarter} \u0447\u0435\u0442\u0432\u0435\u0440\u0442\u044C`, `Fill in the points of quarter ${quarter}`),
+    (lang) => `${klass.name} \xB7 ${subjectPlain(lang, subject)}`,
+    "/teacher",
+    { telegram: true }
+  );
+  res.json({ sent: slots.length });
+});
+var REASONS = ["illness", "family", "event", "other"];
+var REASON_NAME = {
+  illness: ["Kasallik", "\u0411\u043E\u043B\u0435\u0437\u043D\u044C", "Illness"],
+  family: ["Oilaviy sabab", "\u0421\u0435\u043C\u0435\u0439\u043D\u044B\u0435 \u043E\u0431\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u0441\u0442\u0432\u0430", "Family reasons"],
+  event: ["Musobaqa / olimpiada", "\u0421\u043E\u0440\u0435\u0432\u043D\u043E\u0432\u0430\u043D\u0438\u0435 / \u043E\u043B\u0438\u043C\u043F\u0438\u0430\u0434\u0430", "Competition"],
+  other: ["Boshqa sabab", "\u0414\u0440\u0443\u0433\u0430\u044F \u043F\u0440\u0438\u0447\u0438\u043D\u0430", "Other reason"]
+};
+var plusDays = (date2, days) => new Date(Date.parse(`${date2}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+var realDate = (value) => typeof value === "string" && DATE_RE3.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) && plusDays(value, 0) === value;
+var spanText = (from, to) => from === to ? dateText(from) : `${dateText(from)} \u2013 ${dateText(to)}`;
+router16.get("/me/children/:studentId/absence-notices", requireAuthenticatedRole("parent"), async (req, res) => {
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const notices = await db.select({ id: absenceNoticesTable.id, from: absenceNoticesTable.fromDate, to: absenceNoticesTable.toDate, reason: absenceNoticesTable.reason, note: absenceNoticesTable.note, status: absenceNoticesTable.status }).from(absenceNoticesTable).where(eq(absenceNoticesTable.studentId, studentId)).orderBy(desc(absenceNoticesTable.createdAt)).limit(10);
+  noStore(res);
+  res.json({ notices });
+});
+router16.post("/me/children/:studentId/absence-notices", requireAuthenticatedRole("parent"), noticeLimiter, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewer.id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const body = isRecord14(req.body) ? req.body : {};
+  const today2 = tashkentNow().date;
+  const [from, to] = [body.from, body.to ?? body.from];
+  if (!realDate(from) || !realDate(to) || from > to) {
+    res.status(400).json({ error: "Choose the date." });
+    return;
+  }
+  if (from < today2 || from > plusDays(today2, 60) || to > plusDays(from, 13)) {
+    res.status(400).json({ error: "From today, at most 14 days." });
+    return;
+  }
+  const reason = REASONS.find((item) => item === body.reason);
+  if (!reason) {
+    res.status(400).json({ error: "Choose the reason." });
+    return;
+  }
+  const [klass] = await db.select({ id: classesTable.id, name: classesTable.name, schoolId: classesTable.schoolId, homeroom: classesTable.homeroomTeacherId }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student"))).orderBy(desc(classesTable.grade)).limit(1);
+  if (!klass) {
+    res.status(400).json({ error: "The child is not in a class yet." });
+    return;
+  }
+  const [clash] = await db.select({ id: absenceNoticesTable.id }).from(absenceNoticesTable).where(and(eq(absenceNoticesTable.studentId, studentId), inArray(absenceNoticesTable.status, ["sent", "accepted"]), lte(absenceNoticesTable.fromDate, to), gte(absenceNoticesTable.toDate, from))).limit(1);
+  if (clash) {
+    res.status(409).json({ error: "You have already told about these days." });
+    return;
+  }
+  const note = cleanText(body.note, 200) ?? "";
+  const [saved] = await db.insert(absenceNoticesTable).values({ classId: klass.id, studentId, parentId: viewer.id, fromDate: from, toDate: to, reason, note }).returning({ id: absenceNoticesTable.id });
+  const targets = klass.homeroom ? [klass.homeroom] : (await db.select({ id: schoolMembersTable.userId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, klass.schoolId), inArray(schoolMembersTable.role, ["school_director", "school_admin"])))).map((row) => row.id);
+  const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, studentId)).limit(1);
+  await pushNotice(
+    targets,
+    "messages",
+    (lang) => tl(lang, `Darsga kelmaydi: ${pupil?.name}`, `\u041D\u0435 \u0431\u0443\u0434\u0435\u0442 \u043D\u0430 \u0443\u0440\u043E\u043A\u0430\u0445: ${pupil?.name}`, `Will be away: ${pupil?.name}`),
+    (lang) => `${klass.name} \xB7 ${spanText(from, to)} \xB7 ${tl(lang, ...REASON_NAME[reason])}`,
+    klass.homeroom ? "/teacher" : "/attendance",
+    { telegram: true }
+  );
+  res.status(201).json({ id: saved.id });
+});
+router16.delete("/me/children/:studentId/absence-notices/:noticeId", requireAuthenticatedRole("parent"), async (req, res) => {
+  const [studentId, noticeId] = [String(req.params.studentId), String(req.params.noticeId)];
+  if (!isValidUuid(studentId) || !isValidUuid(noticeId) || !await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const removed = await db.delete(absenceNoticesTable).where(and(eq(absenceNoticesTable.id, noticeId), eq(absenceNoticesTable.studentId, studentId), eq(absenceNoticesTable.status, "sent"))).returning({ id: absenceNoticesTable.id });
+  if (!removed.length) {
+    res.status(409).json({ error: "The class teacher has already answered." });
+    return;
+  }
+  res.json({ deleted: true });
+});
+router16.get("/me/absence-notices", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
+  const viewer = viewerOf11(res);
+  const managed = (await db.select({ id: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, viewer.id), inArray(schoolMembersTable.role, ["school_director", "school_admin"])))).map((row) => row.id);
+  const scope = managed.length ? inArray(classesTable.schoolId, managed) : eq(classesTable.homeroomTeacherId, viewer.id);
+  const notices = await db.select({ id: absenceNoticesTable.id, classId: classesTable.id, className: classesTable.name, pupil: usersTable.username, from: absenceNoticesTable.fromDate, to: absenceNoticesTable.toDate, reason: absenceNoticesTable.reason, note: absenceNoticesTable.note, status: absenceNoticesTable.status }).from(absenceNoticesTable).innerJoin(classesTable, eq(classesTable.id, absenceNoticesTable.classId)).innerJoin(usersTable, eq(usersTable.id, absenceNoticesTable.studentId)).where(and(scope, gte(absenceNoticesTable.toDate, plusDays(tashkentNow().date, -7)))).orderBy(asc(absenceNoticesTable.fromDate)).limit(200);
+  noStore(res);
+  res.json({ notices });
+});
+router16.post("/me/absence-notices/:noticeId", requireAuthenticatedRole("teacher", "school_director", "school_admin"), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const noticeId = String(req.params.noticeId);
+  const accept = isRecord14(req.body) ? req.body.accept : void 0;
+  if (!isValidUuid(noticeId) || typeof accept !== "boolean") {
+    res.status(400).json({ error: "Invalid notice." });
+    return;
+  }
+  const [notice] = await db.select().from(absenceNoticesTable).where(eq(absenceNoticesTable.id, noticeId)).limit(1);
+  const klass = notice ? await classForCards(viewer, notice.classId) : null;
+  if (!notice || !klass) {
+    res.status(403).json({ error: "Only the class teacher of this class can do this." });
+    return;
+  }
+  const reason = notice.reason;
+  const done = await db.transaction(async (tx) => {
+    const updated = await tx.update(absenceNoticesTable).set({ status: accept ? "accepted" : "declined", decidedBy: viewer.id, decidedAt: /* @__PURE__ */ new Date() }).where(and(eq(absenceNoticesTable.id, noticeId), eq(absenceNoticesTable.status, "sent"))).returning({ id: absenceNoticesTable.id });
+    if (!updated.length) return false;
+    if (accept) {
+      const note = REASON_NAME[reason]?.[1] ?? "";
+      for (let date2 = notice.fromDate; date2 <= notice.toDate; date2 = plusDays(date2, 1)) {
+        if ((/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay() === 0) continue;
+        await tx.update(attendanceTable).set({ status: "excused", note, updatedAt: /* @__PURE__ */ new Date() }).where(and(eq(attendanceTable.classId, notice.classId), eq(attendanceTable.studentId, notice.studentId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.status, "absent")));
+        await tx.insert(attendanceTable).values({ classId: notice.classId, studentId: notice.studentId, markedBy: viewer.id, attendanceDate: date2, subject: "", status: "excused", note }).onConflictDoUpdate({ target: [attendanceTable.classId, attendanceTable.studentId, attendanceTable.attendanceDate, attendanceTable.subject], set: { status: "excused", note, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
+      }
+    }
+    return true;
+  });
+  if (!done) {
+    res.status(409).json({ error: "This notice has already been answered." });
+    return;
+  }
+  if (notice.parentId) await pushNotice(
+    [notice.parentId],
+    "messages",
+    (lang) => accept ? tl(lang, "Sinf rahbari qabul qildi: sababli", "\u041A\u043B\u0430\u0441\u0441\u043D\u044B\u0439 \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C \u043F\u0440\u0438\u043D\u044F\u043B: \u043F\u0440\u043E\u043F\u0443\u0441\u043A \u0443\u0432\u0430\u0436\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0439", "Accepted: the absence is excused") : tl(lang, "Sinf rahbari qabul qilmadi", "\u041A\u043B\u0430\u0441\u0441\u043D\u044B\u0439 \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B", "Not accepted"),
+    () => spanText(notice.fromDate, notice.toDate),
+    accept ? "/parent" : "/messages",
+    { telegram: true }
+  );
+  res.json({ status: accept ? "accepted" : "declined" });
+});
+var report_cards_default = router16;
+
+// src/routes/ai-tools.ts
+init_drizzle_orm();
+var import_express17 = __toESM(require_express2(), 1);
+init_src();
+init_ai_content();
+var router17 = (0, import_express17.Router)();
+var viewerOf12 = (res) => res.locals.authenticatedUser;
 var perSession5 = (req) => {
   const token = req.cookies?.["eduverse.sid"];
   return typeof token === "string" && token ? `sid:${token.slice(0, 64)}` : `ip:${req.ip ?? "unknown"}`;
@@ -60222,7 +60973,7 @@ var testLimiter = createRateLimiter(12, 60 * 60 * 1e3, "Too many tests. Try agai
 var COURSE2 = book_topics_default;
 var subjectCode = (name) => ["math", "physics", "chemistry", "biology"].find((code) => sameSubject(code, name)) ?? name;
 var langOf = (value) => value === "uz" || value === "en" ? value : "ru";
-router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLimiter, async (req, res) => {
+router17.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLimiter, async (req, res) => {
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const word = typeof body.word === "string" ? body.word.trim().slice(0, 60) : "";
   if (word.length < 2) {
@@ -60254,8 +61005,8 @@ router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLim
   }
   res.json(answer);
 });
-router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimiter, async (req, res) => {
-  const viewer = viewerOf11(res);
+router17.post("/me/practice-test", requireAuthenticatedRole("student"), testLimiter, async (req, res) => {
+  const viewer = viewerOf12(res);
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const classIds = (await db.select({ id: classMembersTable.classId }).from(classMembersTable).where(and(eq(classMembersTable.userId, viewer.id), eq(classMembersTable.role, "student")))).map((row) => row.id);
   if (!classIds.length) {
@@ -60304,24 +61055,24 @@ router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimi
   }
   res.json({ topics: picked.map(({ subject, title, key }) => ({ subject, title, key })), questions });
 });
-var ai_tools_default = router16;
+var ai_tools_default = router17;
 
 // src/routes/lessons.ts
 init_drizzle_orm();
-var import_express17 = __toESM(require_express2(), 1);
+var import_express18 = __toESM(require_express2(), 1);
 init_src();
 init_ai_content();
 init_inbox();
 init_notify();
-var router17 = (0, import_express17.Router)();
-var viewerOf12 = (res) => res.locals.authenticatedUser;
+var router18 = (0, import_express18.Router)();
+var viewerOf13 = (res) => res.locals.authenticatedUser;
 var everyRole8 = ["student", "teacher", "parent", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var staffRoles2 = ["teacher", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var perSession6 = (req) => {
   const token = req.cookies?.["eduverse.sid"];
   return typeof token === "string" && token ? `sid:${token.slice(0, 64)}` : `ip:${req.ip ?? "unknown"}`;
 };
-var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord15 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var TOPIC_RE2 = /^[a-z0-9][a-z0-9.\-]{1,39}$/;
 var str2 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
 var COURSE3 = book_topics_default;
@@ -60336,7 +61087,7 @@ var saveLimiter = createRateLimiter(600, 10 * 60 * 1e3, "Too many saves. Wait a 
 var liveLimiter = createRateLimiter(900, 10 * 60 * 1e3, "Too many requests. Wait a minute.", "lesson-live", perSession6);
 var helpLimiter = createRateLimiter(40, 10 * 60 * 1e3, "Too many questions. Wait a few minutes.", "lesson-help", perSession6);
 var contentLimiter = createRateLimiter(60, 10 * 60 * 1e3, "Too many saves. Wait a minute.", "lesson-content", perSession6);
-async function classAccess2(viewer, classId) {
+async function classAccess3(viewer, classId) {
   const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   if (!klass) return { read: false, edit: false, student: false };
   if (isGlobalAdminRole(viewer.role)) return { read: true, edit: true, student: false };
@@ -60354,7 +61105,7 @@ function cleanAnswers(value) {
   if (!Array.isArray(value) || value.length > 80) return null;
   const out = [];
   for (const item of value) {
-    if (!isRecord14(item)) return null;
+    if (!isRecord15(item)) return null;
     const id = str2(item.id, 60);
     if (!id || typeof item.ok !== "boolean") return null;
     const answer = { id, ok: item.ok };
@@ -60366,20 +61117,20 @@ function cleanAnswers(value) {
   }
   return out;
 }
-router17.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
+router18.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf12(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
+  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf13(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ stages: rows });
 });
-router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...everyRole8), saveLimiter, async (req, res) => {
+router18.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...everyRole8), saveLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   const stage = Number.parseInt(String(req.params.stage ?? ""), 10);
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
@@ -60388,7 +61139,7 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
     res.status(400).json({ error: "Invalid result." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   const done = body.done === true;
   let classId = null;
   if (viewer.role === "student") {
@@ -60415,15 +61166,15 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
   }).returning({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, attempts: lessonStageProgressTable.attempts });
   res.json({ saved: row });
 });
-router17.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRole(...staffRoles2), async (req, res) => {
+router18.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRole(...staffRoles2), async (req, res) => {
   const classId = String(req.params.classId ?? "");
   const topicKey = String(req.params.topicKey ?? "");
   if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid class or topic." });
     return;
   }
-  const access2 = await classAccess2(viewerOf12(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess3(viewerOf13(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher sees this." });
     return;
   }
@@ -60454,12 +61205,12 @@ var MAX_IMAGE = 450 * 1024;
 var urlOk = (value) => /^https:\/\/[^\s"'<>]{4,600}$/.test(value);
 var imageOk = (value) => urlOk(value) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= MAX_IMAGE;
 function cleanContent(value) {
-  if (!isRecord14(value)) return null;
-  const intro = isRecord14(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
+  if (!isRecord15(value)) return null;
+  const intro = isRecord15(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
   const blocks = [];
   if (Array.isArray(value.blocks)) {
     for (const item of value.blocks.slice(0, 20)) {
-      if (!isRecord14(item)) return null;
+      if (!isRecord15(item)) return null;
       const id = str2(item.id, 40) || Math.random().toString(36).slice(2, 10);
       const title = str2(item.title, 140);
       if (item.kind === "text") {
@@ -60479,7 +61230,7 @@ function cleanContent(value) {
   const questions = [];
   if (Array.isArray(value.questions)) {
     for (const item of value.questions.slice(0, 20)) {
-      if (!isRecord14(item)) return null;
+      if (!isRecord15(item)) return null;
       const prompt = str2(item.prompt, 500);
       const choices = Array.isArray(item.choices) ? item.choices.map((choice) => str2(choice, 200)).filter(Boolean).slice(0, 6) : [];
       const correct = Number(item.correct);
@@ -60491,13 +61242,13 @@ function cleanContent(value) {
   const content = { intro, blocks, questions, minutes, homework: str2(value.homework, 1500) };
   return JSON.stringify(content).length <= 2e6 ? content : null;
 }
-router17.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
+router18.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   res.setHeader("Cache-Control", "private, no-store");
   let teacherIds = [viewer.id];
   if (viewer.role === "student") {
@@ -60513,24 +61264,24 @@ router17.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8
   const [row] = await db.select({ content: lessonContentTable.content, teacherId: lessonContentTable.teacherId, updatedAt: lessonContentTable.updatedAt, name: usersTable.username }).from(lessonContentTable).innerJoin(usersTable, eq(usersTable.id, lessonContentTable.teacherId)).where(and(inArray(lessonContentTable.teacherId, teacherIds), eq(lessonContentTable.topicKey, topicKey))).orderBy(desc(lessonContentTable.updatedAt)).limit(1);
   res.json({ content: row ? row.content : null, author: row ? row.name : null, updatedAt: row?.updatedAt ?? null, own: row?.teacherId === viewer.id });
 });
-router17.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
+router18.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const content = cleanContent(isRecord14(req.body) ? req.body.content : null);
+  const content = cleanContent(isRecord15(req.body) ? req.body.content : null);
   if (!content) {
     res.status(400).json({ error: "Check the blocks: links must start with https://, pictures up to 450 KB, a question needs 2 answers." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   await db.insert(lessonContentTable).values({ teacherId: viewer.id, topicKey, content }).onConflictDoUpdate({ target: [lessonContentTable.teacherId, lessonContentTable.topicKey], set: { content, updatedAt: /* @__PURE__ */ new Date() } });
   res.json({ content });
 });
 function cleanLiveQuestion(value) {
   if (value === null) return null;
-  if (!isRecord14(value)) return void 0;
+  if (!isRecord15(value)) return void 0;
   const id = str2(value.id, 60);
   const prompt = str2(value.prompt, 500);
   const choices = Array.isArray(value.choices) ? value.choices.map((item) => str2(item, 200)).filter(Boolean).slice(0, 6) : [];
@@ -60582,25 +61333,25 @@ async function liveView(classId, canSeeAll, viewerId) {
     }
   };
 }
-router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), liveLimiter, async (req, res) => {
+router18.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
   if (!isValidUuid(classId)) {
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.read) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
-  if (access2.student) {
+  if (access.student) {
     await db.insert(lessonLivePresenceTable).values({ classId, userId: viewer.id, seenAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [lessonLivePresenceTable.classId, lessonLivePresenceTable.userId], set: { seenAt: /* @__PURE__ */ new Date() } }).catch(() => {
     });
   }
   res.setHeader("Cache-Control", "private, no-store");
   const topicKey = typeof req.query.topic === "string" && TOPIC_RE2.test(req.query.topic) ? req.query.topic : "";
-  const view = await liveView(classId, access2.edit, viewer.id);
+  const view = await liveView(classId, access.edit, viewer.id);
   let opened = 0;
   if (topicKey) {
     const [row] = await db.select({ stage: lessonLiveOpenedTable.stage }).from(lessonLiveOpenedTable).where(and(eq(lessonLiveOpenedTable.classId, classId), eq(lessonLiveOpenedTable.topicKey, topicKey))).limit(1).catch(() => []);
@@ -60608,9 +61359,9 @@ router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), 
   }
   res.json({ ...view, opened });
 });
-router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
+router18.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const stage = Number(body.stage);
   const question = cleanLiveQuestion(body.question ?? null);
@@ -60618,9 +61369,9 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
     res.status(400).json({ error: "Invalid board state." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.edit) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher controls the board." });
     return;
   }
@@ -60635,18 +61386,18 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
   }
   res.json(await liveView(classId, true, viewer.id));
 });
-router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const choice = Number(body.choice);
   const questionId = str2(body.questionId, 60);
   if (!isValidUuid(classId) || !questionId || !Number.isInteger(choice) || choice < 0 || choice > 5) {
     res.status(400).json({ error: "Invalid answer." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.student) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.student) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -60663,18 +61414,18 @@ router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student
   await db.insert(lessonLiveAnswersTable).values({ classId, questionId, userId: viewer.id, choice, correct: choice === question.correct }).onConflictDoUpdate({ target: [lessonLiveAnswersTable.classId, lessonLiveAnswersTable.questionId, lessonLiveAnswersTable.userId], set: { choice, correct: choice === question.correct, createdAt: /* @__PURE__ */ new Date() } });
   res.json(await liveView(classId, false, viewer.id));
 });
-router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const text3 = str2(body.text, 300);
   if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || text3.length < 2) {
     res.status(400).json({ error: "Write a question." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.student) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.student) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -60696,15 +61447,15 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   }
   res.status(201).json({ id: row?.id });
 });
-router17.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
   const askId = String(req.params.askId ?? "");
   if (!isValidUuid(classId) || !isValidUuid(askId)) {
     res.status(400).json({ error: "Invalid question." });
     return;
   }
-  const access2 = await classAccess2(viewerOf12(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess3(viewerOf13(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can do this." });
     return;
   }
@@ -60713,8 +61464,8 @@ router17.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole
 });
 var ACTIONS = ["simple", "detail", "example", "word", "practice", "mistake", "review", "ask"];
 var SUBJECT_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
-router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
-  const body = isRecord14(req.body) ? req.body : {};
+router18.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
+  const body = isRecord15(req.body) ? req.body : {};
   const action = ACTIONS.find((item) => item === body.action);
   const found = await topicOf(str2(body.topicKey, 40));
   if (!action || !found) {
@@ -60741,36 +61492,36 @@ router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLi
   });
   res.json({ answer, source: answer ? "ai" : "local" });
 });
-var lessons_default = router17;
+var lessons_default = router18;
 
 // src/routes/ecosystem.ts
 init_drizzle_orm();
-var import_express18 = __toESM(require_express2(), 1);
+var import_express19 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
 init_notify();
 var baseSubject = (subject) => subject.replace(/^(homework|behavior):/, "");
-var router18 = (0, import_express18.Router)();
-var viewerOf13 = (res) => res.locals.authenticatedUser;
-var isRecord15 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var router19 = (0, import_express19.Router)();
+var viewerOf14 = (res) => res.locals.authenticatedUser;
+var isRecord16 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var str3 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
-var MANAGERS3 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
-var STAFF3 = ["teacher", ...MANAGERS3];
-var DAY = 864e5;
+var MANAGERS4 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
+var STAFF4 = ["teacher", ...MANAGERS4];
+var DAY2 = 864e5;
 var MONTH_RE2 = /^\d{4}-(0[1-9]|1[0-2])$/;
-var DATE_RE3 = /^\d{4}-\d{2}-\d{2}$/;
+var DATE_RE4 = /^\d{4}-\d{2}-\d{2}$/;
 var writeLimiter = createRateLimiter(240, 10 * 60 * 1e3, "Too many changes. Wait a minute.", "ecosystem-write");
 var messageLimiter = createRateLimiter(60, 10 * 60 * 1e3, "Too many messages. Wait a few minutes.", "family-messages");
 var dayText = (ms) => tashkentNow(new Date(ms)).date;
 var avg = (values) => values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10 : null;
 var percentPresent = (rows) => rows.length ? Math.round(rows.filter((row) => row.status !== "absent").length / rows.length * 100) : null;
-async function schoolRole3(userId, schoolId) {
+async function schoolRole4(userId, schoolId) {
   const [row] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.userId, userId))).limit(1);
   return row?.role ?? null;
 }
 async function isManager(viewer, schoolId) {
   if (isGlobalAdminRole(viewer.role)) return true;
-  const role = await schoolRole3(viewer.id, schoolId);
+  const role = await schoolRole4(viewer.id, schoolId);
   return role === "school_director" || role === "school_admin";
 }
 async function emptyJournals(slotFilter, days) {
@@ -60788,7 +61539,7 @@ async function emptyJournals(slotFilter, days) {
   const today2 = tashkentNow();
   const dates = [];
   for (let offset = 1; offset <= days; offset += 1) {
-    const day2 = tashkentNow(new Date(Date.now() - offset * DAY));
+    const day2 = tashkentNow(new Date(Date.now() - offset * DAY2));
     if (day2.weekday !== 7) dates.push({ date: day2.date, weekday: day2.weekday });
   }
   if (!dates.length) return [];
@@ -60817,8 +61568,8 @@ async function emptyJournals(slotFilter, days) {
 async function pupilsNeedingAttention(classIds, days, subjects) {
   if (!classIds.length) return [];
   const now = Date.now();
-  const from = dayText(now - days * DAY);
-  const prevFrom = dayText(now - 2 * days * DAY);
+  const from = dayText(now - days * DAY2);
+  const prevFrom = dayText(now - 2 * days * DAY2);
   const pupils = await db.select({ id: usersTable.id, name: usersTable.username, classId: classMembersTable.classId, className: classesTable.name }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(inArray(classMembersTable.classId, classIds), eq(classMembersTable.role, "student"), eq(usersTable.status, "active")));
   if (!pupils.length) return [];
   const ids = [...new Set(pupils.map((pupil) => pupil.id))];
@@ -60826,7 +61577,7 @@ async function pupilsNeedingAttention(classIds, days, subjects) {
   const [absences, marks, assignments] = await Promise.all([
     db.select({ studentId: attendanceTable.studentId, subject: attendanceTable.subject }).from(attendanceTable).where(and(inArray(attendanceTable.studentId, ids), inArray(attendanceTable.classId, classIds), gte(attendanceTable.attendanceDate, from), eq(attendanceTable.status, "absent"))),
     db.select({ studentId: journalMarksTable.studentId, mark: journalMarksTable.mark, date: journalMarksTable.date, subject: journalMarksTable.subject }).from(journalMarksTable).where(and(inArray(journalMarksTable.studentId, ids), inArray(journalMarksTable.classId, classIds), gte(journalMarksTable.date, prevFrom))),
-    db.select({ id: assignmentsTable.id, classId: assignmentsTable.classId, subject: assignmentsTable.subject }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classIds), lte(assignmentsTable.dueAt, new Date(now)), gte(assignmentsTable.dueAt, new Date(now - days * DAY))))
+    db.select({ id: assignmentsTable.id, classId: assignmentsTable.classId, subject: assignmentsTable.subject }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classIds), lte(assignmentsTable.dueAt, new Date(now)), gte(assignmentsTable.dueAt, new Date(now - days * DAY2))))
   ]);
   for (const row of marks) row.subject = baseSubject(row.subject);
   const dueAssignments = subjectFilter(assignments);
@@ -60852,13 +61603,13 @@ async function pupilsNeedingAttention(classIds, days, subjects) {
   return out.sort((a, b) => b.reasons.length - a.reasons.length || a.name.localeCompare(b.name));
 }
 var PERIOD_DAYS = { week: 7, month: 30, quarter: 90 };
-router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+router19.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration sees this." });
     return;
@@ -60866,8 +61617,8 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
   const period = PERIOD_DAYS[String(req.query.period ?? "month")] ? String(req.query.period ?? "month") : "month";
   const days = PERIOD_DAYS[period];
   const now = Date.now();
-  const from = dayText(now - days * DAY);
-  const prevFrom = dayText(now - 2 * days * DAY);
+  const from = dayText(now - days * DAY2);
+  const prevFrom = dayText(now - 2 * days * DAY2);
   const today2 = tashkentNow().date;
   const classes = await db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.grade), asc(classesTable.name));
   const classIds = classes.map((item) => item.id);
@@ -60927,9 +61678,9 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
       name: teacher.name,
       classes: teacherClasses.filter((row) => row.userId === teacher.userId).length,
       unchecked: mine.length,
-      oldestDays: Number.isFinite(oldest) ? Math.floor((now - oldest) / DAY) : null,
+      oldestDays: Number.isFinite(oldest) ? Math.floor((now - oldest) / DAY2) : null,
       emptyJournals: empty.filter((row) => row.teacherId === teacher.userId).length,
-      homeworkGiven: assignments.filter((row) => row.createdBy === teacher.userId && row.createdAt.getTime() >= now - days * DAY).length,
+      homeworkGiven: assignments.filter((row) => row.createdBy === teacher.userId && row.createdAt.getTime() >= now - days * DAY2).length,
       marksGiven: 0
     };
   }).sort((a, b) => b.unchecked + b.emptyJournals - (a.unchecked + a.emptyJournals) || a.name.localeCompare(b.name));
@@ -60954,7 +61705,7 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
       unchecked: unchecked.length,
       emptyJournals: empty.length,
       needAttention: attention.length + attentionClasses.length,
-      homeworkAverage: avg(submissions.filter((row) => row.score !== null && row.updatedAt.getTime() >= now - days * DAY).map((row) => gradeOf(row.score)))
+      homeworkAverage: avg(submissions.filter((row) => row.score !== null && row.updatedAt.getTime() >= now - days * DAY2).map((row) => gradeOf(row.score)))
     },
     perClass,
     perSubject,
@@ -60964,8 +61715,8 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
     attentionClasses: attentionClasses.map((item) => item.id)
   });
 });
-router18.get("/me/workspace", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/workspace", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
+  const viewer = viewerOf14(res);
   const myClasses = await db.select({ id: classMembersTable.classId, name: classesTable.name }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, viewer.id), eq(classMembersTable.role, "teacher")));
   const classIds = myClasses.map((item) => item.id);
   const [me] = await db.select({ subjects: usersTable.subjects }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
@@ -60980,7 +61731,7 @@ router18.get("/me/workspace", requireAuthenticatedRole("teacher", "school_direct
   const empty = await emptyJournals({ teacherId: viewer.id }, 14);
   const attention = await pupilsNeedingAttention(classIds, 30, subjects.length ? subjects : void 0);
   const today2 = tashkentNow().date;
-  const changes = await db.select({ id: timetableChangesTable.id, classId: timetableChangesTable.classId, className: classesTable.name, date: timetableChangesTable.date, period: timetableChangesTable.period, kind: timetableChangesTable.kind, room: timetableChangesTable.room, note: timetableChangesTable.note, teacherId: timetableChangesTable.teacherId }).from(timetableChangesTable).innerJoin(classesTable, eq(classesTable.id, timetableChangesTable.classId)).where(and(gte(timetableChangesTable.date, today2), lte(timetableChangesTable.date, dayText(Date.now() + 7 * DAY))));
+  const changes = await db.select({ id: timetableChangesTable.id, classId: timetableChangesTable.classId, className: classesTable.name, date: timetableChangesTable.date, period: timetableChangesTable.period, kind: timetableChangesTable.kind, room: timetableChangesTable.room, note: timetableChangesTable.note, teacherId: timetableChangesTable.teacherId }).from(timetableChangesTable).innerJoin(classesTable, eq(classesTable.id, timetableChangesTable.classId)).where(and(gte(timetableChangesTable.date, today2), lte(timetableChangesTable.date, dayText(Date.now() + 7 * DAY2))));
   const mySlots = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period }).from(timetableSlotsTable).where(eq(timetableSlotsTable.teacherId, viewer.id));
   const weekdayOf = (date2) => {
     const day2 = (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay();
@@ -61013,8 +61764,8 @@ async function threadAllowed(parentId, teacherId, studentId) {
   const teacher = (await teachersOf(studentId)).find((item) => item.id === teacherId);
   return teacher ? { schoolId: teacher.schoolId } : null;
 }
-router18.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher"), async (_req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher"), async (_req, res) => {
+  const viewer = viewerOf14(res);
   res.setHeader("Cache-Control", "private, no-store");
   const messages = await db.select().from(familyMessagesTable).where(viewer.role === "parent" ? eq(familyMessagesTable.parentId, viewer.id) : eq(familyMessagesTable.teacherId, viewer.id)).orderBy(desc(familyMessagesTable.createdAt)).limit(1e3);
   const summary = (parentId, teacherId, studentId) => {
@@ -61057,8 +61808,8 @@ router18.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher")
 function threadParties(viewer, otherId) {
   return viewer.role === "parent" ? { parentId: viewer.id, teacherId: otherId } : { parentId: otherId, teacherId: viewer.id };
 }
-router18.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
   if (!isValidUuid(studentId) || !isValidUuid(otherId)) {
@@ -61078,11 +61829,11 @@ router18.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("pa
 });
 var MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime|x-matroska)(;codecs=[\w.,"-]+)?;base64$/;
 var MEDIA_MAX = 3e6;
-router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
-  const input = isRecord15(req.body) ? req.body : {};
+  const input = isRecord16(req.body) ? req.body : {};
   const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
   const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
   const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
@@ -61111,8 +61862,8 @@ router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("p
   await pushNotice([otherId], "messages", (lang) => `${tl(lang, "Xabar", "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Message")} \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
   res.status(201).json({ message: { id: row.id, body: row.body, fromId: row.fromId, createdAt: row.createdAt, kind, duration, readAt: null, mine: true } });
 });
-router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const messageId = String(req.params.messageId ?? "");
   if (!isValidUuid(messageId)) {
     res.status(400).json({ error: "Invalid message." });
@@ -61126,8 +61877,8 @@ router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("pare
   res.setHeader("Cache-Control", "private, max-age=86400");
   res.json({ data: row.data });
 });
-router18.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   if (!isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid pupil." });
@@ -61139,15 +61890,15 @@ router18.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"
     return;
   }
   const now = Date.now();
-  const from = dayText(now - 7 * DAY);
-  const prevFrom = dayText(now - 14 * DAY);
+  const from = dayText(now - 7 * DAY2);
+  const prevFrom = dayText(now - 14 * DAY2);
   const [marks, attendance, classes] = await Promise.all([
     db.select({ subject: journalMarksTable.subject, mark: journalMarksTable.mark, date: journalMarksTable.date, absent: journalMarksTable.absent }).from(journalMarksTable).where(and(eq(journalMarksTable.studentId, studentId), gte(journalMarksTable.date, prevFrom))).orderBy(desc(journalMarksTable.date)),
     db.select({ date: attendanceTable.attendanceDate, subject: attendanceTable.subject, status: attendanceTable.status }).from(attendanceTable).where(and(eq(attendanceTable.studentId, studentId), gte(attendanceTable.attendanceDate, from))),
     db.select({ id: classMembersTable.classId }).from(classMembersTable).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student")))
   ]);
   for (const row of marks) row.subject = baseSubject(row.subject);
-  const homework2 = classes.length ? await db.select({ id: assignmentsTable.id, title: assignmentsTable.title, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classes.map((item) => item.id)), gte(assignmentsTable.createdAt, new Date(now - 7 * DAY)))) : [];
+  const homework2 = classes.length ? await db.select({ id: assignmentsTable.id, title: assignmentsTable.title, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classes.map((item) => item.id)), gte(assignmentsTable.createdAt, new Date(now - 7 * DAY2)))) : [];
   const subs = homework2.length ? await db.select({ assignmentId: assignmentSubmissionsTable.assignmentId, score: assignmentSubmissionsTable.score }).from(assignmentSubmissionsTable).where(and(eq(assignmentSubmissionsTable.studentId, studentId), inArray(assignmentSubmissionsTable.assignmentId, homework2.map((item) => item.id)))) : [];
   const week = marks.filter((row) => row.date >= from && row.mark !== null);
   const before = marks.filter((row) => row.date < from && row.mark !== null);
@@ -61211,14 +61962,14 @@ async function financeRows(schoolId, month) {
     };
   });
 }
-router18.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+router19.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const month = MONTH_RE2.test(String(req.query.month ?? "")) ? String(req.query.month) : tashkentNow().date.slice(0, 7);
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  if (!await isManager(viewerOf13(res), schoolId)) {
+  if (!await isManager(viewerOf14(res), schoolId)) {
     res.status(403).json({ error: "Only the school administration sees payments." });
     return;
   }
@@ -61241,10 +61992,10 @@ router18.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS3
     payments: recent
   });
 });
-router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const studentId = String(req.params.studentId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const monthlyFee = Math.round(Number(body.monthlyFee));
   const discountPercent = Math.round(Number(body.discountPercent ?? 0));
   const startMonth = str3(body.startMonth, 7);
@@ -61252,12 +62003,12 @@ router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticated
     res.status(400).json({ error: "Check the fee, the discount (0\u2013100%) and the first month." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration sets fees." });
     return;
   }
-  if (await schoolRole3(studentId, schoolId) !== "student") {
+  if (await schoolRole4(studentId, schoolId) !== "student") {
     res.status(404).json({ error: "No such pupil in the school." });
     return;
   }
@@ -61266,24 +62017,24 @@ router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticated
   await writeAudit(schoolId, viewer.id, "tuition.plan", studentId, { monthlyFee, discountPercent, startMonth });
   res.json({ ok: true });
 });
-router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const studentId = str3(body.studentId, 40);
   const amount = Math.round(Number(body.amount));
   const month = str3(body.month, 7);
   const method = ["cash", "card", "transfer"].includes(String(body.method)) ? String(body.method) : "cash";
-  const paidOn = DATE_RE3.test(str3(body.paidOn, 10)) ? str3(body.paidOn, 10) : tashkentNow().date;
+  const paidOn = DATE_RE4.test(str3(body.paidOn, 10)) ? str3(body.paidOn, 10) : tashkentNow().date;
   if (!isValidUuid(schoolId) || !isValidUuid(studentId) || !Number.isFinite(amount) || amount <= 0 || amount > 1e8 || !MONTH_RE2.test(month)) {
     res.status(400).json({ error: "Check the pupil, the sum and the month." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration records payments." });
     return;
   }
-  if (await schoolRole3(studentId, schoolId) !== "student") {
+  if (await schoolRole4(studentId, schoolId) !== "student") {
     res.status(404).json({ error: "No such pupil in the school." });
     return;
   }
@@ -61305,15 +62056,15 @@ router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(..
     }
   }
 });
-router18.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const paymentId = String(req.params.paymentId ?? "");
-  const reason = str3(isRecord15(req.body) ? req.body.reason : "", 300);
+  const reason = str3(isRecord16(req.body) ? req.body.reason : "", 300);
   if (!isValidUuid(schoolId) || !isValidUuid(paymentId) || reason.length < 3) {
     res.status(400).json({ error: "Write why the payment is cancelled." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration cancels payments." });
     return;
@@ -61326,13 +62077,13 @@ router18.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAu
   await writeAudit(schoolId, viewer.id, "tuition.cancel", row.studentId, { receiptNo: row.receiptNo, amount: row.amount, reason });
   res.json({ ok: true });
 });
-router18.get("/students/:studentId/payments", requireAuthenticatedRole("parent", ...MANAGERS3), async (req, res) => {
+router19.get("/students/:studentId/payments", requireAuthenticatedRole("parent", ...MANAGERS4), async (req, res) => {
   const studentId = String(req.params.studentId ?? "");
   if (!isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid pupil." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   const schools = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, studentId), eq(schoolMembersTable.role, "student")));
   let allowed = [];
   if (viewer.role === "parent") {
@@ -61359,19 +62110,19 @@ router18.get("/students/:studentId/payments", requireAuthenticatedRole("parent",
     payments: viewer.role === "parent" ? valid : payments
   });
 });
-router18.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+router19.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...STAFF4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const viewer = viewerOf13(res);
-  if (!isGlobalAdminRole(viewer.role) && !await schoolRole3(viewer.id, schoolId)) {
+  const viewer = viewerOf14(res);
+  if (!isGlobalAdminRole(viewer.role) && !await schoolRole4(viewer.id, schoolId)) {
     res.status(403).json({ error: "Not your school." });
     return;
   }
-  const from = DATE_RE3.test(String(req.query.from ?? "")) ? String(req.query.from) : tashkentNow().date;
-  const to = DATE_RE3.test(String(req.query.to ?? "")) ? String(req.query.to) : dayText(Date.now() + 14 * DAY);
+  const from = DATE_RE4.test(String(req.query.from ?? "")) ? String(req.query.from) : tashkentNow().date;
+  const to = DATE_RE4.test(String(req.query.to ?? "")) ? String(req.query.to) : dayText(Date.now() + 14 * DAY2);
   const rows = await db.select({
     id: timetableChangesTable.id,
     classId: timetableChangesTable.classId,
@@ -61387,20 +62138,20 @@ router18.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ from, to, changes: rows });
 });
-router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const classId = str3(body.classId, 40);
   const date2 = str3(body.date, 10);
   const period = Number(body.period);
   const kind = ["substitute", "cancelled", "room"].includes(String(body.kind)) ? String(body.kind) : "";
   const teacherId = str3(body.teacherId, 40) || null;
   const room = str3(body.room, 40) || null;
-  if (!isValidUuid(schoolId) || !isValidUuid(classId) || !DATE_RE3.test(date2) || !Number.isInteger(period) || period < 1 || period > 10 || !kind || kind === "substitute" && (!teacherId || !isValidUuid(teacherId)) || kind === "room" && !room || date2 < dayText(Date.now() - DAY)) {
+  if (!isValidUuid(schoolId) || !isValidUuid(classId) || !DATE_RE4.test(date2) || !Number.isInteger(period) || period < 1 || period > 10 || !kind || kind === "substitute" && (!teacherId || !isValidUuid(teacherId)) || kind === "room" && !room || date2 < dayText(Date.now() - DAY2)) {
     res.status(400).json({ error: "Choose the class, the day (today or later), the lesson and what changes." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration changes the timetable." });
     return;
@@ -61410,7 +62161,7 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
     res.status(404).json({ error: "No such class." });
     return;
   }
-  if (kind === "substitute" && await schoolRole3(teacherId, schoolId) !== "teacher") {
+  if (kind === "substitute" && await schoolRole4(teacherId, schoolId) !== "teacher") {
     res.status(400).json({ error: "The substitute must be a teacher of the school." });
     return;
   }
@@ -61441,14 +62192,14 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   }
   res.json({ change: row });
 });
-router18.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const changeId = String(req.params.changeId ?? "");
   if (!isValidUuid(schoolId) || !isValidUuid(changeId)) {
     res.status(400).json({ error: "Invalid change." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration changes the timetable." });
     return;
@@ -61461,7 +62212,7 @@ router18.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthent
   await writeAudit(schoolId, viewer.id, "timetable.change.removed", null, { classId: row.classId, date: row.date, period: row.period, kind: row.kind });
   res.json({ ok: true });
 });
-var ecosystem_default = router18;
+var ecosystem_default = router19;
 
 // src/lib/schema-sync.ts
 init_drizzle_orm();
@@ -61673,9 +62424,9 @@ function ensureSchema() {
 
 // src/routes/index.ts
 init_logger2();
-var router19 = (0, import_express19.Router)();
-router19.use(health_default);
-router19.use(async (_req, _res, next) => {
+var router20 = (0, import_express20.Router)();
+router20.use(health_default);
+router20.use(async (_req, _res, next) => {
   try {
     await ensureSchema();
   } catch (error) {
@@ -61683,28 +62434,29 @@ router19.use(async (_req, _res, next) => {
   }
   next();
 });
-router19.use(school_tools_default);
-router19.use(course_default);
-router19.use(account_default);
-router19.use(requests_default);
-router19.use(class_setup_default);
-router19.use(homeroom_default);
-router19.use(school_books_default);
-router19.use(demo_default);
-router19.use(timetable_default);
-router19.use(journal_default);
-router19.use(ai_tools_default);
-router19.use(lessons_default);
-router19.use(ecosystem_default);
-router19.use(auth_default);
-router19.use(learning_default);
-router19.use(lesson_rooms_default);
-router19.use(schools_default);
-var routes_default = router19;
+router20.use(school_tools_default);
+router20.use(course_default);
+router20.use(account_default);
+router20.use(requests_default);
+router20.use(class_setup_default);
+router20.use(homeroom_default);
+router20.use(school_books_default);
+router20.use(demo_default);
+router20.use(timetable_default);
+router20.use(journal_default);
+router20.use(report_cards_default);
+router20.use(ai_tools_default);
+router20.use(lessons_default);
+router20.use(ecosystem_default);
+router20.use(auth_default);
+router20.use(learning_default);
+router20.use(lesson_rooms_default);
+router20.use(schools_default);
+var routes_default = router20;
 
 // src/app.ts
 init_logger2();
-var app = (0, import_express20.default)();
+var app = (0, import_express21.default)();
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1" || process.env.VERCEL === "1") app.set("trust proxy", 1);
 var configuredOrigins2 = new Set(
@@ -61755,8 +62507,8 @@ app.use(
   })
 );
 app.use((0, import_cookie_parser.default)());
-app.use(import_express20.default.json({ limit: process.env.JSON_BODY_LIMIT ?? "4mb" }));
-app.use(import_express20.default.urlencoded({ extended: false, limit: "16kb" }));
+app.use(import_express21.default.json({ limit: process.env.JSON_BODY_LIMIT ?? "4mb" }));
+app.use(import_express21.default.urlencoded({ extended: false, limit: "16kb" }));
 var unsafeMethods = /* @__PURE__ */ new Set(["POST", "PUT", "PATCH", "DELETE"]);
 var originGuard = (req, res, next) => {
   if (!unsafeMethods.has(req.method)) {

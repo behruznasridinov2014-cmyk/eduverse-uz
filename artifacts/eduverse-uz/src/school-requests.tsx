@@ -709,6 +709,8 @@ export function AuditPanel({ schoolId, language }: { schoolId: string; language:
     'book:edit': ['Darslik tuzatildi', 'Исправлен учебник', 'Textbook changed'], 'book:remove': ['Darslik olib tashlandi', 'Убран учебник', 'Textbook removed'],
     'book:plan': ['Darslik bo‘yicha darslar tuzildi', 'Составлены уроки по учебнику', 'Lessons made from the textbook'], 'book:topic': ['Mavzu tuzatildi', 'Исправлена тема', 'Topic changed'],
     'homeroom:parent': ['Ota-ona qo‘shildi', 'Добавлен родитель', 'Parent added'], 'homeroom:parent-link': ['Ota-ona bog‘landi', 'Привязан родитель', 'Parent linked'],
+    'homeroom:excuse': ['Qoldirish sababli deb belgilandi', 'Пропуск отмечен уважительным', 'Absence excused'], 'homeroom:unexcuse': ['Sababli belgisi olib tashlandi', 'Снята уважительная причина', 'Excuse removed'],
+    'summative:delete': ['BSB yoki ChSB o‘chirildi', 'Удалена БСБ или ЧСБ', 'Test deleted'],
     'homeroom:password': ['Yangi parol berildi', 'Выдан новый пароль', 'New password given'], document: ['Hujjat qo‘shildi', 'Добавлен документ', 'Document added'],
     'password-change': ['Parol almashtirildi', 'Сменён пароль', 'Password changed'], 'password-reset-code': ['Parol tiklandi', 'Восстановлен пароль', 'Password restored'],
     'lessons-any-time': ['Darsni ko‘rsatish rejimi', 'Режим показа урока', 'Lesson show mode'], 'school-on': ['Maktab yoqildi', 'Школа включена', 'School switched on'], 'school-off': ['Maktab o‘chirib qo‘yildi', 'Школа отключена', 'School switched off'],

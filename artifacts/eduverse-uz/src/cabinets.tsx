@@ -22,9 +22,9 @@ type Child = {
   homework: Array<{ id: string; title: string; subject: string; dueAt: string | null; state: 'missing' | 'review' | 'graded'; grade: number | null; feedback: string }>;
 };
 
-export function ParentCabinet({ language }: { language: Language }) {
+/** `active` is shared with the panels below, so every block of the page is about the same child. */
+export function ParentCabinet({ language, active, onActive }: { language: Language; active: number; onActive: (index: number) => void }) {
   const [children, setChildren] = useState<Child[] | null>(null);
-  const [active, setActive] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export function ParentCabinet({ language }: { language: Language }) {
       {children.length > 1 && (
         <div className="row cabinet-tabs">
           {children.map((item, index) => (
-            <button type="button" key={item.id} className={`btn ${index === active ? 'primary' : ''}`} onClick={() => setActive(index)}>{item.name}</button>
+            <button type="button" key={item.id} className={`btn ${index === active ? 'primary' : ''}`} onClick={() => onActive(index)}>{item.name}</button>
           ))}
         </div>
       )}

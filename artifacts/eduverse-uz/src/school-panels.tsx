@@ -1,3 +1,4 @@
+import './ecosystem.css';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { subjectLabel, schoolYearText } from './ui/config';
 import { DateField } from './ui/date-field';

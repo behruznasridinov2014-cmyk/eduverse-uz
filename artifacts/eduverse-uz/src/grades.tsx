@@ -6,6 +6,7 @@ import { subjectLabel } from './ui/config';
 import { markBand, markOf } from './marks';
 import { LoadingBlock } from './ui/loading';
 import { LensGroup } from './glass-nav';
+import { OneReportCard } from './report-card';
 
 const t = (language: Language, uz: string, ru: string, en: string) =>
   language === 'Русский' ? ru : language === 'English' ? en : uz;
@@ -23,6 +24,7 @@ type Row = { date: string; mark: number | null; absent?: boolean };
 export function GradesPage({ school, language }: { school: SchoolData; language: Language }) {
   const thisYear = schoolYearOf(new Date());
   const [year, setYear] = useState(thisYear);
+  const [card, setCard] = useState(false);
   const [journal, setJournal] = useState<Array<{ subject: string; date: string; mark: number | null; absent: boolean }> | null>(null);
   useEffect(() => { void customFetch<{ marks: Array<{ subject: string; date: string; mark: number | null; absent: boolean }> }>('/api/me/marks', { method: 'GET' }).then((data) => setJournal(data.marks)).catch(() => setJournal([])); }, []);
   const inYear = (date: string) => schoolYearOf(new Date(date)) === year;
@@ -57,14 +59,15 @@ export function GradesPage({ school, language }: { school: SchoolData; language:
           <h1>{t(language, 'Mening baholarim', 'Мои оценки', 'My grades')}</h1>
         </div>
         <LensGroup variant="solid" className="studio-tabs">
+          <button type="button" className={`studio-tab ${card ? 'active' : ''}`} onClick={() => setCard(true)}>{t(language, 'Tabel', 'Табель', 'Report card')}</button>
           {[thisYear, thisYear - 1].map((value) => (
-            <button type="button" key={value} className={`studio-tab ${value === year ? 'active' : ''}`} onClick={() => setYear(value)}>
+            <button type="button" key={value} className={`studio-tab ${!card && value === year ? 'active' : ''}`} onClick={() => { setCard(false); setYear(value); }}>
               {value === thisYear ? t(language, 'Shu yil', 'Этот год', 'This year') : t(language, 'O‘tgan yil', 'Прошлый год', 'Last year')}
             </button>
           ))}
         </LensGroup>
       </div>
-      {journal === null ? <LoadingBlock language={language} /> : table.length === 0 ? (
+      {card ? <OneReportCard url="/api/me/report-card" language={language} title={false} /> : journal === null ? <LoadingBlock language={language} /> : table.length === 0 ? (
         <div className="empty-state">
           <span className="empty-icon"><Award /></span>
           <h2>{t(language, 'Hali baho yo‘q', 'Оценок пока нет', 'No grades yet')}</h2>

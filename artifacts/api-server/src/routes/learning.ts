@@ -859,6 +859,12 @@ router.get(
       .from(attendanceTable)
       .where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date), eq(attendanceTable.subject, subject)));
     const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+    // Known in advance (a note, or the parent's «ребёнка не будет»): the lesson opens with «excused» already set.
+    if (subject) {
+      const wholeDay = await db.select().from(attendanceTable)
+        .where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date), eq(attendanceTable.subject, ""), eq(attendanceTable.status, "excused")));
+      for (const mark of wholeDay) if (!byStudent.has(mark.studentId)) byStudent.set(mark.studentId, mark);
+    }
 
     const mayManage = await canManage(viewer.id, viewer.role, classId);
     res.json({

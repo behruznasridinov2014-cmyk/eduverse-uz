@@ -93,6 +93,12 @@ const PdfViewer = lazy(() => import("./pdf-viewer").then((m) => ({ default: m.Pd
 const LessonRoomPage = lazy(() => import('./lesson-room').then((m) => ({ default: m.LessonRoomPage })));
 const ChemLabPage = lazy(() => import('./chem-lab').then((m) => ({ default: m.ChemLabPage })));
 const TrainerPage = lazy(() => import('./trainer').then((m) => ({ default: m.TrainerPage })));
+const SummativePoints = lazy(() => import('./summative').then((m) => ({ default: m.SummativePoints })));
+const OneReportCard = lazy(() => import('./report-card').then((m) => ({ default: m.OneReportCard })));
+const SchoolReportCards = lazy(() => import('./report-card').then((m) => ({ default: m.SchoolReportCards })));
+const QuarterControl = lazy(() => import('./quarter-control').then((m) => ({ default: m.QuarterControl })));
+const ParentAbsence = lazy(() => import('./absence-notice').then((m) => ({ default: m.ParentAbsence })));
+const AbsenceInbox = lazy(() => import('./absence-notice').then((m) => ({ default: m.AbsenceInbox })));
 const HomeroomPanel = lazy(() => import('./homeroom').then((m) => ({ default: m.HomeroomPanel })));
 const SchoolBooks = lazy(() => import('./school-books').then((m) => ({ default: m.SchoolBooks })));
 const ClassSetup = lazy(() => import('./class-setup').then((m) => ({ default: m.ClassSetup })));
@@ -300,7 +306,7 @@ function App(){
         :location==='/course'&&auth.user?<TodayCoursePage user={auth.user} school={school} language={lang} onOpen={navigate}/>
         :location.startsWith('/today/')&&auth.user?<LessonDayPage lessonId={location.slice(7)} user={auth.user} school={school} language={lang} onOpen={navigate}/>
         :location==='/topics'?<Redirect to="/course"/>
-        :location==='/attendance'&&auth.user?<AttendancePage user={auth.user} language={lang}/>
+        :location==='/attendance'&&auth.user?<>{auth.user.role!=='teacher'&&<AbsenceInbox language={lang}/>}<AttendancePage user={auth.user} language={lang}/></>
         :location==='/support'?<Redirect to="/"/>
         :<NotFound language={lang} goHome={()=>navigate('/dashboard')}/>}
         </Suspense>
@@ -561,13 +567,14 @@ function ClassesPage({school,user,language,onOpen}:{school:SchoolData;user:User;
    :<div className="notice"><Info/><span>{school.status==='unavailable'?text('No connection. Try again in a minute.','Нет связи. Попробуйте через минуту.','Aloqa yo‘q. Bir daqiqadan so‘ng urinib ko‘ring.'):text('You are not in a class yet. Contact the school administration.','Вас ещё не добавили в класс. Обратитесь к администрации школы.','Sizni hali sinfga qo‘shishmagan. Maktab ma’muriyatiga murojaat qiling.')}</span></div>}
  </>;
 }
-type TeacherTab='journal'|'class';
+type TeacherTab='journal'|'points'|'class';
 function TeacherPage({school,user,language,onOpen}:{school:SchoolData;user:User;language:Lang;onOpen:(path:string)=>void}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  const [savedTab,setTab]=useSavedState<TeacherTab>('teacher-tab','journal');
- const tab:TeacherTab=(['journal','class'] as TeacherTab[]).includes(savedTab)?savedTab:'journal';
+ const tab:TeacherTab=(['journal','points','class'] as TeacherTab[]).includes(savedTab)?savedTab:'journal';
  const tabs:Array<[TeacherTab,string,ReactNode]>=[
   ['journal',text('Grades','Журнал','Jurnal'),<IconJournal size={20}/>],
+  ['points',text('Tests','БСБ и ЧСБ','BSB, ChSB'),<ListChecks size={20}/>],
   ['class',text('My class','Мой класс','Sinfim'),<IconClasses size={20}/>],
  ];
  const swipe=useSwipeTabs<TeacherTab>(tabs.map(([key])=>key),tab,setTab);
@@ -579,21 +586,28 @@ function TeacherPage({school,user,language,onOpen}:{school:SchoolData;user:User;
    ?(school.status==='loading'?<LoadingBlock language={language}/>:<div className="notice"><Info/><span>{school.status==='unavailable'?text('No connection. Try again in a minute.','Нет связи. Попробуйте через минуту.','Aloqa yo‘q. Bir daqiqadan so‘ng urinib ko‘ring.'):text('No class is linked to your account yet.','К вашему аккаунту ещё не привязан класс.','Hisobingizga hali sinf biriktirilmagan.')}</span></div>)
    :<div className={`page-stack cabinet-pane ${swipe.slideClass}`} key={tab} {...swipe.handlers} style={swipe.style}>
     {tab==='journal'&&<ClassJournal school={school} language={language}/>}
+    {tab==='points'&&<Suspense fallback={<LoadingBlock language={language}/>}><SummativePoints school={school} language={language}/></Suspense>}
     {tab==='class'&&<><Suspense fallback={null}><HomeroomPanel language={language}/></Suspense><ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/></>}
    </div>}
  </>;
 }
 function ParentPage({language,onOpen}:{language:Lang;onOpen:(path:string)=>void}){
+ const [active,setActive]=useState(0);
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
  return <><PageHeading eyebrow={text('Family view','Кабинет семьи','Oila kabineti')} title={text('Your child’s learning','Учёба вашего ребёнка','Farzandingiz ta’limi')} subtitle={text('Grades, attendance and homework in one place.','Оценки, посещаемость и домашние задания в одном месте.','Baholar, davomat va uy vazifalari bir joyda.')}/>
-  <div className="page-stack parent-stack"><ParentCabinet language={language}/>
-  <ParentWeekPanel language={language} onOpen={onOpen}/></div></>;
+  <div className="page-stack parent-stack"><ParentCabinet language={language} active={active} onActive={setActive}/>
+  <ParentWeekPanel language={language} onOpen={onOpen} active={active} more={child=><><OneReportCard url={`/api/me/children/${child.id}/report-card`} language={language}/><ParentAbsence child={child} language={language}/></>}/></div></>;
 }
 function SchoolToolPage({school,language,page}:{school:SchoolData;language:Lang;page:'analytics'|'changes'}){
+ const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
+ const {tab,bar,pane}=useCabinetTabs<'overview'|'quarter'>([
+  ['overview',text('Overview','Обзор','Umumiy'),<LayoutDashboard size={20}/>],
+  ['quarter',text('Quarter','Четверть','Chorak'),<ClipboardCheck size={20}/>],
+ ],text('Analytics','Аналитика','Tahlil'));
  const schoolId=school.memberships[0]?.schoolId;
  if(school.status!=='ready')return <LoadingBlock language={language}/>;
  if(!schoolId)return <div className="empty-state"><span className="empty-icon"><School/></span><h2>{language==='Uzbek'?'Maktab topilmadi':language==='Русский'?'Школа не найдена':'No school found'}</h2></div>;
- return page==='analytics'?<div className="page-stack"><SchoolAnalyticsPage schoolId={schoolId} language={language}/><DirectorDashboard schoolId={schoolId} language={language}/></div>:<TimetableChangesPage schoolId={schoolId} language={language}/>;
+ return page==='analytics'?<>{bar}{pane(tab==='overview'?<><SchoolAnalyticsPage schoolId={schoolId} language={language}/><DirectorDashboard schoolId={schoolId} language={language}/></>:<QuarterControl schoolId={schoolId} language={language}/>)}</>:<TimetableChangesPage schoolId={schoolId} language={language}/>;
 }
 /** Tabs inside one page of the director or deputy: each opens the page on its first tab. */
 function useCabinetTabs<K extends string>(tabs:Array<[K,string,ReactNode]>,ariaLabel:string,first?:K){
@@ -628,16 +642,17 @@ function SchoolPage({school,language,page}:{school:SchoolData;language:Lang;page
 /** «Классы» of the director: set the classes up, then look at their pupils and marks. */
 function ManagerClassesPage({school,user,language,onOpen}:{school:SchoolData;user:User;language:Lang;onOpen:(path:string)=>void}){
  const text=(en:string,ru:string,uz:string)=>language==='Русский'?ru:language==='Uzbek'?uz:en;
- const {tab,bar,pane}=useCabinetTabs<'setup'|'pupils'>([
+ const {tab,bar,pane}=useCabinetTabs<'setup'|'pupils'|'cards'>([
   ['setup',text('Classes','Классы','Sinflar'),<IconClasses size={20}/>],
   ['pupils',text('Pupils and marks','Ученики и оценки','O‘quvchilar va baholar'),<IconJournal size={20}/>],
+  ['cards',text('Report cards','Табели','Tabellar'),<FileText size={20}/>],
  ],text('Classes','Классы','Sinflar'));
  const schoolId=school.memberships[0]?.schoolId;
  const heading=<PageHeading eyebrow="" title={text('Classes','Классы','Sinflar')} subtitle=""/>;
  if(school.status!=='ready'||!schoolId)return <>{heading}<NoSchool school={school} language={language}/></>;
  return <>{heading}{bar}{pane(tab==='setup'
   ?<ClassSetup schoolId={schoolId} language={language} onChanged={()=>void school.refresh()}/>
-  :school.hasServerClasses?<ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/>
+  :school.hasServerClasses?tab==='cards'?<SchoolReportCards school={school} language={language}/>:<ServerClassesPanel school={school} user={user} language={language} onOpen={onOpen}/>
   :<div className="notice"><Info/><span>{text('No classes yet. Create the first one in the “Classes” tab.','Классов пока нет. Создайте первый во вкладке «Классы».','Hali sinf yo‘q. Birinchisini «Sinflar» bo‘limida yarating.')}</span></div>)}</>;
 }
 /** «Расписание» of the director: lessons of the week, then quarters and holidays. */

@@ -21,7 +21,7 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - Vercel loyiha **eduverse-uz1** (ish sayti: https://eduverse-uz1.vercel.app) `newrepo` remote'ning `main` branch'idan quriladi. Ish branch: `claude/eduverse-audit-fixes-90b31c` (remote `origin`). Har versiyani commit + push qiling: `git push newrepo HEAD:main && git push origin HEAD`.
 - Alohida **demo sayt**: loyiha `eduverse-demo`, https://eduverse-demo-two.vercel.app, o'z Neon branch'i `demo-show` (to'qima ma'lumotlar). Ish saytiga aloqasi yo'q.
 - Neon loyiha `floral-math-69766457`: `production` (default), zaxira branch'lar `backup-*`, `check-*`. **Katta o'zgarishdan oldin zaxira branch yarating.**
-- Yig'ish/tekshirish: `pnpm run build`, API testlari `cd artifacts/api-server && pnpm test` (32 ta).
+- Yig'ish/tekshirish: `pnpm run build`, API testlari `cd artifacts/api-server && pnpm test` (67 ta).
 
 ## Rollar va huquqlar (buzmang)
 - `platform_superadmin` (ega) → maktab/odam yaratadi, arizani tasdiqlaydi, tarif qo'yadi.
@@ -37,6 +37,8 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - Avtomatik jadval: «Расписание → Составить автоматически» (`POST /schools/:id/timetable/auto`, `lib/auto-timetable.ts`, soatlar — 2026–2027 tayanch o'quv reja); faqat taklif qaytaradi, direktor «Сохранить расписание»ni bosmaguncha saqlanmaydi, jadvali bor sinflarga tegmaydi.
 - Sinf testi: noto'g'ri variantlar to'g'risiga o'xshash bo'lishi kerak (`lesson-engine.ts`: `numberChoices`, `wrongAnswers`); javoblar bittalab saqlanadi, sahifa yangilansa test davom etadi.
 - Test himoyasi (24-dek, `ui/protect.tsx`): nusxa olish/menyu/chop etish yopiq, oynadan chiqsa savol yashiriladi, ustida o'quvchi ismi; `leaves` (testdan chiqishlar) o'qituvchida ko'rinadi. Sinf testida birinchi tugatilgan natija rasmiy, har o'quvchida savol tartibi o'zgacha.
+- Chorak tabeli (25-dek, 100 ballik tizim, 5–11-sinf, buyruq 1-mh / 2117-2): 10 — jurnal va uy vazifasi baholari o'rtachasi (saqlanmaydi, hisoblanadi), 50 — BSB (chorakda 1–3 ta, birga 50 ballga o'tkaziladi), 40 — ChSB; 86/66/30 → 5/4/3. Hisob `lib/report-card.ts` (toza funksiyalar, testlari bor), marshrutlar `routes/report-cards.ts`, jadvallar `summative_works`, `summative_points`. Ballni faqat fan o'qituvchisi (yoki rahbariyat) qo'yadi; butun sinf tabelini sinf rahbari va rahbariyat, o'quvchi/ota-ona faqat o'zinikini ko'radi. Sababsiz qayta topshirish ko'pi 65%. Front: `summative.tsx` (o'qituvchi «БСБ и ЧСБ»), `report-card.tsx` (tabel, prognoz, chop etish), `quarter-control.tsx` (direktor «Аналитика → Четверть», «Напомнить»).
+- «Ребёнка не будет» (`absence_notices`, `absence-notice.tsx`): ota-ona oldindan yozadi (14 kungacha), sinf rahbari (yo'q bo'lsa rahbariyat) qabul qilsa, kunlar davomatda «sababli» bo'ladi va o'qituvchida dars davomati shu belgi bilan ochiladi.
 - Har bir maktab ma'lumoti izolyatsiya qilingan (ikki maktab bilan 42 ta so'rov tekshirilgan).
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
 - Tarif/to'lov yo'q (egasi 8-dek qarori): hamma bo'lim hamma maktabga ochiq, narxni egasi direktor bilan telefonda kelishadi. `plans.ts` doim `pro` qaytaradi; eski ustunlar (plan, billing_*) bazada tegilmagan. Egasining «Обзор»i — `GET /api/admin/overview` (pulsiz).

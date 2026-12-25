@@ -14,6 +14,19 @@ const NOT_READY = T('This is not available yet.', 'Это пока недост�
 const TRY_LATER = T('Not available right now. Try again in a minute.', 'Сейчас недоступно. Попробуйте через минуту.', 'Hozir ishlamayapti. Bir daqiqadan keyin urinib ko‘ring.');
 
 const EXACT: Record<string, Text> = {
+  'A pupil already has more points than this.': T('A pupil already has more points than this.', 'Одному из учеников уже поставлено больше баллов.', 'Bir o‘quvchiga bundan ko‘p ball qo‘yilgan.'),
+  'A retake is for a pupil who was absent or got under 30 %.': T('A retake is for a pupil who was absent or got under 30 %.', 'Пересдача только для тех, кто не писал работу или набрал меньше 30%.', 'Qayta topshirish — yozmagan yoki 30% dan kam olgan o‘quvchi uchun.'),
+  'Choose the reason.': T('Choose the reason.', 'Выберите причину.', 'Sababni tanlang.'),
+  'From today, at most 14 days.': T('From today, at most 14 days.', 'Можно предупредить с сегодняшнего дня и не больше чем на 14 дней.', 'Bugundan boshlab, ko‘pi bilan 14 kunga.'),
+  'The 100-point system is for grades 5–11.': T('The 100-point system is for grades 5–11.', '100-балльная система действует для 5–11 классов.', '100 ballik tizim 5–11-sinflar uchun.'),
+  'The child is not in a class yet.': T('The child is not in a class yet.', 'Ребёнок ещё не добавлен в класс.', 'Farzandingiz hali sinfga qo‘shilmagan.'),
+  'The class teacher has already answered.': T('The class teacher has already answered.', 'Классный руководитель уже ответил.', 'Sinf rahbari allaqachon javob bergan.'),
+  'The most points are from 5 to 100.': T('The most points are from 5 to 100.', 'Максимум баллов: от 5 до 100.', 'Eng ko‘p ball: 5 dan 100 gacha.'),
+  'The points are more than the work allows.': T('The points are more than the work allows.', 'Балл больше максимума этой работы.', 'Ball bu ishning maksimumidan katta.'),
+  'This lesson has no teacher yet.': T('This lesson has no teacher yet.', 'У этого урока ещё нет учителя.', 'Bu darsda hali o‘qituvchi yo‘q.'),
+  'This notice has already been answered.': T('This notice has already been answered.', 'На это сообщение уже ответили.', 'Bu xabarga allaqachon javob berilgan.'),
+  'This quarter has not started yet.': T('This quarter has not started yet.', 'Эта четверть ещё не началась.', 'Bu chorak hali boshlanmagan.'),
+  'You have already told about these days.': T('You have already told about these days.', 'Вы уже предупредили об этих днях.', 'Bu kunlar haqida xabar bergansiz.'),
   'A chat message needs a text.': T('Write a message.', 'Напишите сообщение.', 'Xabar yozing.'),
   'A lesson has a teacher from another school.': T('A lesson has a teacher from another school.', 'В уроке учитель из другой школы.', 'Darsda boshqa maktab o‘qituvchisi bor.'),
   'A lesson has a wrong class, day, period or subject.': T('Check the class, day, lesson number and subject.', 'Проверьте класс, день, номер урока и предмет.', 'Sinf, kun, dars raqami va fanni tekshiring.'),
