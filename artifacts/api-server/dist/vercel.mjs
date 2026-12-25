@@ -44380,6 +44380,11 @@ function deviceLabel(userAgent) {
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
   return os ? `${browser} \xB7 ${os}` : browser;
 }
+function deviceIn(device, lang) {
+  const plain = device && device !== "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E" ? device : null;
+  if (!plain) return lang === "ru" ? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E" : lang === "en" ? "unknown device" : "noma\u2019lum qurilma";
+  return lang === "ru" ? plain : plain.replace("\u0411\u0440\u0430\u0443\u0437\u0435\u0440", lang === "en" ? "Browser" : "Brauzer");
+}
 function maskIp(ip) {
   if (!ip) return null;
   const clean2 = ip.replace(/^::ffff:/, "");
@@ -44437,7 +44442,7 @@ async function checkNewDevice(userId, sessionId, device) {
       await pushNotice(
         [userId],
         "newDevice",
-        (lang) => lang === "ru" ? `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${device ?? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E"}` : lang === "en" ? `New sign-in: ${device ?? "unknown device"}` : `Yangi kirish: ${device ?? "noma\u2019lum qurilma"}`,
+        (lang) => lang === "ru" ? `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${deviceIn(device, "ru")}` : lang === "en" ? `New sign-in: ${deviceIn(device, "en")}` : `Yangi kirish: ${deviceIn(device, "uz")}`,
         (lang) => lang === "ru" ? "\u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0431\u044B\u043B\u0438 \u043D\u0435 \u0432\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u2192 \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u0438 \u0432\u044B\u0439\u0434\u0438\u0442\u0435 \u0441\u043E \u0432\u0441\u0435\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432." : lang === "en" ? "If it was not you, open Profile \u2192 Security and sign out everywhere." : "Bu siz bo\u2018lmasangiz, Profil \u2192 Xavfsizlik bo\u2018limida barcha qurilmalardan chiqing.",
         "/profile"
       );

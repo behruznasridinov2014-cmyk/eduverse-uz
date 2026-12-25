@@ -16,6 +16,13 @@ export function deviceLabel(userAgent: string | undefined): string {
   return os ? `${browser} · ${os}` : browser;
 }
 
+/** The stored name of an unusual device is Russian; show it in the reader's language. */
+export function deviceIn(device: string | null, lang: string): string {
+  const plain = device && device !== "Неизвестно" ? device : null;
+  if (!plain) return lang === "ru" ? "неизвестное устройство" : lang === "en" ? "unknown device" : "noma’lum qurilma";
+  return lang === "ru" ? plain : plain.replace("Браузер", lang === "en" ? "Browser" : "Brauzer");
+}
+
 /** Hide the end of the address: 213.230.12.5 → 213.230.*.* */
 export function maskIp(ip: string | undefined): string | null {
   if (!ip) return null;
@@ -105,7 +112,7 @@ export async function checkNewDevice(userId: string, sessionId: string, device: 
       .from(sessionsTable)
       .where(and(eq(sessionsTable.userId, userId), ne(sessionsTable.id, sessionId)));
     if (Number(earlier?.total ?? 0) > 0 && Number(earlier?.same ?? 0) === 0) {
-      await pushNotice([userId], "newDevice", (lang) => lang === "ru" ? `Новый вход: ${device ?? "неизвестное устройство"}` : lang === "en" ? `New sign-in: ${device ?? "unknown device"}` : `Yangi kirish: ${device ?? "noma’lum qurilma"}`,
+      await pushNotice([userId], "newDevice", (lang) => lang === "ru" ? `Новый вход: ${deviceIn(device, "ru")}` : lang === "en" ? `New sign-in: ${deviceIn(device, "en")}` : `Yangi kirish: ${deviceIn(device, "uz")}`,
         (lang) => lang === "ru" ? "Если это были не вы, откройте Профиль → Безопасность и выйдите со всех устройств." : lang === "en" ? "If it was not you, open Profile → Security and sign out everywhere." : "Bu siz bo‘lmasangiz, Profil → Xavfsizlik bo‘limida barcha qurilmalardan chiqing.", "/profile");
     }
   } catch (error) {

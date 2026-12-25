@@ -22,6 +22,9 @@ const tx = (language: Language, uz: string, ru: string, en: string) => (language
 const locale = (language: Language) => (language === 'English' ? 'en-GB' : 'ru-RU');
 const when = (value: string | null | undefined, language: Language) =>
   value ? language === 'Uzbek' ? uzDate(new Date(value), true) : new Date(value).toLocaleString(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+// An unusual browser is stored under a Russian name.
+const deviceText = (device: string, language: Language) =>
+  device.replace('Браузер', tx(language, 'Brauzer', 'Браузер', 'Browser')).replace('Неизвестно', tx(language, 'Noma’lum', 'Неизвестно', 'Unknown'));
 function ago(value: string, language: Language) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
   if (minutes < 2) return tx(language, 'hozir', 'сейчас', 'now');
@@ -148,7 +151,7 @@ function SecuritySection({ language }: { language: Language }) {
           {active.map((item) => (
             <div key={item.id} className={`device-row ${item.current ? 'current' : ''}`}>
               <MonitorSmartphone size={18} />
-              <span><b>{item.device}</b><small>{ago(item.lastSeenAt, language)}</small></span>
+              <span><b>{deviceText(item.device, language)}</b><small>{ago(item.lastSeenAt, language)}</small></span>
               {item.current ? <span className="tag green">{tx(language, 'Shu qurilma', 'Это устройство', 'This device')}</span> : <button type="button" className="btn small" onClick={() => void revoke(item.id)}>{tx(language, 'Chiqish', 'Выйти', 'Sign out')}</button>}
             </div>
           ))}
@@ -158,7 +161,7 @@ function SecuritySection({ language }: { language: Language }) {
         <details className="login-history">
           <summary>{tx(language, 'Kirishlar tarixi', 'История входов', 'Sign-in history')} · {sessions.length}</summary>
           <div className="device-list">
-            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{item.device}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
+            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{deviceText(item.device, language)}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
           </div>
         </details>
         <div className="profile-buttons"><QrScannerButton language={language} className="btn" /></div>
