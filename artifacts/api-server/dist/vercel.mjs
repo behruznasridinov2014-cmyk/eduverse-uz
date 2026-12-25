@@ -38965,7 +38965,7 @@ var init_dialect = __esm({
         table,
         joins,
         orderBy,
-        groupBy,
+        groupBy: groupBy2,
         limit,
         offset,
         lockingClause,
@@ -38999,8 +38999,8 @@ var init_dialect = __esm({
           orderBySql = sql` order by ${sql.join(orderBy, sql`, `)}`;
         }
         let groupBySql;
-        if (groupBy && groupBy.length > 0) {
-          groupBySql = sql` group by ${sql.join(groupBy, sql`, `)}`;
+        if (groupBy2 && groupBy2.length > 0) {
+          groupBySql = sql` group by ${sql.join(groupBy2, sql`, `)}`;
         }
         const limitSql = typeof limit === "object" || typeof limit === "number" && limit >= 0 ? sql` limit ${limit}` : void 0;
         const offsetSql = offset ? sql` offset ${offset}` : void 0;
@@ -40517,13 +40517,13 @@ var init_select2 = __esm({
       }
       groupBy(...columns) {
         if (typeof columns[0] === "function") {
-          const groupBy = columns[0](
+          const groupBy2 = columns[0](
             new Proxy(
               this.config.fields,
               new SelectionProxyHandler({ sqlAliasedBehavior: "alias", sqlBehavior: "sql" })
             )
           );
-          this.config.groupBy = Array.isArray(groupBy) ? groupBy : [groupBy];
+          this.config.groupBy = Array.isArray(groupBy2) ? groupBy2 : [groupBy2];
         } else {
           this.config.groupBy = columns;
         }
@@ -60372,6 +60372,16 @@ var quarterOf = (value) => {
 };
 var workName = (lang, kind, number) => kind === "chsb" ? tl(lang, "ChSB", "\u0427\u0421\u0411", "Quarter test") : `${tl(lang, "BSB", "\u0411\u0421\u0411", "Chapter test")} ${number}`;
 var sameSubject2 = (value) => subjectPlain("ru", value).trim().toLowerCase();
+function groupBy(rows, keyOf2) {
+  const map = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const key = keyOf2(row);
+    const list2 = map.get(key);
+    if (list2) list2.push(row);
+    else map.set(key, [row]);
+  }
+  return map;
+}
 async function calendarOf(schoolId, today2) {
   const [row] = await db.select({ quarters: schoolCalendarTable.quarters }).from(schoolCalendarTable).where(eq(schoolCalendarTable.schoolId, schoolId)).limit(1);
   const year = schoolYearOf(today2);
@@ -60437,12 +60447,11 @@ async function loadCards(schoolId, classIds, onlyStudent) {
   };
   for (const row of journal) if (!row.subject.startsWith("behavior:")) addMark(row.studentId, row.subject.replace(/^homework:/, ""), row.date, row.mark);
   for (const row of homework2) addMark(row.studentId, row.subject, tashkentNow(row.dueAt ?? row.createdAt).date, gradeOf(row.score));
-  const pointsOf = /* @__PURE__ */ new Map();
-  for (const row of points) {
-    const list2 = pointsOf.get(row.studentId);
-    if (list2) list2.push(row);
-    else pointsOf.set(row.studentId, [row]);
-  }
+  const pointsOf = groupBy(points, (row) => `${row.studentId}|${sameSubject2(row.subject)}|${row.quarter}`);
+  const worksOf = groupBy(ownWorks, (row) => `${row.classId}|${sameSubject2(row.subject)}|${row.quarter}`);
+  const worksOfClass = groupBy(ownWorks, (row) => row.classId);
+  const absencesOf = groupBy(absences, (row) => `${row.studentId}|${quarterFor(String(row.date).slice(0, 10))}`);
+  const classById = new Map(classes.map((row) => [row.id, row]));
   const plan = new Map(classes.map((klass) => {
     const subjects = /* @__PURE__ */ new Map();
     const day2 = /* @__PURE__ */ new Map();
@@ -60457,16 +60466,15 @@ async function loadCards(schoolId, classIds, onlyStudent) {
     return [klass.id, { subjects, day: day2 }];
   }));
   const cards = students.map((student) => {
-    const klass = classes.find((item) => item.id === student.classId);
+    const klass = classById.get(student.classId);
     const { subjects, day: day2 } = plan.get(klass.id);
-    const mine = pointsOf.get(student.id) ?? [];
     const all = new Map([...subjects].map(([key, item]) => [key, item.subject]));
-    for (const work of ownWorks) if (work.classId === klass.id && !all.has(sameSubject2(work.subject))) all.set(sameSubject2(work.subject), work.subject);
+    for (const work of worksOfClass.get(klass.id) ?? []) if (!all.has(sameSubject2(work.subject))) all.set(sameSubject2(work.subject), work.subject);
     for (const [key, subject] of names.get(student.id) ?? []) if (!all.has(key)) all.set(key, subject);
     const rows = [...all].map(([key, subject]) => {
       const perQuarter = [1, 2, 3, 4].map((quarter) => {
-        const own = ownWorks.filter((work) => work.classId === klass.id && work.quarter === quarter && sameSubject2(work.subject) === key);
-        const got = mine.filter((row) => row.quarter === quarter && sameSubject2(row.subject) === key);
+        const own = worksOf.get(`${klass.id}|${key}|${quarter}`) ?? [];
+        const got = pointsOf.get(`${student.id}|${key}|${quarter}`) ?? [];
         const here = got.filter((row) => row.classId === klass.id);
         const works = (here.length || !got.length ? own : got).map((work) => {
           const result = got.find((row) => row.id === work.id);
@@ -60480,7 +60488,7 @@ async function loadCards(schoolId, classIds, onlyStudent) {
       return { subject, hours: info?.hours ?? 0, teacher: [...info?.teachers ?? []].map((id) => teacherName.get(id) ?? "").filter(Boolean).join(", "), quarters: perQuarter, year: yearResult(perQuarter.map((item) => item.total)) };
     });
     const missed = [1, 2, 3, 4].map((quarter) => {
-      const own = absences.filter((row) => row.studentId === student.id && quarterFor(String(row.date).slice(0, 10)) === quarter);
+      const own = absencesOf.get(`${student.id}|${quarter}`) ?? [];
       let absent = 0;
       let excused = 0;
       for (const date2 of new Set(own.map((row) => String(row.date).slice(0, 10)))) {

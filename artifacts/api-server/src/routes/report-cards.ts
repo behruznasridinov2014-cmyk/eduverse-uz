@@ -51,6 +51,12 @@ const quarterOf = (value: unknown): number | null => { const number = Number(val
 const workName = (lang: NoticeLang, kind: string, number: number) => (kind === "chsb" ? tl(lang, "ChSB", "ЧСБ", "Quarter test") : `${tl(lang, "BSB", "БСБ", "Chapter test")} ${number}`);
 /** One name for a subject however it is stored («math», «Математика»). */
 const sameSubject = (value: string) => subjectPlain("ru", value).trim().toLowerCase();
+/** Rows by a key, so a big school is not searched through again for every pupil and subject. */
+function groupBy<T>(rows: T[], keyOf: (row: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) { const key = keyOf(row); const list = map.get(key); if (list) list.push(row); else map.set(key, [row]); }
+  return map;
+}
 
 async function calendarOf(schoolId: string, today: string) {
   const [row] = await db.select({ quarters: schoolCalendarTable.quarters }).from(schoolCalendarTable).where(eq(schoolCalendarTable.schoolId, schoolId)).limit(1);
@@ -136,8 +142,11 @@ async function loadCards(schoolId: string, classIds: string[], onlyStudent?: str
   };
   for (const row of journal) if (!row.subject.startsWith("behavior:")) addMark(row.studentId, row.subject.replace(/^homework:/, ""), row.date, row.mark!);
   for (const row of homework) addMark(row.studentId, row.subject, tashkentNow(row.dueAt ?? row.createdAt).date, gradeOf(row.score!));
-  const pointsOf = new Map<string, PointRow[]>();
-  for (const row of points) { const list = pointsOf.get(row.studentId); if (list) list.push(row); else pointsOf.set(row.studentId, [row]); }
+  const pointsOf = groupBy(points, (row) => `${row.studentId}|${sameSubject(row.subject)}|${row.quarter}`);
+  const worksOf = groupBy(ownWorks, (row) => `${row.classId}|${sameSubject(row.subject)}|${row.quarter}`);
+  const worksOfClass = groupBy(ownWorks, (row) => row.classId);
+  const absencesOf = groupBy(absences, (row) => `${row.studentId}|${quarterFor(String(row.date).slice(0, 10))}`);
+  const classById = new Map(classes.map((row) => [row.id, row]));
 
   const plan = new Map(classes.map((klass) => {
     const subjects = new Map<string, { subject: string; hours: number; teachers: Set<string> }>();
@@ -152,16 +161,15 @@ async function loadCards(schoolId: string, classIds: string[], onlyStudent?: str
   }));
 
   const cards = students.map((student) => {
-    const klass = classes.find((item) => item.id === student.classId)!;
+    const klass = classById.get(student.classId)!;
     const { subjects, day } = plan.get(klass.id)!;
-    const mine = pointsOf.get(student.id) ?? [];
     const all = new Map<string, string>([...subjects].map(([key, item]) => [key, item.subject]));
-    for (const work of ownWorks) if (work.classId === klass.id && !all.has(sameSubject(work.subject))) all.set(sameSubject(work.subject), work.subject);
+    for (const work of worksOfClass.get(klass.id) ?? []) if (!all.has(sameSubject(work.subject))) all.set(sameSubject(work.subject), work.subject);
     for (const [key, subject] of names.get(student.id) ?? []) if (!all.has(key)) all.set(key, subject);
     const rows = [...all].map(([key, subject]) => {
       const perQuarter = [1, 2, 3, 4].map((quarter) => {
-        const own = ownWorks.filter((work) => work.classId === klass.id && work.quarter === quarter && sameSubject(work.subject) === key);
-        const got = mine.filter((row) => row.quarter === quarter && sameSubject(row.subject) === key);
+        const own = worksOf.get(`${klass.id}|${key}|${quarter}`) ?? [];
+        const got = pointsOf.get(`${student.id}|${key}|${quarter}`) ?? [];
         const here = got.filter((row) => row.classId === klass.id);
         // Came from another class of the school after its works: the results of that class count.
         const works = (here.length || !got.length ? own : got).map((work) => {
@@ -176,7 +184,7 @@ async function loadCards(schoolId: string, classIds: string[], onlyStudent?: str
       return { subject, hours: info?.hours ?? 0, teacher: [...(info?.teachers ?? [])].map((id) => teacherName.get(id) ?? "").filter(Boolean).join(", "), quarters: perQuarter, year: yearResult(perQuarter.map((item) => item.total)) };
     });
     const missed = [1, 2, 3, 4].map((quarter) => {
-      const own = absences.filter((row) => row.studentId === student.id && quarterFor(String(row.date).slice(0, 10)) === quarter);
+      const own = absencesOf.get(`${student.id}|${quarter}`) ?? [];
       let absent = 0; let excused = 0;
       for (const date of new Set(own.map((row) => String(row.date).slice(0, 10)))) {
         const rowsOfDay = own.filter((row) => String(row.date).slice(0, 10) === date);

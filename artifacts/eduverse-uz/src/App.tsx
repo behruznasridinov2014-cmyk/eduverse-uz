@@ -131,7 +131,9 @@ function readLocal<T>(key:string,fallback:T):T{try{const v=localStorage.getItem(
 function useSavedState<T>(key:string,initial:T){const [value,setValue]=useState<T>(()=>readLocal(key,initial));useEffect(()=>{localStorage.setItem('eduverse:'+key,JSON.stringify(value))},[key,value]);return [value,setValue] as const}
 function App(){
   const [location,setLocation]=useLocation();
-  const [lang,setLang]=useSavedState<Lang>('language','Uzbek');
+  const [savedLang,setLang]=useSavedState<Lang>('language','Uzbek');
+  // a damaged saved value must not break the whole page
+  const lang:Lang=savedLang==='Русский'||savedLang==='English'?savedLang:'Uzbek';
   const auth=useAuth();
   const hasLocalSession=auth.status==='authenticated'||auth.status==='offline';
   useLocaleDom(lang,location);
