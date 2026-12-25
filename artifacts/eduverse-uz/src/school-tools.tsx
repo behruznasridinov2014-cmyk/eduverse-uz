@@ -5,7 +5,7 @@ import { Bell, Camera, ClipboardList, Download, FileSpreadsheet, KeyRound, Print
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { CredentialList } from './ui/credentials';
-import { parseSchoolList, SCHOOL_LIST_SAMPLE as SAMPLE, type ListRole, type ListRow } from './school-list';
+import { parseSchoolList, schoolListSample, type ListRole, type ListRow } from './school-list';
 import { readListFile } from './ui/office-text';
 import { printLogins } from './ui/print-logins';
 
@@ -130,7 +130,7 @@ export function SchoolImport({ schoolId, schoolName, language }: { schoolId: str
 
   function downloadTemplate() {
     // A plain list that Excel and Word open; the same lines as the sample.
-    const blob = new Blob(['﻿' + SAMPLE.split('\n').map((line) => `"${line.replace(/"/g, '""')}"`).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['﻿' + schoolListSample(language).split('\n').map((line) => `"${line.replace(/"/g, '""')}"`).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = 'eduverse-spisok-shkoly.csv';
@@ -157,10 +157,10 @@ export function SchoolImport({ schoolId, schoolName, language }: { schoolId: str
         <li>
           <b>{t(language, 'Ro‘yxatni tayyorlang', 'Подготовьте список', 'Prepare the list')}</b>
           <span className="muted">{t(language, 'Excel yoki Word. Sinf nomi (7-A) yozilgan qatordan keyingi ismlar shu sinfga tushadi.', 'Excel или Word. Имена после строки с классом (7-А) попадают в этот класс.', 'Excel or Word. Names under a class line (7-A) go to that class.')}</span>
-          <pre className="import-sample">{SAMPLE}</pre>
+          <pre className="import-sample">{schoolListSample(language)}</pre>
           <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn small" onClick={downloadTemplate}><Download size={14} /> {t(language, 'Namunani yuklab olish', 'Скачать пример', 'Download the sample')}</button>
-            <button type="button" className="btn small" onClick={() => { setText(SAMPLE); setFileName(''); }}><ClipboardList size={14} /> {t(language, 'Namunani qo‘yish', 'Вставить пример', 'Paste the sample')}</button>
+            <button type="button" className="btn small" onClick={() => { setText(schoolListSample(language)); setFileName(''); }}><ClipboardList size={14} /> {t(language, 'Namunani qo‘yish', 'Вставить пример', 'Paste the sample')}</button>
           </span>
         </li>
         <li>

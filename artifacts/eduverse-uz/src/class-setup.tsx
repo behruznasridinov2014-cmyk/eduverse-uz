@@ -34,6 +34,9 @@ type Created = { role: string; name: string; className: string; login: string; p
 type StepNo = 1 | 2 | 3 | 4 | 5 | 6;
 
 const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
+const LETTERS_LATIN = ['A', 'B', 'V', 'G', 'D', 'E'];
+/** 7-Б and 7-B are the same class, whichever alphabet it was typed in. */
+const sameClass = (name: string) => name.toUpperCase().replace(/[АБВГДЕ]/g, (letter) => LETTERS_LATIN[LETTERS.indexOf(letter)]!);
 const GRADES = Array.from({ length: 11 }, (_, i) => i + 1);
 
 function nextStep(row: ClassRow): StepNo {
@@ -62,7 +65,7 @@ function Hint({ children }: { children: ReactNode }) {
   return <div className="cw-hint"><Lightbulb size={16} /><span>{children}</span></div>;
 }
 
-export function ClassSetup({ schoolId, language }: { schoolId: string; language: Language }) {
+export function ClassSetup({ schoolId, language, onChanged }: { schoolId: string; language: Language; onChanged?: () => void }) {
   const [data, setData] = useState<Setup | null>(null);
   const [loadError, setLoadError] = useState('');
   const [openId, setOpenId] = useState<string | 'new' | null>(null);
@@ -87,7 +90,7 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
     setStep(row === 'new' ? 1 : at ?? nextStep(row));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const close = () => { setOpenId(null); void load(); };
+  const close = () => { setOpenId(null); void load(); onChanged?.(); };
   const addCreated = (people: Created[]) => setCreated((current) => [...current, ...people]);
 
   if (!data) return loadError ? <div className="notice" role="alert">{loadError}</div> : <div className="panel cw-panel"><p className="muted">{t(language, 'Yuklanmoqda…', 'Загружаем…', 'Loading…')}</p></div>;
@@ -139,11 +142,11 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
         </div>
       ) : (
         <>
-        {data.classes.some((row) => nextStep(row) !== 5) && <Hint>{t(language, 'Sinfni bosing — keyingi qadam ochiladi (o‘quvchilar ro‘yxati, keyin sinf rahbari).', 'Нажмите на класс — откроется следующий шаг (список учеников, потом классный руководитель).', 'Press a class to open its next step (pupil list, then class teacher).')}</Hint>}
+        {data.classes.some((row) => nextStep(row) !== 6) && <Hint>{t(language, 'Sinfni bosing — keyingi qadam ochiladi (o‘quvchilar ro‘yxati, keyin sinf rahbari).', 'Нажмите на класс — откроется следующий шаг (список учеников, потом классный руководитель).', 'Press a class to open its next step (pupil list, then class teacher).')}</Hint>}
         <div className="cw-cards">
           {data.classes.map((row) => {
             const at = nextStep(row);
-            const done = at === 5;
+            const done = at === 6;
             return (
               <button type="button" key={row.id} className={`cw-card ${done ? 'done' : ''}`} onClick={() => open(row)}>
                 <span className="cw-card-top">
@@ -151,7 +154,10 @@ export function ClassSetup({ schoolId, language }: { schoolId: string; language:
                   {row.teachLanguage ? <span className="tag blue">{row.teachLanguage === 'uz' ? 'UZ' : 'RU'}</span> : <span className="tag gold">{t(language, 'til?', 'язык?', 'language?')}</span>}
                 </span>
                 <span className="cw-card-line"><GraduationCap size={14} /> {teacherName(row.homeroomTeacherId) || <i>{t(language, 'Sinf rahbari yo‘q', 'Нет кл. руководителя', 'No class teacher')}</i>}</span>
-                <span className="cw-card-line"><Users size={14} /> {t(language, `${row.pupils} o‘quvchi`, `Учеников: ${row.pupils}`, `${row.pupils} pupils`)} · <BookOpen size={14} /> {t(language, `${row.subjects.length} fan`, `Предметов: ${row.subjects.length}`, `${row.subjects.length} subjects`)}</span>
+                <span className="cw-card-line">
+                  <span><Users size={14} /> {t(language, `${row.pupils} o‘quvchi`, `Учеников: ${row.pupils}`, `${row.pupils} pupils`)}</span>
+                  <span><BookOpen size={14} /> {t(language, `${row.subjects.length} fan`, `Предметов: ${row.subjects.length}`, `${row.subjects.length} subjects`)}</span>
+                </span>
                 <span className={`cw-card-next ${done ? 'ok' : ''}`}>
                   {done ? <><Check size={14} /> {t(language, 'Tayyor', 'Готово', 'Ready')}</> : <>{t(language, 'Keyingi qadam', 'Следующий шаг', 'Next step')}: {stepTitle(language, at)}</>}
                   <ChevronRight size={15} />
@@ -248,7 +254,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
   const [error, setError] = useState('');
   const chosen = [...letters, ...(other.trim() && !letters.includes(other.trim().toUpperCase()) ? [other.trim().toUpperCase()] : [])];
   const names = grade ? (chosen.length ? chosen.map((letter) => `${grade}-${letter}`) : [String(grade)]) : [];
-  const has = (name: string) => classes.some((item) => item.name.toLowerCase() === name.toLowerCase());
+  const has = (name: string) => classes.some((item) => sameClass(item.name) === sameClass(name));
   const fresh = names.filter((name) => !has(name));
   const taken = (value: string) => Boolean(grade) && has(`${grade}-${value}`);
   const toggleLetter = (value: string) => setLetters((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]));
@@ -282,7 +288,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
       <h3>{row ? t(language, 'Sinf va o‘qitish tili', 'Класс и язык обучения', 'Class and language') : t(language, 'Qaysi sinflarni yaratamiz?', 'Какие классы создаём?', 'Which classes?')}</h3>
       <Hint>{row
         ? t(language, 'O‘qitish tilini tanlang.', 'Выберите язык обучения.', 'Pick the language of teaching.')
-        : t(language, 'Raqamni va bir nechta harfni tanlang — masalan 7 va Б, Е: 7-Б va 7-Е birdan yaratiladi. Keyin sinfni tanlab, o‘quvchilar ro‘yxatini qo‘shasiz.', 'Выберите номер и одну или несколько букв — например 7 и Б, Е: сразу создадутся 7-Б и 7-Е. Потом выберете класс и добавите список учеников.', 'Pick the number and one or more letters, e.g. 7 and B, E: 7-B and 7-E are created at once. Then pick a class and add its pupils.')}</Hint>
+        : t(language, 'Raqamni va bir nechta harfni tanlang — masalan 7 va B, E: 7-B va 7-E birdan yaratiladi. Keyin sinfni tanlab, o‘quvchilar ro‘yxatini qo‘shasiz.', 'Выберите номер и одну или несколько букв — например 7 и Б, Е: сразу создадутся 7-Б и 7-Е. Потом выберете класс и добавите список учеников.', 'Pick the number and one or more letters, e.g. 7 and B, E: 7-B and 7-E are created at once. Then pick a class and add its pupils.')}</Hint>
       {!row && (
         <>
           <div className="cw-field">
@@ -294,7 +300,7 @@ function StepClass({ schoolId, language, row, classes, onDone, onMany }: { schoo
           <div className="cw-field">
             <span className="cw-label">{t(language, 'Harflar (bir nechtasini tanlash mumkin)', 'Буквы (можно несколько)', 'Letters (several allowed)')}</span>
             <div className="cw-letters">
-              {LETTERS.map((item) => <button type="button" key={item} className={`cw-pick ${letters.includes(item) ? 'on' : ''}`} aria-pressed={letters.includes(item)} disabled={taken(item)} onClick={() => toggleLetter(item)}>{item}</button>)}
+              {(language === 'Русский' ? LETTERS : LETTERS_LATIN).map((item) => <button type="button" key={item} className={`cw-pick ${letters.includes(item) ? 'on' : ''}`} aria-pressed={letters.includes(item)} disabled={taken(item)} onClick={() => toggleLetter(item)}>{item}</button>)}
               <input className="input cw-letter-input" value={other} onChange={(event) => setOther(event.target.value.replace(/[^\p{L}]/gu, '').slice(0, 1))} placeholder={t(language, 'boshqa', 'другая', 'other')} aria-label={t(language, 'Boshqa harf', 'Другая буква', 'Other letter')} />
             </div>
           </div>
@@ -510,7 +516,7 @@ function StepPupils({ schoolId, language, row, data, reload, addCreated, onBack,
           <label className="cw-field">
             <span className="cw-label">{t(language, 'Har bir o‘quvchi — yangi qatorda. Vergul bilan: ota-ona telefoni va F.I.Sh.', 'Каждый ученик — с новой строки. Через запятую: телефон и ФИО родителя.', 'One pupil per line. After a comma: parent phone and name.')}</span>
             <textarea className="import-area" rows={6} value={text} onChange={(event) => { setText(event.target.value); setFileName(''); }} spellCheck={false}
-              placeholder={'Каримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n…'} />
+              placeholder={t(language, 'Karimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n…', 'Каримов Азиз Рустамович, +998 90 123 45 67, Каримов Рустам\nАлиева Мадина Шухратовна\n…', 'Karimov Aziz Rustamovich, +998 90 123 45 67, Karimov Rustam\nAliyeva Madina Shuhratovna\n…')} />
           </label>
           {text.trim() && (
             <div className="import-summary">
@@ -648,7 +654,7 @@ function StepDone({ language, row, teachers, created, onAnother, onClose, onStep
           </li>
         ))}
       </ul>
-      {created.length > 0 ? <CreatedBlock created={created} language={language} /> : <Hint>{t(language, 'Yangi loginlar yo‘q. Parolni unutganlarga — «Odamlar» bo‘limida «Yangi parol».', 'Новых логинов нет. Тем, кто забыл пароль, — «Люди школы» → «Новый пароль».', 'No new logins. Forgot a password? «People» → «New password».')}</Hint>}
+      {created.length > 0 ? <CreatedBlock created={created} language={language} /> : <Hint>{t(language, 'Yangi loginlar yo‘q. Parolni unutganlarga — «Odamlar» bo‘limida «Yangi parol».', 'Новых логинов нет. Тем, кто забыл пароль, — «Люди» → «Новый пароль».', 'No new logins. Forgot a password? «People» → «New password».')}</Hint>}
       <div className="cw-finish">
         <button type="button" className="btn" onClick={() => onStep(5)}><BookOpen size={15} /> {t(language, 'Darsliklar va reja', 'Учебники и план', 'Textbooks and plan')}</button>
         <a className="btn primary" href="/schedule"><CalendarDays size={15} /> {t(language, 'Dars jadvalini to‘ldirish', 'Заполнить расписание', 'Fill in the timetable')}</a>

@@ -15735,23 +15735,187 @@ var require_type_is = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/utils.js
-var require_utils = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/utils.js"(exports, module) {
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js
+var require_read = __commonJS({
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/read.js"(exports, module) {
     "use strict";
-    var bytes = require_bytes();
+    var createError = require_http_errors();
+    var getBody = require_raw_body();
+    var iconv = require_lib();
+    var onFinished = require_on_finished();
+    var zlib = __require("node:zlib");
+    var hasBody = require_type_is().hasBody;
     var contentType = require_dist();
-    var typeis = require_type_is();
-    module.exports = {
-      getCharset,
-      normalizeOptions,
-      passthrough
-    };
+    module.exports = read;
+    var hasZstandardSupport = "createZstdDecompress" in zlib;
+    function read(req, res, next, parse, debug, options) {
+      if (onFinished.isFinished(req)) {
+        debug("body already parsed");
+        next();
+        return;
+      }
+      if (!("body" in req)) {
+        req.body = void 0;
+      }
+      if (!hasBody(req)) {
+        debug("skip empty body");
+        next();
+        return;
+      }
+      debug("content-type %j", req.headers["content-type"]);
+      if (!options.shouldParse(req)) {
+        debug("skip parsing");
+        next();
+        return;
+      }
+      let encoding = null;
+      if (options?.skipCharset !== true) {
+        encoding = getCharset(req) || options.defaultCharset;
+        if (!!options?.isValidCharset && !options.isValidCharset(encoding)) {
+          debug("invalid charset");
+          next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+            charset: encoding,
+            type: "charset.unsupported"
+          }));
+          return;
+        }
+      }
+      let length;
+      let stream;
+      const verify = options.verify;
+      if (verify && encoding !== null && !iconv.encodingExists(encoding)) {
+        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+          charset: encoding.toLowerCase(),
+          type: "charset.unsupported"
+        }));
+      }
+      try {
+        const contentEncoding = (req.headers["content-encoding"] || "identity").toLowerCase();
+        debug('content-encoding "%s"', contentEncoding);
+        if (options.inflate === false && contentEncoding !== "identity") {
+          throw createError(415, "content encoding unsupported", {
+            encoding: contentEncoding,
+            type: "encoding.unsupported"
+          });
+        }
+        if (contentEncoding === "identity") {
+          length = req.headers["content-length"];
+          stream = req;
+        } else {
+          stream = createDecompressionStream(contentEncoding, debug);
+          req.pipe(stream);
+        }
+      } catch (err) {
+        return next(err);
+      }
+      const rawBodyOptions = {
+        length,
+        encoding: verify ? null : encoding,
+        limit: options.limit
+      };
+      debug("read body");
+      getBody(stream, rawBodyOptions, function(error, body) {
+        if (error) {
+          let _error;
+          if (error.type === "encoding.unsupported") {
+            _error = createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
+              charset: encoding.toLowerCase(),
+              type: "charset.unsupported"
+            });
+          } else {
+            _error = createError(400, error);
+          }
+          if (stream !== req) {
+            req.unpipe();
+            stream.destroy();
+          }
+          dump(req, function onfinished() {
+            next(createError(400, _error));
+          });
+          return;
+        }
+        if (stream !== req) {
+          req.unpipe(stream);
+          stream.on("error", () => {
+          });
+          stream.destroy();
+          req.resume();
+        }
+        if (verify) {
+          try {
+            debug("verify body");
+            verify(req, res, body, encoding);
+          } catch (err) {
+            next(createError(403, err, {
+              body,
+              type: err.type || "entity.verify.failed"
+            }));
+            return;
+          }
+        }
+        let str4 = body;
+        try {
+          debug("parse body");
+          str4 = typeof body !== "string" && encoding !== null ? iconv.decode(body, encoding) : body;
+          req.body = parse(str4, encoding);
+        } catch (err) {
+          next(createError(400, err, {
+            body: str4,
+            type: err.type || "entity.parse.failed"
+          }));
+          return;
+        }
+        next();
+      });
+    }
+    function createDecompressionStream(encoding, debug) {
+      switch (encoding) {
+        case "deflate":
+          debug("inflate body");
+          return zlib.createInflate();
+        case "gzip":
+          debug("gunzip body");
+          return zlib.createGunzip();
+        case "br":
+          debug("brotli decompress body");
+          return zlib.createBrotliDecompress();
+        case "zstd":
+          if (hasZstandardSupport) {
+            debug("zstd decompress body");
+            return zlib.createZstdDecompress();
+          }
+      }
+      throw createError(415, 'unsupported content encoding "' + encoding + '"', {
+        encoding,
+        type: "encoding.unsupported"
+      });
+    }
+    function dump(req, callback) {
+      if (onFinished.isFinished(req)) {
+        callback(null);
+      } else {
+        onFinished(req, callback);
+        req.resume();
+      }
+    }
     function getCharset(req) {
       const header = req.headers["content-type"];
       if (!header) return void 0;
       return contentType.parse(header).parameters.charset?.toLowerCase();
     }
+  }
+});
+
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/utils.js
+var require_utils = __commonJS({
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/utils.js"(exports, module) {
+    "use strict";
+    var bytes = require_bytes();
+    var typeis = require_type_is();
+    module.exports = {
+      normalizeOptions,
+      passthrough
+    };
     function typeChecker(type) {
       return function checkType(req) {
         return Boolean(typeis(req, type));
@@ -15787,173 +15951,15 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/read.js
-var require_read = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/read.js"(exports, module) {
-    "use strict";
-    var createError = require_http_errors();
-    var getBody = require_raw_body();
-    var iconv = require_lib();
-    var onFinished = require_on_finished();
-    var zlib = __require("node:zlib");
-    var hasBody = require_type_is().hasBody;
-    var { getCharset } = require_utils();
-    module.exports = read;
-    function read(req, res, next, parse, debug, options) {
-      if (onFinished.isFinished(req)) {
-        debug("body already parsed");
-        next();
-        return;
-      }
-      if (!("body" in req)) {
-        req.body = void 0;
-      }
-      if (!hasBody(req)) {
-        debug("skip empty body");
-        next();
-        return;
-      }
-      debug("content-type %j", req.headers["content-type"]);
-      if (!options.shouldParse(req)) {
-        debug("skip parsing");
-        next();
-        return;
-      }
-      let encoding = null;
-      if (options?.skipCharset !== true) {
-        encoding = getCharset(req) || options.defaultCharset;
-        if (!!options?.isValidCharset && !options.isValidCharset(encoding)) {
-          debug("invalid charset");
-          next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-            charset: encoding,
-            type: "charset.unsupported"
-          }));
-          return;
-        }
-      }
-      let length;
-      const opts = options;
-      let stream;
-      const verify = opts.verify;
-      try {
-        stream = contentstream(req, debug, opts.inflate);
-        length = stream.length;
-        stream.length = void 0;
-      } catch (err) {
-        return next(err);
-      }
-      opts.length = length;
-      opts.encoding = verify ? null : encoding;
-      if (opts.encoding === null && encoding !== null && !iconv.encodingExists(encoding)) {
-        return next(createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-          charset: encoding.toLowerCase(),
-          type: "charset.unsupported"
-        }));
-      }
-      debug("read body");
-      getBody(stream, opts, function(error, body) {
-        if (error) {
-          let _error;
-          if (error.type === "encoding.unsupported") {
-            _error = createError(415, 'unsupported charset "' + encoding.toUpperCase() + '"', {
-              charset: encoding.toLowerCase(),
-              type: "charset.unsupported"
-            });
-          } else {
-            _error = createError(400, error);
-          }
-          if (stream !== req) {
-            req.unpipe();
-            stream.destroy();
-          }
-          dump(req, function onfinished() {
-            next(createError(400, _error));
-          });
-          return;
-        }
-        if (verify) {
-          try {
-            debug("verify body");
-            verify(req, res, body, encoding);
-          } catch (err) {
-            next(createError(403, err, {
-              body,
-              type: err.type || "entity.verify.failed"
-            }));
-            return;
-          }
-        }
-        let str4 = body;
-        try {
-          debug("parse body");
-          str4 = typeof body !== "string" && encoding !== null ? iconv.decode(body, encoding) : body;
-          req.body = parse(str4, encoding);
-        } catch (err) {
-          next(createError(400, err, {
-            body: str4,
-            type: err.type || "entity.parse.failed"
-          }));
-          return;
-        }
-        next();
-      });
-    }
-    function contentstream(req, debug, inflate) {
-      const encoding = (req.headers["content-encoding"] || "identity").toLowerCase();
-      const length = req.headers["content-length"];
-      debug('content-encoding "%s"', encoding);
-      if (inflate === false && encoding !== "identity") {
-        throw createError(415, "content encoding unsupported", {
-          encoding,
-          type: "encoding.unsupported"
-        });
-      }
-      if (encoding === "identity") {
-        req.length = length;
-        return req;
-      }
-      const stream = createDecompressionStream(encoding, debug);
-      req.pipe(stream);
-      return stream;
-    }
-    function createDecompressionStream(encoding, debug) {
-      switch (encoding) {
-        case "deflate":
-          debug("inflate body");
-          return zlib.createInflate();
-        case "gzip":
-          debug("gunzip body");
-          return zlib.createGunzip();
-        case "br":
-          debug("brotli decompress body");
-          return zlib.createBrotliDecompress();
-        default:
-          throw createError(415, 'unsupported content encoding "' + encoding + '"', {
-            encoding,
-            type: "encoding.unsupported"
-          });
-      }
-    }
-    function dump(req, callback) {
-      if (onFinished.isFinished(req)) {
-        callback(null);
-      } else {
-        onFinished(req, callback);
-        req.resume();
-      }
-    }
-  }
-});
-
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/json.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js
 var require_json = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/json.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/json.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:json");
     var read = require_read();
     var { normalizeOptions } = require_utils();
     module.exports = json2;
-    var FIRST_CHAR_REGEXP = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d])/;
+    var FIRST_NON_WHITESPACE_REGEXP = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d]|$)/;
     var JSON_SYNTAX_CHAR = "#";
     var JSON_SYNTAX_REGEXP = /#+/g;
     function json2(options) {
@@ -15976,10 +15982,12 @@ var require_json = __commonJS({
           if (body.length === 0) {
             return {};
           }
-          const first = firstchar(body);
-          if (first !== "{" && first !== "[") {
-            debug("strict violation");
-            throw createStrictSyntaxError(body, first);
+          if (body[0] !== "{" && body[0] !== "[") {
+            const first = firstNonWhitespaceChar(body);
+            if (first !== "{" && first !== "[") {
+              debug("strict violation");
+              throw createStrictSyntaxError(body, first);
+            }
           }
           try {
             debug("parse json");
@@ -16025,9 +16033,9 @@ var require_json = __commonJS({
         });
       }
     }
-    function firstchar(str4) {
-      const match = FIRST_CHAR_REGEXP.exec(str4);
-      return match ? match[1] : void 0;
+    function firstNonWhitespaceChar(str4) {
+      const match = FIRST_NON_WHITESPACE_REGEXP.exec(str4);
+      return match && match[1] ? match[1] : void 0;
     }
     function normalizeJsonSyntaxError(error, obj) {
       const keys = Object.getOwnPropertyNames(error);
@@ -16044,9 +16052,9 @@ var require_json = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/raw.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/raw.js
 var require_raw = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/raw.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/raw.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:raw");
     var read = require_read();
@@ -16066,9 +16074,9 @@ var require_raw = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/text.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/text.js
 var require_text = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/text.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/text.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:text");
     var read = require_read();
@@ -17709,15 +17717,16 @@ var require_side_channel = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/formats.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/formats.js
 var require_formats = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/formats.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/formats.js"(exports, module) {
     "use strict";
     var replace = String.prototype.replace;
     var percentTwenties = /%20/g;
     var Format = {
       RFC1738: "RFC1738",
-      RFC3986: "RFC3986"
+      RFC3986: "RFC3986",
+      WHATWG: "WHATWG"
     };
     module.exports = {
       "default": Format.RFC3986,
@@ -17727,23 +17736,28 @@ var require_formats = __commonJS({
         },
         RFC3986: function(value) {
           return String(value);
+        },
+        WHATWG: function(value) {
+          return replace.call(value, percentTwenties, "+");
         }
       },
       RFC1738: Format.RFC1738,
-      RFC3986: Format.RFC3986
+      RFC3986: Format.RFC3986,
+      WHATWG: Format.WHATWG
     };
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/utils.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/utils.js
 var require_utils2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/utils.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/utils.js"(exports, module) {
     "use strict";
     var formats = require_formats();
     var getSideChannel = require_side_channel();
     var defineProperty = require_es_define_property();
     var has = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
+    var objectToString = Object.prototype.toString;
     var overflowChannel = getSideChannel();
     var markOverflow = function markOverflow2(obj, maxIndex) {
       overflowChannel.set(obj, maxIndex);
@@ -17758,6 +17772,25 @@ var require_utils2 = __commonJS({
     var setMaxIndex = function setMaxIndex2(obj, maxIndex) {
       overflowChannel.set(obj, maxIndex);
     };
+    var conflictChannel = getSideChannel();
+    var markConflict = function markConflict2(obj, maxIndex) {
+      conflictChannel.set(obj, maxIndex);
+      return obj;
+    };
+    var isConflict = function isConflict2(obj) {
+      return conflictChannel.has(obj);
+    };
+    var getConflictIndex = function getConflictIndex2(obj) {
+      return conflictChannel.get(obj);
+    };
+    var namedOverflowChannel = getSideChannel();
+    var markNamedOverflow = function markNamedOverflow2(obj) {
+      namedOverflowChannel.set(obj, true);
+    };
+    var isIndexKey = function isIndexKey2(key) {
+      var index2 = parseInt(key, 10);
+      return String(index2) === key && index2 >= 0;
+    };
     var hexTable = (function() {
       var array = [];
       for (var i = 0; i < 256; ++i) {
@@ -17765,15 +17798,27 @@ var require_utils2 = __commonJS({
       }
       return array;
     })();
+    var arrayIndices = function arrayIndices2(arr) {
+      var keys = Object.keys(arr);
+      var indices = [];
+      for (var i = 0; i < keys.length; ++i) {
+        var index2 = parseInt(keys[i], 10);
+        if (String(index2) === keys[i] && index2 >= 0 && index2 < arr.length) {
+          indices[indices.length] = index2;
+        }
+      }
+      return indices;
+    };
     var compactQueue = function compactQueue2(queue) {
       while (queue.length > 1) {
         var item = queue.pop();
         var obj = item.obj[item.prop];
         if (isArray(obj)) {
           var compacted = [];
-          for (var j = 0; j < obj.length; ++j) {
-            if (typeof obj[j] !== "undefined") {
-              compacted[compacted.length] = obj[j];
+          var indices = arrayIndices(obj);
+          for (var j = 0; j < indices.length; ++j) {
+            if (typeof obj[indices[j]] !== "undefined") {
+              compacted[compacted.length] = obj[indices[j]];
             }
           }
           item.obj[item.prop] = compacted;
@@ -17782,9 +17827,10 @@ var require_utils2 = __commonJS({
     };
     var arrayToObject = function arrayToObject2(source, options) {
       var obj = options && options.plainObjects ? { __proto__: null } : {};
-      for (var i = 0; i < source.length; ++i) {
-        if (typeof source[i] !== "undefined") {
-          obj[i] = source[i];
+      var indices = arrayIndices(source);
+      for (var i = 0; i < indices.length; ++i) {
+        if (typeof source[indices[i]] !== "undefined") {
+          obj[indices[i]] = source[indices[i]];
         }
       }
       return obj;
@@ -17801,64 +17847,168 @@ var require_utils2 = __commonJS({
         obj[key] = value;
       }
     };
-    var merge = function merge2(target, source, options) {
-      if (!source) {
+    var maxNumericIndex = function maxNumericIndex2(obj, min) {
+      var max2 = min;
+      var keys = Object.keys(obj);
+      for (var i = 0; i < keys.length; ++i) {
+        var num3 = parseInt(keys[i], 10);
+        if (String(num3) === keys[i] && num3 > max2) {
+          max2 = num3;
+        }
+      }
+      return max2;
+    };
+    var countElements = function countElements2(arr) {
+      var count2 = 0;
+      for (var i = 0; i < arr.length; ++i) {
+        if (has.call(arr, i)) {
+          count2 += 1;
+        }
+      }
+      return count2;
+    };
+    var limitedPair = function limitedPair2(first, second, options) {
+      var pair = [first, second];
+      if (options && typeof options.arrayLimit === "number" && pair.length > options.arrayLimit) {
+        if (options.throwOnLimitExceeded) {
+          throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+        }
+        return markOverflow(arrayToObject(pair, options), 1);
+      }
+      return pair;
+    };
+    var isOpaqueObject = function isOpaqueObject2(value) {
+      return !!value && typeof value === "object" && !isArray(value) && objectToString.call(value) !== "[object Object]";
+    };
+    var mergeIntoOverflow = function mergeIntoOverflow2(merge2, target, source, options, merging) {
+      var keys = Object.keys(source);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        var item = source[key];
+        if (has.call(target, key)) {
+          var targetItem = target[key];
+          if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
+            setProperty(target, key, merge2(targetItem, item, options, merging));
+          } else {
+            var next = getMaxIndex(target) + 1;
+            target[next] = item;
+            setMaxIndex(target, next);
+          }
+        } else {
+          setProperty(target, key, item);
+          if (!isIndexKey(key)) {
+            markNamedOverflow(target);
+          } else if (parseInt(key, 10) > getMaxIndex(target)) {
+            setMaxIndex(target, parseInt(key, 10));
+          }
+        }
+      }
+      return target;
+    };
+    var arrayLikeOverflowTarget = function arrayLikeOverflowTarget2(target, source, options) {
+      if (!isArray(source)) {
+        if (!isOverflow(source) || isConflict(target)) {
+          return void 0;
+        }
+        if (isArray(target)) {
+          return markOverflow(arrayToObject(target, options), target.length - 1);
+        }
+      }
+      return isOverflow(target) && !namedOverflowChannel.has(target) ? target : void 0;
+    };
+    var mergeOnce = function mergeOnce2(merge2, target, source, options, merging) {
+      var inProgress = merging.get(target) || [];
+      for (var i = 0; i < inProgress.length; i++) {
+        if (inProgress[i] === source) {
+          return target;
+        }
+      }
+      inProgress[inProgress.length] = source;
+      merging.set(target, inProgress);
+      var merged = merge2(target, source, options, merging, true);
+      inProgress.length -= 1;
+      return merged;
+    };
+    var merge = function merge2(target, source, options, merging, entered) {
+      if (typeof source === "undefined") {
         return target;
       }
-      if (typeof source !== "object" && typeof source !== "function") {
+      if (source === null || typeof source !== "object" && typeof source !== "function" || isOpaqueObject(source)) {
         if (isArray(target)) {
           var nextIndex = target.length;
-          if (options && typeof options.arrayLimit === "number" && nextIndex >= options.arrayLimit) {
+          if (options && typeof options.arrayLimit === "number" && target.length >= options.arrayLimit && countElements(target) >= options.arrayLimit) {
             if (options.throwOnLimitExceeded) {
               throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
             }
             return markOverflow(arrayToObject(target.concat(source), options), nextIndex);
           }
           target[nextIndex] = source;
-        } else if (target && typeof target === "object") {
+        } else if (target && typeof target === "object" && !isOpaqueObject(target)) {
           if (isOverflow(target)) {
             var newIndex = getMaxIndex(target) + 1;
             target[newIndex] = source;
             setMaxIndex(target, newIndex);
+          } else if (options && options.strictMerge && isConflict(target)) {
+            var nextConflict = getConflictIndex(target) + 1;
+            if (options.throwOnLimitExceeded && typeof options.arrayLimit === "number" && nextConflict >= options.arrayLimit) {
+              throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+            }
+            target[nextConflict] = source;
+            markConflict(target, nextConflict);
           } else if (options && options.strictMerge) {
-            return [target, source];
-          } else if (options && (options.plainObjects || options.allowPrototypes) || !has.call(Object.prototype, source)) {
+            var conflict = limitedPair(target, source, options);
+            return isArray(conflict) ? markConflict(conflict, 1) : conflict;
+          } else if (isOpaqueObject(source)) {
+            return limitedPair(target, source, options);
+          } else if (source !== null && source !== "" && (options && (options.plainObjects || options.allowPrototypes) || !has.call(Object.prototype, source))) {
             target[source] = true;
           }
         } else {
-          return [target, source];
+          return limitedPair(target, source, options);
         }
         return target;
       }
-      if (!target || typeof target !== "object") {
+      if (!target || typeof target !== "object" || isOpaqueObject(target)) {
         if (isOverflow(source)) {
+          var shift = has.call(source, 0) ? 1 : 0;
           var sourceKeys = Object.keys(source);
           var result = options && options.plainObjects ? { __proto__: null, 0: target } : { 0: target };
           for (var m = 0; m < sourceKeys.length; m++) {
             var oldKey = parseInt(sourceKeys[m], 10);
-            result[oldKey + 1] = source[sourceKeys[m]];
+            result[oldKey + shift] = source[sourceKeys[m]];
           }
-          return markOverflow(result, getMaxIndex(source) + 1);
+          return markOverflow(result, getMaxIndex(source) + shift);
         }
         var combined = [target].concat(source);
-        if (options && typeof options.arrayLimit === "number" && combined.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && countElements(combined) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
           return markOverflow(arrayToObject(combined, options), combined.length - 1);
         }
+        if (options && options.strictMerge && !isArray(source)) {
+          markConflict(combined, combined.length - 1);
+        }
         return combined;
       }
-      var mergeTarget = target;
-      if (isArray(target) && !isArray(source)) {
-        mergeTarget = arrayToObject(target, options);
+      if (merging && !entered) {
+        return mergeOnce(merge2, target, source, options, merging);
+      }
+      var overflowTarget = arrayLikeOverflowTarget(target, source, options);
+      if (overflowTarget) {
+        return mergeIntoOverflow(merge2, overflowTarget, source, options, merging);
+      }
+      var mergeTarget = isArray(target) && !isArray(source) ? arrayToObject(target, options) : target;
+      if (mergeTarget !== target && isConflict(target)) {
+        markConflict(mergeTarget, target.length - 1);
       }
       if (isArray(target) && isArray(source)) {
-        source.forEach(function(item, i) {
+        Object.keys(source).forEach(function(i) {
+          var item = source[i];
           if (has.call(target, i)) {
             var targetItem = target[i];
             if (targetItem && typeof targetItem === "object" && item && typeof item === "object") {
-              target[i] = merge2(targetItem, item, options);
+              target[i] = merge2(targetItem, item, options, merging);
             } else {
               target[target.length] = item;
             }
@@ -17866,7 +18016,7 @@ var require_utils2 = __commonJS({
             target[i] = item;
           }
         });
-        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit) {
+        if (options && typeof options.arrayLimit === "number" && target.length > options.arrayLimit && countElements(target) > options.arrayLimit) {
           if (options.throwOnLimitExceeded) {
             throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
           }
@@ -17877,17 +18027,23 @@ var require_utils2 = __commonJS({
       return Object.keys(source).reduce(function(acc, key) {
         var value = source[key];
         if (has.call(acc, key)) {
-          setProperty(acc, key, merge2(acc[key], value, options));
+          setProperty(acc, key, merge2(acc[key], value, options, merging));
         } else {
           setProperty(acc, key, value);
         }
         if (isOverflow(source) && !isOverflow(acc)) {
-          markOverflow(acc, getMaxIndex(source));
+          markOverflow(acc, maxNumericIndex(acc, getMaxIndex(source)));
         }
         if (isOverflow(acc)) {
-          var keyNum = parseInt(key, 10);
-          if (String(keyNum) === key && keyNum >= 0 && keyNum > getMaxIndex(acc)) {
-            setMaxIndex(acc, keyNum);
+          markNamedOverflow(acc);
+          if (isIndexKey(key) && parseInt(key, 10) > getMaxIndex(acc)) {
+            setMaxIndex(acc, parseInt(key, 10));
+          }
+        }
+        if (isConflict(acc)) {
+          var conflictKey = parseInt(key, 10);
+          if (String(conflictKey) === key && conflictKey > getConflictIndex(acc)) {
+            markConflict(acc, conflictKey);
           }
         }
         return acc;
@@ -17900,6 +18056,9 @@ var require_utils2 = __commonJS({
       }, target);
     };
     var decode = function(str4, defaultDecoder, charset) {
+      if (typeof str4 === "string" && str4.indexOf("%") === -1) {
+        return str4.indexOf("+") === -1 ? str4 : str4.replace(/\+/g, " ");
+      }
       var strWithoutPlus = str4.replace(/\+/g, " ");
       if (charset === "iso-8859-1") {
         return strWithoutPlus.replace(/%[0-9a-f]{2}/gi, unescape);
@@ -17910,25 +18069,100 @@ var require_utils2 = __commonJS({
         return strWithoutPlus;
       }
     };
+    var hasToPrimitive = typeof Symbol === "function" && typeof Symbol.toPrimitive === "symbol";
+    var arrayJoin = Array.prototype.join;
+    var arrayToString = Array.prototype.toString;
+    var toCoercible = function toCoercible2(value, joining) {
+      if (typeof value === "symbol") {
+        return Symbol.prototype.toString.call(value);
+      }
+      if (!value || typeof value !== "object" && typeof value !== "function") {
+        return value;
+      }
+      if (hasToPrimitive && value[Symbol.toPrimitive] != null) {
+        return value;
+      }
+      if (isArray(value) && value.toString === arrayToString && value.join === arrayJoin) {
+        var ancestors = joining || getSideChannel();
+        if (ancestors.has(value)) {
+          return "";
+        }
+        ancestors.set(value, true);
+        var copy;
+        for (var i = 0; i < value.length; i += 1) {
+          var item = value[i];
+          var coerced = toCoercible2(item, ancestors);
+          if (!copy && coerced !== item) {
+            copy = [];
+            for (var j = 0; j < i; j += 1) {
+              copy[j] = value[j];
+            }
+          }
+          if (copy) {
+            copy[i] = coerced;
+          }
+        }
+        ancestors["delete"](value);
+        return copy || value;
+      }
+      if (typeof value.toString === "function") {
+        return value;
+      }
+      var valueOf = value.valueOf;
+      if (typeof valueOf === "function") {
+        var primitive = valueOf.call(value);
+        if (!primitive || typeof primitive !== "object" && typeof primitive !== "function") {
+          return String(primitive);
+        }
+      }
+      return objectToString.call(value);
+    };
     var limit = 1024;
+    var reservedChar = /[^\w.-]/;
+    var isUnreserved = function isUnreserved2(c) {
+      return c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c === 45 || c === 46 || c === 95;
+    };
     var encode = function encode2(str4, defaultEncoder, charset, kind, format) {
-      if (str4.length === 0) {
+      if (str4.length === 0 && (typeof str4 === "string" || isArray(str4))) {
         return str4;
       }
       var string = str4;
       if (typeof str4 === "symbol") {
         string = Symbol.prototype.toString.call(str4);
       } else if (typeof str4 !== "string") {
-        string = String(str4);
+        string = String(toCoercible(str4));
       }
       if (charset === "iso-8859-1") {
-        return escape(string).replace(/%u[0-9a-f]{4}/gi, function($0) {
-          return "%26%23" + parseInt($0.slice(2), 16) + "%3B";
-        });
+        return escape(string).replace(/%u(D[89AB][0-9A-F]{2})%u(D[C-F][0-9A-F]{2})|%u([0-9A-F]{4})/gi, function($0, high, low, unit) {
+          var codePoint;
+          if (high) {
+            codePoint = 65536 + (parseInt(high, 16) - 55296 << 10) + (parseInt(low, 16) - 56320);
+          } else {
+            codePoint = parseInt(unit, 16);
+            if (codePoint >= 55296 && codePoint <= 57343) {
+              codePoint = 65533;
+            }
+          }
+          return "%26%23" + codePoint + "%3B";
+        }).replace(/\+/g, "%2B");
       }
-      var out = "";
-      for (var j = 0; j < string.length; j += limit) {
-        var segment = string.length >= limit ? string.slice(j, j + limit) : string;
+      var start = 0;
+      if (string.length > 16) {
+        start = string.search(reservedChar);
+        if (start === -1) {
+          start = string.length;
+        }
+      } else {
+        while (start < string.length && isUnreserved(string.charCodeAt(start))) {
+          start += 1;
+        }
+      }
+      if (start === string.length) {
+        return string;
+      }
+      var out = string.slice(0, start);
+      for (var j = start; j < string.length; j += limit) {
+        var segment = string.slice(j, j + limit);
         if (j + limit < string.length) {
           var last = segment.charCodeAt(segment.length - 1);
           if (last >= 55296 && last <= 56319) {
@@ -17936,30 +18170,37 @@ var require_utils2 = __commonJS({
             j -= 1;
           }
         }
-        var arr = [];
+        var arr = string.length >= limit ? [] : null;
         for (var i = 0; i < segment.length; ++i) {
           var c = segment.charCodeAt(i);
-          if (c === 45 || c === 46 || c === 95 || c === 126 || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || format === formats.RFC1738 && (c === 40 || c === 41)) {
-            arr[arr.length] = segment.charAt(i);
-            continue;
+          var piece;
+          if (c === 45 || c === 46 || c === 95 || c === 126 && format !== formats.WHATWG || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || format === formats.RFC1738 && (c === 40 || c === 41) || format === formats.WHATWG && c === 42) {
+            piece = segment.charAt(i);
+          } else if (c < 128) {
+            piece = hexTable[c];
+          } else if (c < 2048) {
+            piece = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
+          } else if (c < 55296 || c >= 57344) {
+            piece = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+          } else {
+            var next = segment.charCodeAt(i + 1);
+            if (c <= 56319 && next >= 56320 && next <= 57343) {
+              i += 1;
+              c = 65536 + ((c & 1023) << 10 | next & 1023);
+              piece = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
+            } else {
+              piece = "%EF%BF%BD";
+            }
           }
-          if (c < 128) {
-            arr[arr.length] = hexTable[c];
-            continue;
+          if (arr) {
+            arr[arr.length] = piece;
+          } else {
+            out += piece;
           }
-          if (c < 2048) {
-            arr[arr.length] = hexTable[192 | c >> 6] + hexTable[128 | c & 63];
-            continue;
-          }
-          if (c < 55296 || c >= 57344) {
-            arr[arr.length] = hexTable[224 | c >> 12] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
-            continue;
-          }
-          i += 1;
-          c = 65536 + ((c & 1023) << 10 | segment.charCodeAt(i) & 1023);
-          arr[arr.length] = hexTable[240 | c >> 18] + hexTable[128 | c >> 12 & 63] + hexTable[128 | c >> 6 & 63] + hexTable[128 | c & 63];
         }
-        out += arr.join("");
+        if (arr) {
+          out += arr.join("");
+        }
       }
       return out;
     };
@@ -17991,10 +18232,23 @@ var require_utils2 = __commonJS({
       }
       return !!(obj.constructor && typeof obj.constructor.isBuffer === "function" && obj.constructor.isBuffer(obj));
     };
+    var isPrimitive = function isPrimitive2(value) {
+      return value === null || typeof value !== "object" && typeof value !== "function";
+    };
+    var appendOverflow = function appendOverflow2(target, offset, source) {
+      var keys = Object.keys(source);
+      for (var i = 0; i < keys.length; ++i) {
+        target[offset + parseInt(keys[i], 10)] = source[keys[i]];
+      }
+      return markOverflow(target, offset + getMaxIndex(source));
+    };
     var combine = function combine2(a, b, arrayLimit, plainObjects, throwOnLimitExceeded) {
       if (isOverflow(a)) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
+        }
+        if (isOverflow(b)) {
+          return appendOverflow(a, getMaxIndex(a) + 1, b);
         }
         var bValues = isArray(b) ? b : [b];
         var newIndex = getMaxIndex(a);
@@ -18005,7 +18259,11 @@ var require_utils2 = __commonJS({
         setMaxIndex(a, newIndex);
         return a;
       }
-      var result = [].concat(a, b);
+      if (isOverflow(b)) {
+        var head = [].concat(a);
+        return appendOverflow(arrayToObject(head, { plainObjects }), head.length, b);
+      }
+      var result = isPrimitive(a) && isPrimitive(b) ? [a, b] : [].concat(a, b);
       if (result.length > arrayLimit) {
         if (throwOnLimitExceeded) {
           throw new RangeError("Array limit exceeded. Only " + arrayLimit + " element" + (arrayLimit === 1 ? "" : "s") + " allowed in an array.");
@@ -18033,17 +18291,20 @@ var require_utils2 = __commonJS({
       encode,
       isBuffer,
       isOverflow,
+      isPrimitive,
       isRegExp,
       markOverflow,
       maybeMap,
-      merge
+      merge,
+      setProperty,
+      toCoercible
     };
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/stringify.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/stringify.js
 var require_stringify = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/stringify.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/stringify.js"(exports, module) {
     "use strict";
     var getSideChannel = require_side_channel();
     var utils = require_utils2();
@@ -18067,6 +18328,36 @@ var require_stringify = __commonJS({
       push.apply(arr, isArray(valueOrArray) ? valueOrArray : [valueOrArray]);
     };
     var toISO = Date.prototype.toISOString;
+    var arrayJoin = Array.prototype.join;
+    var arrayToString = Array.prototype.toString;
+    var serializeJoinedDates = function serializeJoinedDates2(value, serializeDate, ancestors) {
+      if (value instanceof Date) {
+        return serializeDate(value);
+      }
+      if (!isArray(value) || value.toString !== arrayToString || value.join !== arrayJoin) {
+        return value;
+      }
+      var joining = ancestors || getSideChannel();
+      if (joining.has(value)) {
+        return "";
+      }
+      joining.set(value, true);
+      var copy;
+      for (var i = 0; i < value.length; i += 1) {
+        var serialized = serializeJoinedDates2(value[i], serializeDate, joining);
+        if (!copy && serialized !== value[i]) {
+          copy = [];
+          for (var j = 0; j < i; j += 1) {
+            copy[j] = value[j];
+          }
+        }
+        if (copy) {
+          copy[i] = serialized;
+        }
+      }
+      joining["delete"](value);
+      return copy || value;
+    };
     var defaultFormat = formats["default"];
     var defaults2 = {
       addQueryPrefix: false,
@@ -18096,27 +18387,25 @@ var require_stringify = __commonJS({
     var isNonNullishPrimitive = function isNonNullishPrimitive2(v) {
       return typeof v === "string" || typeof v === "number" || typeof v === "boolean" || typeof v === "symbol" || typeof v === "bigint";
     };
-    var sentinel = {};
+    var cannotCycle = function cannotCycle2(value, filter) {
+      return typeof filter !== "function" && (!value || typeof value !== "object" && typeof value !== "function");
+    };
+    var encodeKeysOnly = function encodeKeysOnly2(encoder, encodedValue) {
+      return function(str4, defaultEncoder, charset, type, format) {
+        return type === "value" && str4 === encodedValue ? str4 : encoder(str4, defaultEncoder, charset, type, format);
+      };
+    };
     var stringify = function stringify2(object, prefix, generateArrayPrefix, commaRoundTrip, allowEmptyArrays, strictNullHandling, skipNulls, encodeDotInKeys, encoder, filter, sort, allowDots, serializeDate, format, formatter, encodeValuesOnly, charset, sideChannel, depth, currentDepth) {
       var obj = object;
       if (currentDepth > depth) {
         throw new RangeError("Input depth exceeded depth option of " + depth);
       }
-      var tmpSc = sideChannel;
+      var ancestor = cannotCycle(object, filter) ? void 0 : sideChannel.get(object);
       var step = 0;
-      var findFlag = false;
-      while ((tmpSc = tmpSc.get(sentinel)) !== void 0 && !findFlag) {
-        var pos = tmpSc.get(object);
-        step += 1;
-        if (typeof pos !== "undefined") {
-          if (pos === step) {
-            throw new RangeError("Cyclic object value");
-          } else {
-            findFlag = true;
-          }
-        }
-        if (typeof tmpSc.get(sentinel) === "undefined") {
-          step = 0;
+      if (ancestor && ancestor.depth > 0) {
+        step = currentDepth - ancestor.depth;
+        if (ancestor.step === step) {
+          throw new RangeError("Cyclic object value");
         }
       }
       obj = typeof filter === "function" ? filter(prefix, obj) : obj;
@@ -18124,10 +18413,7 @@ var require_stringify = __commonJS({
         obj = serializeDate(obj);
       } else if (generateArrayPrefix === "comma" && isArray(obj)) {
         obj = utils.maybeMap(obj, function(value2) {
-          if (value2 instanceof Date) {
-            return serializeDate(value2);
-          }
-          return value2;
+          return serializeJoinedDates(value2, serializeDate);
         });
       }
       if (obj === null) {
@@ -18149,34 +18435,32 @@ var require_stringify = __commonJS({
       }
       var objKeys;
       if (generateArrayPrefix === "comma" && isArray(obj)) {
-        if (encodeValuesOnly && encoder) {
+        if (encoder) {
           obj = utils.maybeMap(obj, function(v) {
-            return v == null ? v : encoder(v);
+            return v == null ? v : encoder(v, defaults2.encoder, charset, "value", format);
           });
         }
-        objKeys = [{ value: obj.length > 0 ? obj.join(",") || null : void 0 }];
+        objKeys = [{ value: obj.length > 0 ? obj.length === 1 && obj[0] == null ? null : utils.toCoercible(obj).join(",") : void 0 }];
       } else if (isArray(filter)) {
         objKeys = filter;
       } else {
         var keys = Object.keys(obj);
         objKeys = sort ? keys.sort(sort) : keys;
       }
-      var encodedPrefix = encodeDotInKeys ? String(prefix).replace(/\./g, "%2E") : String(prefix);
+      var encodedPrefix = String(prefix);
       var adjustedPrefix = commaRoundTrip && isArray(obj) && obj.length === 1 ? encodedPrefix + "[]" : encodedPrefix;
       if (allowEmptyArrays && isArray(obj) && obj.length === 0 && Object.keys(obj).length === 0) {
-        return adjustedPrefix + "[]";
+        return formatter(encoder && !encodeValuesOnly ? encoder(adjustedPrefix, defaults2.encoder, charset, "key", format) : adjustedPrefix) + "[]";
       }
+      sideChannel.set(object, { depth: currentDepth, step });
       for (var j = 0; j < objKeys.length; ++j) {
         var key = objKeys[j];
         var value = typeof key === "object" && key && typeof key.value !== "undefined" ? key.value : obj[key];
-        if (skipNulls && value === null) {
+        if (key == null || skipNulls && value === null) {
           continue;
         }
         var encodedKey = allowDots && encodeDotInKeys ? String(key).replace(/\./g, "%2E") : String(key);
         var keyPrefix = isArray(obj) ? typeof generateArrayPrefix === "function" ? generateArrayPrefix(adjustedPrefix, encodedKey) : adjustedPrefix : adjustedPrefix + (allowDots ? "." + encodedKey : "[" + encodedKey + "]");
-        sideChannel.set(object, step);
-        var valueSideChannel = getSideChannel();
-        valueSideChannel.set(sentinel, sideChannel);
         pushToArray(values, stringify2(
           value,
           keyPrefix,
@@ -18186,7 +18470,7 @@ var require_stringify = __commonJS({
           strictNullHandling,
           skipNulls,
           encodeDotInKeys,
-          generateArrayPrefix === "comma" && encodeValuesOnly && isArray(obj) ? null : encoder,
+          generateArrayPrefix === "comma" && encoder && isArray(obj) ? !encodeValuesOnly && encodeKeysOnly(encoder, value) || null : encoder,
           filter,
           sort,
           allowDots,
@@ -18195,10 +18479,15 @@ var require_stringify = __commonJS({
           formatter,
           encodeValuesOnly,
           charset,
-          valueSideChannel,
+          sideChannel,
           depth,
           currentDepth + 1
         ));
+      }
+      if (ancestor) {
+        sideChannel.set(object, ancestor);
+      } else {
+        sideChannel["delete"](object);
       }
       return values;
     };
@@ -18232,14 +18521,14 @@ var require_stringify = __commonJS({
         filter = opts.filter;
       }
       var arrayFormat;
-      if (opts.arrayFormat in arrayPrefixGenerators) {
+      if (has.call(arrayPrefixGenerators, opts.arrayFormat)) {
         arrayFormat = opts.arrayFormat;
       } else if ("indices" in opts) {
         arrayFormat = opts.indices ? "indices" : "repeat";
       } else {
         arrayFormat = defaults2.arrayFormat;
       }
-      if ("commaRoundTrip" in opts && typeof opts.commaRoundTrip !== "boolean") {
+      if (typeof opts.commaRoundTrip !== "undefined" && typeof opts.commaRoundTrip !== "boolean") {
         throw new TypeError("`commaRoundTrip` must be a boolean, or absent");
       }
       var allowDots = typeof opts.allowDots === "undefined" ? opts.encodeDotInKeys === true ? true : defaults2.allowDots : !!opts.allowDots;
@@ -18275,7 +18564,7 @@ var require_stringify = __commonJS({
         filter = options.filter;
         obj = filter("", obj);
       } else if (isArray(options.filter)) {
-        filter = options.filter;
+        filter = options.filter.slice();
         objKeys = filter;
       }
       var keys = [];
@@ -18311,7 +18600,7 @@ var require_stringify = __commonJS({
           options.skipNulls,
           options.encodeDotInKeys,
           options.encode ? options.encoder : null,
-          options.filter,
+          filter,
           options.sort,
           options.allowDots,
           options.serializeDate,
@@ -18338,13 +18627,58 @@ var require_stringify = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/parse.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/parse.js
 var require_parse = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/parse.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/parse.js"(exports, module) {
     "use strict";
+    var getSideChannel = require_side_channel();
     var utils = require_utils2();
     var has = Object.prototype.hasOwnProperty;
     var isArray = Array.isArray;
+    var getPrototypeOf = Object.getPrototypeOf;
+    var fromCharCode = String.fromCharCode;
+    var isPlainContainer = function isPlainContainer2(value) {
+      if (!value || typeof value !== "object") {
+        return false;
+      }
+      if (isArray(value)) {
+        return true;
+      }
+      var proto = getPrototypeOf(value);
+      return proto === Object.prototype || proto === null;
+    };
+    var emptyCopyOf = function emptyCopyOf2(value, options) {
+      if (isArray(value)) {
+        var arr = [];
+        arr.length = value.length;
+        return arr;
+      }
+      return options.plainObjects || getPrototypeOf(value) === null ? { __proto__: null } : {};
+    };
+    var copyInput = function copyInput2(input, options) {
+      var copies = getSideChannel();
+      var result = {};
+      var queue = [{ source: input, target: result }];
+      for (var i = 0; i < queue.length; ++i) {
+        var source = queue[i].source;
+        var target = queue[i].target;
+        var keys = Object.keys(source);
+        for (var j = 0; j < keys.length; ++j) {
+          var value = source[keys[j]];
+          if (isPlainContainer(value)) {
+            if (!copies.has(value)) {
+              var copy = emptyCopyOf(value, options);
+              copies.set(value, copy);
+              queue[queue.length] = { source: value, target: copy };
+            }
+            utils.setProperty(target, keys[j], copies.get(value));
+          } else {
+            utils.setProperty(target, keys[j], value);
+          }
+        }
+      }
+      return result;
+    };
     var defaults2 = {
       allowDots: false,
       allowEmptyArrays: false,
@@ -18370,8 +18704,29 @@ var require_parse = __commonJS({
       throwOnLimitExceeded: false
     };
     var interpretNumericEntities = function(str4) {
-      return str4.replace(/&#(\d+);/g, function($0, numberStr) {
-        return String.fromCharCode(parseInt(numberStr, 10));
+      var skipLowSurrogate = false;
+      return str4.replace(/&#(\d+);(?=(?:&#(\d+);)?)/g, function($0, numberStr, nextStr) {
+        if (skipLowSurrogate) {
+          skipLowSurrogate = false;
+          return "";
+        }
+        var c = parseInt(numberStr, 10);
+        if (c > 1114111) {
+          return "\uFFFD";
+        }
+        if (c > 65535) {
+          c -= 65536;
+          return fromCharCode(55296 | c >> 10, 56320 | c & 1023);
+        }
+        if (c >= 55296 && c <= 57343) {
+          var next = nextStr ? parseInt(nextStr, 10) : 0;
+          if (c <= 56319 && next >= 56320 && next <= 57343) {
+            skipLowSurrogate = true;
+            return fromCharCode(c, next);
+          }
+          return "\uFFFD";
+        }
+        return fromCharCode(c);
       });
     };
     var parseArrayValue = function(val, options, currentArrayLength) {
@@ -18389,22 +18744,70 @@ var require_parse = __commonJS({
         }
         return val.split(",");
       }
-      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit) {
+      if (options.throwOnLimitExceeded && currentArrayLength >= options.arrayLimit && currentArrayLength > 0) {
         throw new RangeError("Array limit exceeded. Only " + options.arrayLimit + " element" + (options.arrayLimit === 1 ? "" : "s") + " allowed in an array.");
       }
       return val;
     };
-    var isoSentinel = "utf8=%26%2310003%3B";
-    var charsetSentinel = "utf8=%E2%9C%93";
+    var combineDuplicate = function combineDuplicate2(existing, val, own, options) {
+      var values = isArray(val) ? val : [val];
+      if (own && isArray(existing) && !utils.isOverflow(val) && existing.length + values.length <= options.arrayLimit) {
+        var offset = existing.length;
+        for (var i = 0; i < values.length; ++i) {
+          if (has.call(values, i)) {
+            existing[offset + i] = values[i];
+          }
+        }
+        existing.length = offset + values.length;
+        return existing;
+      }
+      return utils.combine(existing, val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+    };
+    var isoSentinel = "utf8=%26%2310003%3b";
+    var charsetSentinel = "utf8=%e2%9c%93";
+    var topLevelDotsToBrackets = function topLevelDotsToBrackets2(key) {
+      var result = "";
+      var depth = 0;
+      for (var i = 0; i < key.length; i += 1) {
+        var cu = key.charCodeAt(i);
+        if (cu === 91) {
+          depth += 1;
+          result += "[";
+        } else if (cu === 93) {
+          if (depth > 0) {
+            depth -= 1;
+          }
+          result += "]";
+        } else if (cu === 46 && depth === 0 && i + 1 < key.length && key.charCodeAt(i + 1) !== 46 && key.charCodeAt(i + 1) !== 91) {
+          var start = i + 1;
+          var j = start;
+          while (j < key.length && key.charCodeAt(j) !== 46 && key.charCodeAt(j) !== 91) {
+            j += 1;
+          }
+          result += "[" + key.slice(start, j) + "]";
+          i = j - 1;
+        } else {
+          result += key.charAt(i);
+        }
+      }
+      return result;
+    };
     var parseValues = function parseQueryStringValues(str4, options) {
       var obj = { __proto__: null };
+      var combined = { __proto__: null };
       var cleanStr = options.ignoreQueryPrefix ? str4.replace(/^\?/, "") : str4;
+      var rawStr = cleanStr;
       cleanStr = cleanStr.replace(/%5B/gi, "[").replace(/%5D/gi, "]");
       var limit = options.parameterLimit === Infinity ? void 0 : options.parameterLimit;
-      var parts = cleanStr.split(
-        options.delimiter,
-        options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit
-      );
+      var splitLimit = options.throwOnLimitExceeded && typeof limit !== "undefined" ? limit + 1 : limit;
+      var parts = cleanStr.split(options.delimiter, splitLimit);
+      var rawParts;
+      var hasLiteralBracketEquals = function(index2) {
+        if (!rawParts) {
+          rawParts = rawStr.split(options.delimiter, splitLimit);
+        }
+        return rawParts.length !== parts.length || rawParts[index2].indexOf("]=") !== -1;
+      };
       if (options.throwOnLimitExceeded && typeof limit !== "undefined" && parts.length > limit) {
         throw new RangeError("Parameter limit exceeded. Only " + limit + " parameter" + (limit === 1 ? "" : "s") + " allowed.");
       }
@@ -18414,9 +18817,10 @@ var require_parse = __commonJS({
       if (options.charsetSentinel) {
         for (i = 0; i < parts.length; ++i) {
           if (parts[i].indexOf("utf8=") === 0) {
-            if (parts[i] === charsetSentinel) {
+            var sentinel = parts[i].toLowerCase();
+            if (sentinel === charsetSentinel) {
               charset = "utf-8";
-            } else if (parts[i] === isoSentinel) {
+            } else if (sentinel === isoSentinel) {
               charset = "iso-8859-1";
             }
             skipIndex = i;
@@ -18429,53 +18833,63 @@ var require_parse = __commonJS({
           continue;
         }
         var part = parts[i];
+        var equalsPos = part.indexOf("=");
         var bracketEqualsPos = part.indexOf("]=");
-        var pos = bracketEqualsPos === -1 ? part.indexOf("=") : bracketEqualsPos + 1;
+        var pos = bracketEqualsPos === -1 || bracketEqualsPos + 1 === equalsPos || part.lastIndexOf("[", equalsPos) === -1 && !hasLiteralBracketEquals(i) ? equalsPos : bracketEqualsPos + 1;
+        var keyEnd = pos === -1 ? part.length : pos;
+        var isEmptyBracketKey = keyEnd > 1 && part.slice(keyEnd - 2, keyEnd) === "[]";
         var key;
         var val;
         if (pos === -1) {
           key = options.decoder(part, defaults2.decoder, charset, "key");
+          if (key === null) {
+            continue;
+          }
           val = options.strictNullHandling ? null : "";
         } else {
           key = options.decoder(part.slice(0, pos), defaults2.decoder, charset, "key");
-          if (key !== null) {
-            val = utils.maybeMap(
-              parseArrayValue(
-                part.slice(pos + 1),
-                options,
-                isArray(obj[key]) ? obj[key].length : 0
-              ),
-              function(encodedVal) {
-                return options.decoder(encodedVal, defaults2.decoder, charset, "value");
-              }
-            );
+          if (key === null) {
+            continue;
           }
         }
-        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
-          val = interpretNumericEntities(String(val));
+        if (typeof key === "string" && options.decodeDotInKeys) {
+          key = key.replace(/%2e/g, "%2E");
         }
-        if (part.indexOf("[]=") > -1) {
+        if (pos !== -1) {
+          val = utils.maybeMap(
+            parseArrayValue(
+              part.slice(pos + 1),
+              options,
+              isArray(obj[key]) && (options.duplicates === "combine" || isEmptyBracketKey) ? obj[key].length : 0
+            ),
+            function(encodedVal) {
+              return options.decoder(encodedVal, defaults2.decoder, charset, "value");
+            }
+          );
+        }
+        if (val && options.interpretNumericEntities && charset === "iso-8859-1") {
+          val = utils.maybeMap(val, function(value) {
+            return value ? interpretNumericEntities(String(value)) : value;
+          });
+        }
+        if (isEmptyBracketKey) {
           val = isArray(val) ? [val] : val;
         }
         if (options.comma && isArray(val) && val.length > options.arrayLimit) {
           val = utils.combine([], val, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
         }
-        if (key !== null) {
-          var existing = has.call(obj, key);
-          if (existing && (options.duplicates === "combine" || part.indexOf("[]=") > -1)) {
-            obj[key] = utils.combine(
-              obj[key],
-              val,
-              options.arrayLimit,
-              options.plainObjects,
-              options.throwOnLimitExceeded
-            );
-          } else if (!existing || options.duplicates === "last") {
-            obj[key] = val;
-          }
+        var existing = has.call(obj, key);
+        if (existing && (options.duplicates === "combine" || isEmptyBracketKey)) {
+          obj[key] = combineDuplicate(obj[key], val, obj[key] === combined[key], options);
+          combined[key] = obj[key];
+        } else if (!existing || options.duplicates === "last") {
+          obj[key] = val;
         }
       }
       return obj;
+    };
+    var stripWrappingBrackets = function stripWrappingBrackets2(key) {
+      return key.charAt(0) === "[" && key.charAt(key.length - 1) === "]" ? key.slice(1, -1) : key;
     };
     var parseObject = function(chain, val, options, valuesParsed) {
       var currentArrayLength = 0;
@@ -18484,6 +18898,9 @@ var require_parse = __commonJS({
         currentArrayLength = Array.isArray(val) && val[parentKey] ? val[parentKey].length : 0;
       }
       var leaf = valuesParsed ? val : parseArrayValue(val, options, currentArrayLength);
+      if (leaf !== val && isArray(leaf) && leaf.length > options.arrayLimit) {
+        leaf = utils.combine([], leaf, options.arrayLimit, options.plainObjects, options.throwOnLimitExceeded);
+      }
       for (var i = chain.length - 1; i >= 0; --i) {
         var obj;
         var root = chain[i];
@@ -18491,7 +18908,7 @@ var require_parse = __commonJS({
           if (utils.isOverflow(leaf)) {
             obj = leaf;
           } else {
-            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.combine(
+            obj = options.allowEmptyArrays && (leaf === "" || options.strictNullHandling && leaf === null) ? [] : utils.isPrimitive(leaf) && options.arrayLimit >= 1 ? [leaf] : utils.combine(
               [],
               leaf,
               options.arrayLimit,
@@ -18501,12 +18918,12 @@ var require_parse = __commonJS({
           }
         } else {
           obj = options.plainObjects ? { __proto__: null } : {};
-          var cleanRoot = root.charAt(0) === "[" && root.charAt(root.length - 1) === "]" ? root.slice(1, -1) : root;
-          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/g, ".") : cleanRoot;
+          var cleanRoot = stripWrappingBrackets(root);
+          var decodedRoot = options.decodeDotInKeys ? cleanRoot.replace(/%2E/gi, ".") : cleanRoot;
           var index2 = parseInt(decodedRoot, 10);
           var isValidArrayIndex = !isNaN(index2) && root !== decodedRoot && String(index2) === decodedRoot && index2 >= 0 && options.parseArrays;
           if (!options.parseArrays && decodedRoot === "") {
-            obj = { 0: leaf };
+            obj[0] = leaf;
           } else if (isValidArrayIndex && index2 < options.arrayLimit) {
             obj = [];
             obj[index2] = leaf;
@@ -18524,9 +18941,9 @@ var require_parse = __commonJS({
       return leaf;
     };
     var splitKeyIntoSegments = function splitKeyIntoSegments2(originalKey, options) {
-      var key = options.allowDots ? originalKey.replace(/\.([^.[]+)/g, "[$1]") : originalKey;
+      var key = options.allowDots ? topLevelDotsToBrackets(originalKey) : originalKey;
       if (options.depth <= 0) {
-        if (!options.plainObjects && has.call(Object.prototype, key)) {
+        if (!options.plainObjects && has.call(Object.prototype, stripWrappingBrackets(key))) {
           if (!options.allowPrototypes) {
             return;
           }
@@ -18583,6 +19000,9 @@ var require_parse = __commonJS({
         segments[segments.length] = "[" + key.slice(open) + "]";
       }
       return segments;
+    };
+    var isFlatKey = function isFlatKey2(key, options) {
+      return key !== "" && key !== "__proto__" && key.indexOf("[") === -1 && (!options.allowDots || key.indexOf(".") === -1) && (!options.decodeDotInKeys || key.indexOf("%") === -1) && (options.plainObjects || options.allowPrototypes || !has.call(Object.prototype, key));
     };
     var parseKeys = function parseQueryStringKeys(givenKey, val, options, valuesParsed) {
       if (!givenKey) {
@@ -18650,13 +19070,18 @@ var require_parse = __commonJS({
       if (str4 === "" || str4 === null || typeof str4 === "undefined") {
         return options.plainObjects ? { __proto__: null } : {};
       }
-      var tempObj = typeof str4 === "string" ? parseValues(str4, options) : str4;
+      var isString = typeof str4 === "string";
+      var tempObj = isString ? parseValues(str4, options) : copyInput(str4, options);
       var obj = options.plainObjects ? { __proto__: null } : {};
+      var merging = isString ? null : getSideChannel();
       var keys = Object.keys(tempObj);
       for (var i = 0; i < keys.length; ++i) {
         var key = keys[i];
-        var newObj = parseKeys(key, tempObj[key], options, typeof str4 === "string");
-        obj = utils.merge(obj, newObj, options);
+        if (isString && isFlatKey(key, options)) {
+          obj[key] = has.call(obj, key) ? utils.merge(obj[key], tempObj[key], options) : tempObj[key];
+        } else {
+          obj = utils.merge(obj, parseKeys(key, tempObj[key], options, isString), options, merging);
+        }
       }
       if (options.allowSparse === true) {
         return obj;
@@ -18666,9 +19091,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/index.js
+// ../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/index.js
 var require_lib2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.16.0/node_modules/qs/lib/index.js"(exports, module) {
+  "../../node_modules/.pnpm/qs@6.17.2/node_modules/qs/lib/index.js"(exports, module) {
     "use strict";
     var stringify = require_stringify();
     var parse = require_parse();
@@ -18681,9 +19106,9 @@ var require_lib2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/urlencoded.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/urlencoded.js
 var require_urlencoded = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
     "use strict";
     var createError = require_http_errors();
     var debug = require_src()("body-parser:urlencoded");
@@ -18767,9 +19192,9 @@ var require_urlencoded = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/index.js
+// ../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/index.js
 var require_body_parser = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.3.0/node_modules/body-parser/index.js"(exports, module) {
+  "../../node_modules/.pnpm/body-parser@2.4.0/node_modules/body-parser/index.js"(exports, module) {
     "use strict";
     exports = module.exports = bodyParser;
     exports.json = require_json();
@@ -20923,27 +21348,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router20;
+    module.exports = Router21;
     module.exports.Route = Route;
-    function Router20(options) {
-      if (!(this instanceof Router20)) {
-        return new Router20(options);
+    function Router21(options) {
+      if (!(this instanceof Router21)) {
+        return new Router21(options);
       }
       const opts = options || {};
-      function router20(req, res, next) {
-        router20.handle(req, res, next);
+      function router21(req, res, next) {
+        router21.handle(req, res, next);
       }
-      Object.setPrototypeOf(router20, this);
-      router20.caseSensitive = opts.caseSensitive;
-      router20.mergeParams = opts.mergeParams;
-      router20.params = {};
-      router20.strict = opts.strict;
-      router20.stack = [];
-      return router20;
+      Object.setPrototypeOf(router21, this);
+      router21.caseSensitive = opts.caseSensitive;
+      router21.mergeParams = opts.mergeParams;
+      router21.params = {};
+      router21.strict = opts.strict;
+      router21.stack = [];
+      return router21;
     }
-    Router20.prototype = function() {
+    Router21.prototype = function() {
     };
-    Router20.prototype.param = function param(name, fn) {
+    Router21.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -20963,7 +21388,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router20.prototype.handle = function handle(req, res, callback) {
+    Router21.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -21090,7 +21515,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router20.prototype.use = function use(handler) {
+    Router21.prototype.use = function use(handler) {
       let offset = 0;
       let path = "/";
       if (typeof handler !== "function") {
@@ -21123,7 +21548,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router20.prototype.route = function route(path) {
+    Router21.prototype.route = function route(path) {
       const route2 = new Route(path);
       const layer = new Layer(path, {
         sensitive: this.caseSensitive,
@@ -21138,7 +21563,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router20.prototype[method] = function(path) {
+      Router21.prototype[method] = function(path) {
         const route = this.route(path);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21321,13 +21746,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router20 = require_router();
+    var Router21 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router20 = null;
+      var router21 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21336,13 +21761,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router20 === null) {
-            router20 = new Router20({
+          if (router21 === null) {
+            router21 = new Router21({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router20;
+          return router21;
         }
       });
     };
@@ -21413,15 +21838,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router20 = this.router;
+      var router21 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router20.use(path, fn2);
+          return router21.use(path, fn2);
         }
         debug(".use app under %s", path);
         fn2.mountpath = path;
         fn2.parent = this;
-        router20.use(path, function mounted_app(req, res, next) {
+        router21.use(path, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -23844,7 +24269,7 @@ var require_express = __commonJS({
     var EventEmitter = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router20 = require_router();
+    var Router21 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -23866,8 +24291,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router20.Route;
-    exports.Router = Router20;
+    exports.Route = Router21.Route;
+    exports.Router = Router21;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -32865,9 +33290,9 @@ var require_postgres_interval = __commonJS({
     var NUMBER = "([+-]?\\d+)";
     var YEAR = NUMBER + "\\s+years?";
     var MONTH = NUMBER + "\\s+mons?";
-    var DAY2 = NUMBER + "\\s+days?";
+    var DAY3 = NUMBER + "\\s+days?";
     var TIME = "([+-])?([\\d]*):(\\d\\d):(\\d\\d)\\.?(\\d{1,6})?";
-    var INTERVAL = new RegExp([YEAR, MONTH, DAY2, TIME].map(function(regexString) {
+    var INTERVAL = new RegExp([YEAR, MONTH, DAY3, TIME].map(function(regexString) {
       return "(" + regexString + ")?";
     }).join("\\s*"));
     var positions = {
@@ -38540,7 +38965,7 @@ var init_dialect = __esm({
         table,
         joins,
         orderBy,
-        groupBy,
+        groupBy: groupBy2,
         limit,
         offset,
         lockingClause,
@@ -38574,8 +38999,8 @@ var init_dialect = __esm({
           orderBySql = sql` order by ${sql.join(orderBy, sql`, `)}`;
         }
         let groupBySql;
-        if (groupBy && groupBy.length > 0) {
-          groupBySql = sql` group by ${sql.join(groupBy, sql`, `)}`;
+        if (groupBy2 && groupBy2.length > 0) {
+          groupBySql = sql` group by ${sql.join(groupBy2, sql`, `)}`;
         }
         const limitSql = typeof limit === "object" || typeof limit === "number" && limit >= 0 ? sql` limit ${limit}` : void 0;
         const offsetSql = offset ? sql` offset ${offset}` : void 0;
@@ -40092,13 +40517,13 @@ var init_select2 = __esm({
       }
       groupBy(...columns) {
         if (typeof columns[0] === "function") {
-          const groupBy = columns[0](
+          const groupBy2 = columns[0](
             new Proxy(
               this.config.fields,
               new SelectionProxyHandler({ sqlAliasedBehavior: "alias", sqlBehavior: "sql" })
             )
           );
-          this.config.groupBy = Array.isArray(groupBy) ? groupBy : [groupBy];
+          this.config.groupBy = Array.isArray(groupBy2) ? groupBy2 : [groupBy2];
         } else {
           this.config.groupBy = columns;
         }
@@ -42911,7 +43336,7 @@ var init_school = __esm({
 });
 
 // ../../lib/db/src/schema/learning.ts
-var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable, lessonLiveOpenedTable;
+var attendanceStatusEnum, attendanceTable, subjectsTable, lessonTopicStatusEnum, lessonTopicsTable, lessonRoomStatusEnum, lessonRoomsTable, lessonRoomParticipantsTable, lessonRoomSignalsTable, quizAttemptsTable, qrLoginStatusEnum, qrLoginSessionsTable, classAnnouncementsTable, parentLinksTable, telegramNotifyTable, labReportsTable, bookAnnotationsTable, courseProgressTable, coursePaceTable, userNotificationsTable, supportMessagesTable, schoolCalendarTable, schoolRequestsTable, auditLogTable, trainerResultsTable, trainerTestsTable, timetableSlotsTable, schoolBellsTable, journalMarksTable, noticeMarksTable, lessonStageProgressTable, lessonContentTable, lessonLiveTable, lessonLiveAnswersTable, lessonLivePresenceTable, lessonLiveAsksTable, lessonLiveOpenedTable, summativeWorksTable, summativePointsTable, absenceNoticesTable;
 var init_learning = __esm({
   "../../lib/db/src/schema/learning.ts"() {
     "use strict";
@@ -43311,6 +43736,8 @@ var init_learning = __esm({
       score: integer("score").notNull(),
       total: integer("total").notNull(),
       attempts: integer("attempts").notNull().default(1),
+      /** how many times the pupil left the best try or pressed a screenshot key */
+      leaves: integer("leaves").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
@@ -43370,6 +43797,8 @@ var init_learning = __esm({
       done: boolean("done").notNull().default(false),
       answers: jsonb("answers").notNull().default([]),
       attempts: integer("attempts").notNull().default(1),
+      /** the test: how many times the pupil left it or pressed a screenshot key */
+      leaves: integer("leaves").notNull().default(0),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
@@ -43435,6 +43864,57 @@ var init_learning = __esm({
       updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
     }, (table) => [
       uniqueIndex("lesson_live_opened_unique").on(table.classId, table.topicKey)
+    ]);
+    summativeWorksTable = pgTable("summative_works", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+      subject: text("subject").notNull(),
+      /** The school year by its first calendar year: 2026 = 2026–2027. */
+      year: integer("year").notNull(),
+      quarter: integer("quarter").notNull(),
+      /** "bsb" or "chsb". */
+      kind: text("kind").notNull(),
+      /** 1…3 for a БСБ, 1 for the ЧСБ. */
+      number: integer("number").notNull().default(1),
+      title: text("title").notNull().default(""),
+      maxPoints: integer("max_points").notNull(),
+      createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      uniqueIndex("summative_works_unique").on(table.classId, table.subject, table.year, table.quarter, table.kind, table.number)
+    ]);
+    summativePointsTable = pgTable("summative_points", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      workId: uuid("work_id").notNull().references(() => summativeWorksTable.id, { onDelete: "cascade" }),
+      studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+      points: integer("points"),
+      absent: boolean("absent").notNull().default(false),
+      /** A retake: "" (none), "valid" (good reason, full points) or "invalid" (at most 65 %). */
+      retake: text("retake").notNull().default(""),
+      markedBy: uuid("marked_by").references(() => usersTable.id, { onDelete: "set null" }),
+      updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      uniqueIndex("summative_points_unique").on(table.workId, table.studentId),
+      index("summative_points_student_idx").on(table.studentId)
+    ]);
+    absenceNoticesTable = pgTable("absence_notices", {
+      id: uuid("id").defaultRandom().primaryKey(),
+      classId: uuid("class_id").notNull().references(() => classesTable.id, { onDelete: "cascade" }),
+      studentId: uuid("student_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+      parentId: uuid("parent_id").references(() => usersTable.id, { onDelete: "set null" }),
+      fromDate: text("from_date").notNull(),
+      toDate: text("to_date").notNull(),
+      /** "illness", "family", "event" or "other". */
+      reason: text("reason").notNull(),
+      note: text("note").notNull().default(""),
+      /** "sent", "accepted" or "declined". */
+      status: text("status").notNull().default("sent"),
+      decidedBy: uuid("decided_by").references(() => usersTable.id, { onDelete: "set null" }),
+      decidedAt: timestamp("decided_at", { withTimezone: true }),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    }, (table) => [
+      index("absence_notices_class_idx").on(table.classId, table.status),
+      index("absence_notices_student_idx").on(table.studentId)
     ]);
   }
 });
@@ -43540,6 +44020,7 @@ var init_ecosystem = __esm({
 var schema_exports = {};
 __export(schema_exports, {
   ACCOUNT_ROLES: () => ACCOUNT_ROLES,
+  absenceNoticesTable: () => absenceNoticesTable,
   accountRoleEnum: () => accountRoleEnum,
   assignmentStatusEnum: () => assignmentStatusEnum,
   assignmentSubmissionsTable: () => assignmentSubmissionsTable,
@@ -43596,6 +44077,8 @@ __export(schema_exports, {
   subjectsTable: () => subjectsTable,
   submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
+  summativePointsTable: () => summativePointsTable,
+  summativeWorksTable: () => summativeWorksTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
   telegramOutboxTable: () => telegramOutboxTable,
@@ -43624,6 +44107,7 @@ var init_schema2 = __esm({
 var src_exports = {};
 __export(src_exports, {
   ACCOUNT_ROLES: () => ACCOUNT_ROLES,
+  absenceNoticesTable: () => absenceNoticesTable,
   accountRoleEnum: () => accountRoleEnum,
   assignmentStatusEnum: () => assignmentStatusEnum,
   assignmentSubmissionsTable: () => assignmentSubmissionsTable,
@@ -43683,6 +44167,8 @@ __export(src_exports, {
   subjectsTable: () => subjectsTable,
   submissionAiLabelsTable: () => submissionAiLabelsTable,
   submissionFilesTable: () => submissionFilesTable,
+  summativePointsTable: () => summativePointsTable,
+  summativeWorksTable: () => summativeWorksTable,
   supportMessagesTable: () => supportMessagesTable,
   telegramNotifyTable: () => telegramNotifyTable,
   telegramOutboxTable: () => telegramOutboxTable,
@@ -43866,12 +44352,13 @@ __export(notify_exports, {
   notifyFamily: () => notifyFamily,
   notifyUsers: () => notifyUsers,
   parentsOf: () => parentsOf,
+  subjectPlain: () => subjectPlain,
   subjectText: () => subjectText,
   tl: () => tl
 });
-function subjectText(lang, value) {
-  const found = SUBJECTS.find(([names]) => names.includes(value.trim().toLowerCase()));
-  return found ? tl(lang, ...found[1]) : escapeHtml(value);
+function subjectPlain(lang, value) {
+  const found = SUBJECT_BY_NAME.get(value.trim().toLowerCase());
+  return found ? tl(lang, found[0], found[1], found[2]) : value;
 }
 async function notifyUsers(userIds, notice) {
   if (!telegramBotConfigured() || userIds.length === 0) return 0;
@@ -43909,7 +44396,7 @@ async function notifyFamily(studentId, notice, includeStudent = false) {
     logger.error({ err: error }, "family notification failed");
   }
 }
-var tl, SUBJECTS, dateText, escapeHtml;
+var tl, SUBJECTS, SUBJECT_BY_NAME, subjectText, dateText, escapeHtml;
 var init_notify = __esm({
   "src/lib/notify.ts"() {
     "use strict";
@@ -43920,11 +44407,24 @@ var init_notify = __esm({
     init_inbox();
     tl = (lang, uz, ru, en) => lang === "ru" ? ru : lang === "en" ? en : uz;
     SUBJECTS = [
-      [["physics", "\u0444\u0438\u0437\u0438\u043A\u0430", "fizika"], ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"]],
-      [["chemistry", "\u0445\u0438\u043C\u0438\u044F", "kimyo"], ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"]],
-      [["biology", "\u0431\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "biologiya"], ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"]],
-      [["math", "mathematics", "\u043C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "matematika"], ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths"]]
+      ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"],
+      ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"],
+      ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"],
+      ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths", "math"],
+      ["Algebra", "\u0410\u043B\u0433\u0435\u0431\u0440\u0430", "Algebra"],
+      ["Geometriya", "\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F", "Geometry"],
+      ["Informatika", "\u0418\u043D\u0444\u043E\u0440\u043C\u0430\u0442\u0438\u043A\u0430", "Computer science", "informatics"],
+      ["Geografiya", "\u0413\u0435\u043E\u0433\u0440\u0430\u0444\u0438\u044F", "Geography"],
+      ["Tarix", "\u0418\u0441\u0442\u043E\u0440\u0438\u044F", "History"],
+      ["Ingliz tili", "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "English", "english language"],
+      ["Ona tili", "\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A", "Native language"],
+      ["O\u2018zbek tili", "\u0423\u0437\u0431\u0435\u043A\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "Uzbek language", "uzbek"],
+      ["Rus tili", "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A", "Russian language", "russian"],
+      ["Adabiyot", "\u041B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430", "Literature"],
+      ["Jismoniy tarbiya", "\u0424\u0438\u0437\u043A\u0443\u043B\u044C\u0442\u0443\u0440\u0430", "Physical education"]
     ];
+    SUBJECT_BY_NAME = new Map(SUBJECTS.flatMap((item) => item.filter(Boolean).map((name) => [name.toLowerCase(), item])));
+    subjectText = (lang, value) => escapeHtml(subjectPlain(lang, value));
     dateText = (iso) => iso.slice(0, 10).split("-").reverse().join(".");
     escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
@@ -43936,6 +44436,11 @@ function deviceLabel(userAgent) {
   const browser = /Edg\//.test(ua) ? "Edge" : /YaBrowser/.test(ua) ? "Yandex" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : ua ? "\u0411\u0440\u0430\u0443\u0437\u0435\u0440" : "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E";
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
   return os ? `${browser} \xB7 ${os}` : browser;
+}
+function deviceIn(device, lang) {
+  const plain = device && device !== "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E" ? device : null;
+  if (!plain) return lang === "ru" ? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E" : lang === "en" ? "unknown device" : "noma\u2019lum qurilma";
+  return lang === "ru" ? plain : plain.replace("\u0411\u0440\u0430\u0443\u0437\u0435\u0440", lang === "en" ? "Browser" : "Brauzer");
 }
 function maskIp(ip) {
   if (!ip) return null;
@@ -43965,15 +44470,23 @@ async function usersWanting(userIds, kind) {
   const managementSkips = kind === "grades" || kind === "homework" || kind === "lessons";
   return rows.filter((row) => !(managementSkips && (row.role === "school_director" || row.role === "school_admin" || row.role === "platform_superadmin"))).filter((row) => mergePrefs(row.prefs)[kind]).map((row) => row.id);
 }
+function noticeIn(stored, lang) {
+  const parts = stored.split(LANG_BREAK);
+  return parts.length === 3 ? parts[lang === "uz" ? 0 : lang === "en" ? 2 : 1] : stored;
+}
 async function pushNotice(userIds, kind, title, body = "", link, options = {}) {
   try {
     const targets = await usersWanting(userIds, kind);
     if (targets.length === 0) return;
-    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: title.slice(0, 160), body: body.slice(0, 400), link: link ?? null })));
+    await db.insert(userNotificationsTable).values(targets.map((userId) => ({ userId, kind, title: packText(title, 160), body: packText(body, 400), link: link ?? null })));
     if (options.telegram) {
       const { escapeHtml: escapeHtml2, notifyUsers: notifyUsers2 } = await Promise.resolve().then(() => (init_notify(), notify_exports));
-      await notifyUsers2(targets, `\u{1F514} <b>${escapeHtml2(title)}</b>${body ? `
-${escapeHtml2(body)}` : ""}`);
+      await notifyUsers2(targets, (lang) => {
+        const head = typeof title === "string" ? title : title(lang);
+        const text3 = typeof body === "string" ? body : body(lang);
+        return `\u{1F514} <b>${escapeHtml2(head)}</b>${text3 ? `
+${escapeHtml2(text3)}` : ""}`;
+      });
     }
   } catch (error) {
     logger.error({ err: error }, "in-app notification failed");
@@ -43983,7 +44496,13 @@ async function checkNewDevice(userId, sessionId, device) {
   try {
     const [earlier] = await db.select({ total: sql`count(*)`, same: sql`count(*) filter (where ${sessionsTable.device} = ${device ?? ""})` }).from(sessionsTable).where(and(eq(sessionsTable.userId, userId), ne(sessionsTable.id, sessionId)));
     if (Number(earlier?.total ?? 0) > 0 && Number(earlier?.same ?? 0) === 0) {
-      await pushNotice([userId], "newDevice", `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${device ?? "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E"}`, "\u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0431\u044B\u043B\u0438 \u043D\u0435 \u0432\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u2192 \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u0438 \u0432\u044B\u0439\u0434\u0438\u0442\u0435 \u0441\u043E \u0432\u0441\u0435\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432.", "/profile");
+      await pushNotice(
+        [userId],
+        "newDevice",
+        (lang) => lang === "ru" ? `\u041D\u043E\u0432\u044B\u0439 \u0432\u0445\u043E\u0434: ${deviceIn(device, "ru")}` : lang === "en" ? `New sign-in: ${deviceIn(device, "en")}` : `Yangi kirish: ${deviceIn(device, "uz")}`,
+        (lang) => lang === "ru" ? "\u0415\u0441\u043B\u0438 \u044D\u0442\u043E \u0431\u044B\u043B\u0438 \u043D\u0435 \u0432\u044B, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u041F\u0440\u043E\u0444\u0438\u043B\u044C \u2192 \u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u0438 \u0432\u044B\u0439\u0434\u0438\u0442\u0435 \u0441\u043E \u0432\u0441\u0435\u0445 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432." : lang === "en" ? "If it was not you, open Profile \u2192 Security and sign out everywhere." : "Bu siz bo\u2018lmasangiz, Profil \u2192 Xavfsizlik bo\u2018limida barcha qurilmalardan chiqing.",
+        "/profile"
+      );
     }
   } catch (error) {
     logger.error({ err: error }, "new device check failed");
@@ -44003,7 +44522,7 @@ async function withParents(studentIds) {
   const rows = await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, studentIds));
   return [.../* @__PURE__ */ new Set([...studentIds, ...rows.map((row) => row.id)])];
 }
-var NOTIFY_KINDS, DEFAULT_PREFS;
+var NOTIFY_KINDS, DEFAULT_PREFS, LANG_BREAK, packText;
 var init_inbox = __esm({
   "src/lib/inbox.ts"() {
     "use strict";
@@ -44012,6 +44531,8 @@ var init_inbox = __esm({
     init_logger2();
     NOTIFY_KINDS = ["grades", "homework", "messages", "announcements", "lessons", "telegram", "push", "newDevice"];
     DEFAULT_PREFS = { grades: true, homework: true, messages: true, announcements: true, lessons: true, telegram: true, push: false, newDevice: true };
+    LANG_BREAK = "";
+    packText = (text3, max2) => typeof text3 === "string" ? text3.slice(0, max2) : ["uz", "ru", "en"].map((lang) => text3(lang).slice(0, max2)).join(LANG_BREAK);
   }
 });
 
@@ -44506,7 +45027,7 @@ async function analyzeHomework(input) {
   const content = [
     {
       type: "text",
-      text: `\u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${input.subject}. \u0417\u0430\u0434\u0430\u043D\u0438\u0435: ${input.task}. \u0423\u0447\u0435\u043D\u0438\u043A 7 \u043A\u043B\u0430\u0441\u0441\u0430: ${input.studentName}.
+      text: `\u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${input.subject}. \u0417\u0430\u0434\u0430\u043D\u0438\u0435: ${input.task}. \u0423\u0447\u0435\u043D\u0438\u043A 7 \u043A\u043B\u0430\u0441\u0441\u0430.
 \u041E\u0431\u044A\u044F\u0441\u043D\u0435\u043D\u0438\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0430 \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438: \xAB${input.explanation.slice(0, 1500)}\xBB.
 \u0424\u043E\u0442\u043E \u0442\u0435\u0442\u0440\u0430\u0434\u0438 \u043F\u0440\u0438\u043A\u0440\u0435\u043F\u043B\u0435\u043D\u044B (${input.photos.length}).`
     },
@@ -44576,7 +45097,7 @@ function localTestQuestions(subject, grade, title, count2) {
   ];
   return Array.from({ length: count2 }, (_, i) => variants[i % variants.length]);
 }
-async function generateStudentQuestion(subject, title, studentName, options = {}) {
+async function generateStudentQuestion(subject, title, options = {}) {
   const base = localQuiz(subject, title);
   const fallback = {
     ...base,
@@ -44593,7 +45114,7 @@ ${CLEAR_TASK_RULES}
     },
     {
       role: "user",
-      content: `\u0422\u0435\u043C\u0430: ${title}. \u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${subject}. \u0423\u0447\u0435\u043D\u0438\u043A: ${studentName}. \u0423\u0440\u043E\u0432\u0435\u043D\u044C: ${difficulty}. \u0421\u043B\u0430\u0431\u044B\u0435 \u043C\u0435\u0441\u0442\u0430: ${(options.weakAreas ?? []).join(", ") || "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445"}.`
+      content: `\u0422\u0435\u043C\u0430: ${title}. \u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${subject}. \u0423\u0440\u043E\u0432\u0435\u043D\u044C: ${difficulty}. \u0421\u043B\u0430\u0431\u044B\u0435 \u043C\u0435\u0441\u0442\u0430: ${(options.weakAreas ?? []).join(", ") || "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445"}.`
     }
   ]);
   if (!raw) return fallback;
@@ -44722,7 +45243,12 @@ ${CLEAR_TASK_RULES}
     const choices = Array.isArray(row.choices) ? row.choices.map((choice) => str(choice)).filter(Boolean).slice(0, 4) : [];
     const correct = Number(row.correct);
     if (!str(row.prompt) || choices.length !== 4 || !Number.isInteger(correct) || correct < 0 || correct > 3 || mentionsMissingPicture(str(row.prompt))) continue;
-    out.push({ prompt: str(row.prompt).slice(0, 400), choices: choices.map((choice) => choice.slice(0, 200)), correct, hint: str(row.hint).slice(0, 240) });
+    const order = choices.map((_, index2) => index2);
+    for (let i = order.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    out.push({ prompt: str(row.prompt).slice(0, 400), choices: order.map((index2) => choices[index2].slice(0, 200)), correct: order.indexOf(correct), hint: str(row.hint).slice(0, 240) });
   }
   return out.length ? out.slice(0, 5) : null;
 }
@@ -45000,12 +45526,12 @@ var init_honest_check = __esm({
 
 // src/app.ts
 var import_cookie_parser = __toESM(require_cookie_parser(), 1);
-var import_express20 = __toESM(require_express2(), 1);
+var import_express21 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
 // src/routes/index.ts
-var import_express19 = __toESM(require_express2(), 1);
+var import_express20 = __toESM(require_express2(), 1);
 
 // src/routes/auth.ts
 init_drizzle_orm();
@@ -51917,6 +52443,12 @@ router3.post("/topics", requireAuthenticatedRole("teacher", "school_director", "
   }).returning();
   res.status(201).json({ topic: created, aiConfigured: isAiConfigured() });
 });
+async function canReadTopic(viewer, topic) {
+  if (topic.status === "published" && !topic.classId) return true;
+  if (topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role)) return true;
+  if (!topic.classId) return false;
+  return topic.status === "published" ? canViewClass(viewer.id, viewer.role, topic.classId) : canManage(viewer.id, viewer.role, topic.classId);
+}
 router3.get(
   "/topics/:topicId",
   requireAuthenticatedRole(
@@ -51940,12 +52472,9 @@ router3.get(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    if (topic.status !== "published" || topic.classId) {
-      const allowed = topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role) || (topic.classId ? topic.status === "published" ? await canViewClass(viewer.id, viewer.role, topic.classId) : await canManage(viewer.id, viewer.role, topic.classId) : false);
-      if (!allowed) {
-        res.status(403).json({ error: "You cannot read this topic." });
-        return;
-      }
+    if (!await canReadTopic(viewer, topic)) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     res.json({ topic });
   }
@@ -51965,15 +52494,9 @@ router3.post(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    let studentName = readString(req.body, "studentName", 80);
-    const studentId = readString(req.body, "studentId", 64);
-    if (!studentName && studentId && isValidUuid(studentId)) {
-      const [row] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, studentId)).limit(1);
-      studentName = row?.username;
-    }
-    if (!studentName && viewer.role === "student") {
-      const [row] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-      studentName = row?.username ?? "\u0423\u0447\u0435\u043D\u0438\u043A";
+    if (!await canReadTopic(viewer, topic)) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     const difficultyRaw = readString(req.body, "difficulty", 20);
     const difficulty = difficultyRaw === "support" || difficultyRaw === "challenge" ? difficultyRaw : "core";
@@ -51981,7 +52504,6 @@ router3.post(
     const question = await generateStudentQuestion(
       topic.subject,
       topic.title,
-      studentName ?? "\u0423\u0447\u0435\u043D\u0438\u043A",
       { weakAreas, difficulty }
     );
     res.json({ question });
@@ -52102,7 +52624,7 @@ router3.post(
     for (const name of names) {
       const password = readablePassword();
       const passwordHash = await hashPasswordWithSalt(password);
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      for (let attempt2 = 0; attempt2 < 6; attempt2 += 1) {
         const login = loginCandidate(name);
         try {
           const [account] = await db.insert(usersTable).values({
@@ -52361,6 +52883,10 @@ router3.get(
     const subject = typeof req.query.subject === "string" ? req.query.subject.trim().slice(0, 40) : "";
     const marks = await db.select().from(attendanceTable).where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.subject, subject)));
     const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+    if (subject) {
+      const wholeDay = await db.select().from(attendanceTable).where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.subject, ""), eq(attendanceTable.status, "excused")));
+      for (const mark of wholeDay) if (!byStudent.has(mark.studentId)) byStudent.set(mark.studentId, mark);
+    }
     const mayManage = await canManage(viewer.id, viewer.role, classId);
     res.json({
       date: date2,
@@ -52583,7 +53109,7 @@ router3.post("/classes/:classId/announcements", requireAuthenticatedRole(...staf
   await notifyUsers([...studentIds, ...parentRows.map((row) => row.parentId)], (lang) => `\u{1F4E2} <b>${tl(lang, "E\u2019lon", "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435", "Announcement")} \xB7 ${escapeHtml(ctx?.name ?? "")}</b>
 
 ${escapeHtml(body)}`);
-  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", `\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435 \xB7 ${ctx?.name ?? ""}`, body, "/dashboard");
+  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", (lang) => `${tl(lang, "E\u2019lon", "\u041E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438\u0435", "Notice")} \xB7 ${ctx?.name ?? ""}`, body, "/dashboard");
   res.status(201).json({ announcement: created });
 });
 router3.delete("/announcements/:announcementId", requireAuthenticatedRole(...staffRoles), async (req, res) => {
@@ -53137,7 +53663,7 @@ router4.post(
     }).returning();
     if (host.role === "teacher") {
       const students = await studentsOfClasses(classId ? [classId] : await teacherClassIds(host.id));
-      await pushNotice(students, "lessons", `\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A: ${room?.title ?? ""}`, `\u041A\u043E\u0434: ${room?.code ?? ""}`, "/lesson");
+      await pushNotice(students, "lessons", (lang) => `${tl(lang, "Onlayn dars boshlandi", "\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A", "An online lesson has started")}: ${room?.title ?? ""}`, (lang) => `${tl(lang, "Kod", "\u041A\u043E\u0434", "Code")}: ${room?.code ?? ""}`, "/lesson");
       await notifyUsers(await withParents(students), (lang) => `\u{1F3A5} <b>${tl(lang, "Onlayn dars boshlandi", "\u041D\u0430\u0447\u0430\u043B\u0441\u044F \u043E\u043D\u043B\u0430\u0439\u043D-\u0443\u0440\u043E\u043A", "An online lesson has started")}</b>
 \u{1F4D6} ${escapeHtml(room?.title ?? "")}
 
@@ -53275,13 +53801,13 @@ router4.post(
       res.status(404).json({ error: "Lesson room not found." });
       return;
     }
-    await db.update(lessonRoomParticipantsTable).set({ leftAt: /* @__PURE__ */ new Date() }).where(
+    const left = await db.update(lessonRoomParticipantsTable).set({ leftAt: /* @__PURE__ */ new Date() }).where(
       and(
         eq(lessonRoomParticipantsTable.roomId, room.id),
         eq(lessonRoomParticipantsTable.userId, viewer.id)
       )
-    );
-    await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
+    ).returning({ id: lessonRoomParticipantsTable.id });
+    if (left.length > 0) await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
     res.status(204).end();
   }
 );
@@ -53647,7 +54173,7 @@ router4.post(
     const total = isRecord3(req.body) && Number.isFinite(Number(req.body.total)) ? Number(req.body.total) : 0;
     const answers = isRecord3(req.body) && Array.isArray(req.body.answers) ? req.body.answers : [];
     const grade = total > 0 ? Math.max(2, Math.min(5, Math.round(score / total * 4) + 1)) : null;
-    const [attempt] = await db.insert(quizAttemptsTable).values({
+    const [attempt2] = await db.insert(quizAttemptsTable).values({
       roomId: room.id,
       topicId: room.topicId,
       studentId: viewer.id,
@@ -53656,7 +54182,7 @@ router4.post(
       grade,
       answers
     }).returning();
-    res.status(201).json({ attempt });
+    res.status(201).json({ attempt: attempt2 });
   }
 );
 router4.post(
@@ -53876,17 +54402,17 @@ async function loadClassContext(classId) {
 async function authorizeClass(user3, classId) {
   const schoolClass = await loadClassContext(classId);
   if (!schoolClass) return null;
-  const [schoolRole4, classRole3] = await Promise.all([
+  const [schoolRole5, classRole3] = await Promise.all([
     schoolMembershipRole(user3.id, schoolClass.schoolId),
     classMembershipRole(user3.id, classId)
   ]);
   return {
     schoolClass,
-    schoolRole: schoolRole4,
+    schoolRole: schoolRole5,
     classRole: classRole3,
-    canAccess: isGlobalAdminRole(user3.role) || canManageSchool(user3.role, schoolRole4) || Boolean(classRole3),
-    canManage: canManageClass(user3.role, schoolRole4, classRole3),
-    canReview: canReviewAssignments(user3.role, schoolRole4, classRole3),
+    canAccess: isGlobalAdminRole(user3.role) || canManageSchool(user3.role, schoolRole5) || Boolean(classRole3),
+    canManage: canManageClass(user3.role, schoolRole5, classRole3),
+    canReview: canReviewAssignments(user3.role, schoolRole5, classRole3),
     canSubmit: canSubmitAssignment(user3.role, classRole3)
   };
 }
@@ -54004,12 +54530,12 @@ router5.get(
       res.status(404).json({ error: "School not found." });
       return;
     }
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!isGlobalAdminRole(user3.role) && !schoolRole4) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!isGlobalAdminRole(user3.role) && !schoolRole5) {
       forbidden(res);
       return;
     }
-    res.json({ school: school2, role: schoolRole4 });
+    res.json({ school: school2, role: schoolRole5 });
   }
 );
 router5.get(
@@ -54019,8 +54545,8 @@ router5.get(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54042,8 +54568,8 @@ router5.post(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54056,12 +54582,12 @@ router5.post(
     if (!isGlobalAdminRole(user3.role)) {
       const managerAssignable = [
         ...MEMBER_ROLES_A_SCHOOL_MANAGER_CAN_ADD,
-        ...schoolRole4 === "school_director" ? ["school_admin", "school_director"] : []
+        ...schoolRole5 === "school_director" ? ["school_admin", "school_director"] : []
       ];
       if (!managerAssignable.includes(role)) {
         forbidden(
           res,
-          schoolRole4 === "school_director" ? "School directors can add staff, students, and parents." : "School administrators can add students, teachers, and parents."
+          schoolRole5 === "school_director" ? "School directors can add staff, students, and parents." : "School administrators can add students, teachers, and parents."
         );
         return;
       }
@@ -54086,8 +54612,8 @@ router5.delete(
     const schoolId = String(req.params.schoolId);
     const userId = String(req.params.userId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54101,7 +54627,7 @@ router5.delete(
         forbidden(res, "Only EDUVERSE staff can remove a school director.");
         return;
       }
-      if (targetRole === "school_admin" && schoolRole4 !== "school_director") {
+      if (targetRole === "school_admin" && schoolRole5 !== "school_director") {
         forbidden(res, "Only the director can remove a deputy.");
         return;
       }
@@ -54136,13 +54662,13 @@ router5.get(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!isGlobalAdminRole(user3.role) && !schoolRole4) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!isGlobalAdminRole(user3.role) && !schoolRole5) {
       forbidden(res);
       return;
     }
     const conditions = [eq(classesTable.schoolId, schoolId)];
-    if (!isGlobalAdminRole(user3.role) && !isSchoolManagementRole(schoolRole4 ?? "")) {
+    if (!isGlobalAdminRole(user3.role) && !isSchoolManagementRole(schoolRole5 ?? "")) {
       const memberClasses = await db.select({ classId: classMembersTable.classId }).from(classMembersTable).where(eq(classMembersTable.userId, user3.id));
       if (memberClasses.length === 0) {
         res.json({ classes: [] });
@@ -54175,8 +54701,8 @@ router5.post(
     if (!requireUuidParams(res, "schoolId")) return;
     const schoolId = String(req.params.schoolId);
     const user3 = currentUser(res);
-    const schoolRole4 = await schoolMembershipRole(user3.id, schoolId);
-    if (!canManageSchool(user3.role, schoolRole4)) {
+    const schoolRole5 = await schoolMembershipRole(user3.id, schoolId);
+    if (!canManageSchool(user3.role, schoolRole5)) {
       forbidden(res, "School management access denied.");
       return;
     }
@@ -54218,7 +54744,7 @@ router5.get(
       forbidden(res, "Class access denied.");
       return;
     }
-    const { schoolClass, schoolRole: schoolRole4, classRole: classRole3 } = authorization;
+    const { schoolClass, schoolRole: schoolRole5, classRole: classRole3 } = authorization;
     res.json({
       class: {
         ...schoolClass,
@@ -54226,7 +54752,7 @@ router5.get(
         teacherCount: await classMemberCount(schoolClass.id, "teacher")
       },
       role: classRole3,
-      schoolRole: schoolRole4
+      schoolRole: schoolRole5
     });
   }
 );
@@ -54315,15 +54841,15 @@ router5.post(
       return;
     }
     const member = await db.transaction(async (transaction) => {
-      const schoolRole4 = isSchoolMemberRole(accountRole) ? accountRole : null;
-      if (schoolRole4) {
+      const schoolRole5 = isSchoolMemberRole(accountRole) ? accountRole : null;
+      if (schoolRole5) {
         await transaction.insert(schoolMembersTable).values({
           schoolId: authorization.schoolClass.schoolId,
           userId,
-          role: schoolRole4
+          role: schoolRole5
         }).onConflictDoUpdate({
           target: [schoolMembersTable.schoolId, schoolMembersTable.userId],
-          set: { role: schoolRole4 }
+          set: { role: schoolRole5 }
         });
       }
       const [created] = await transaction.insert(classMembersTable).values({ classId, userId, role }).onConflictDoUpdate({
@@ -54464,7 +54990,17 @@ router5.post(
       dueAt: dueAtResult.value,
       status: requestedStatus
     }).returning();
-    await pushNotice(await studentsOfClasses([classId]), "homework", `\u041D\u043E\u0432\u043E\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435: ${title}`, `${subject}${dueAtResult.value ? ` \xB7 \u0434\u043E ${dueAtResult.value.toLocaleDateString("ru-RU")}` : ""}`, "/classes", { telegram: true });
+    await pushNotice(
+      await studentsOfClasses([classId]),
+      "homework",
+      (lang) => `${tl(lang, "Yangi vazifa", "\u041D\u043E\u0432\u043E\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435", "New homework")}: ${title}`,
+      (lang) => {
+        const due = dueAtResult.value?.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
+        return `${subjectPlain(lang, subject)}${due ? ` \xB7 ${tl(lang, `${due} gacha`, `\u0434\u043E ${due}`, `until ${due}`)}` : ""}`;
+      },
+      "/classes",
+      { telegram: true }
+    );
     res.status(201).json({ assignment });
   }
 );
@@ -54987,7 +55523,7 @@ router5.patch(
     if (typeof changes.score === "number" && before?.score !== changes.score) {
       const [info] = await db.select({ title: assignmentsTable.title, subject: assignmentsTable.subject }).from(assignmentsTable).where(eq(assignmentsTable.id, assignmentId)).limit(1);
       const grade = gradeOf(changes.score);
-      await pushNotice(await withParents([studentId]), "grades", `\u041D\u043E\u0432\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430: ${grade}/10`, info?.subject ?? "", "/classes");
+      await pushNotice(await withParents([studentId]), "grades", (lang) => `${tl(lang, "Yangi baho", "\u041D\u043E\u0432\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430", "New mark")}: ${grade}/10`, (lang) => subjectPlain(lang, info?.subject ?? ""), "/classes");
       await notifyFamily(
         studentId,
         (lang, name) => `\u{1F4DD} <b>${tl(lang, "Uy vazifasi", "\u0414\u043E\u043C\u0430\u0448\u043A\u0430", "Homework")}: ${grade}/10</b> \xB7 ${subjectText(lang, info?.subject ?? "")}
@@ -55259,7 +55795,8 @@ function readOutline(raw, bookId, pages) {
     topics.push({
       key: `${prefix}-${topics.length + 1}`,
       n: topics.length + 1,
-      code: text2(item.code, 12) || String(topics.length + 1),
+      // The site writes the «§» sign itself: a code that already has it would show it twice.
+      code: text2(item.code, 12).replace(/^[§\s]+/, "") || String(topics.length + 1),
       title,
       chapter: text2(item.chapter, 160),
       page: Number.isFinite(page) && page >= 1 && (!pages || page <= pages) ? page : 0,
@@ -55284,14 +55821,14 @@ function readOutline(raw, bookId, pages) {
 var QUARTER_WEEKS = [8, 8, 10, 8];
 function quarterWeeks(year) {
   if (!year || !Array.isArray(year.quarters) || year.quarters.length !== 4) return QUARTER_WEEKS;
-  const DAY2 = 864e5;
+  const DAY3 = 864e5;
   const off = (year.holidays ?? []).map((item) => [Date.parse(`${item.from}T00:00:00Z`), Date.parse(`${item.to}T00:00:00Z`)]);
   const weeks = year.quarters.map((quarter) => {
     const start = Date.parse(`${quarter.start}T00:00:00Z`);
     const end = Date.parse(`${quarter.end}T00:00:00Z`);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
     let days = 0;
-    for (let at = start; at <= end; at += DAY2) {
+    for (let at = start; at <= end; at += DAY3) {
       const weekday = new Date(at).getUTCDay();
       if (weekday === 0 || weekday === 6) continue;
       if (off.some(([from, to]) => at >= from && at <= to)) continue;
@@ -56087,6 +56624,25 @@ var school_books_default = router6;
 // src/routes/course.ts
 var import_express7 = __toESM(require_express2(), 1);
 init_src();
+
+// src/lib/school-topics.ts
+init_drizzle_orm();
+init_src();
+var isSchoolTopicKey = (key) => /^sb[0-9a-f]{10}-\d{1,3}$/.test(key);
+async function schoolTopicOf(key, schoolId) {
+  if (!isSchoolTopicKey(key)) return null;
+  const rows = await db.select({ bookId: schoolBookPlansTable.bookId, schoolId: schoolBookPlansTable.schoolId, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(and(sql`${schoolBookPlansTable.topics} @> ${JSON.stringify([{ key }])}::jsonb`, schoolId ? eq(schoolBookPlansTable.schoolId, schoolId) : void 0)).limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const topic = row.topics.find((item) => item.key === key);
+  if (!topic) return null;
+  return {
+    book: { id: `school-${row.bookId}`, subject: row.subject, grade: row.grade ?? 0, schoolId: row.schoolId },
+    topic: { key: topic.key, code: topic.code, title: topic.title, essence: topic.essence }
+  };
+}
+
+// src/routes/course.ts
 init_inbox();
 init_notify();
 var router7 = (0, import_express7.Router)();
@@ -56183,8 +56739,8 @@ router7.get("/classes/:classId/course", requireAuthenticatedRole(...everyRole3),
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.read) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -56195,7 +56751,7 @@ router7.get("/classes/:classId/course", requireAuthenticatedRole(...everyRole3),
     klass ? loadCalendar(klass.schoolId) : Promise.resolve(null)
   ]);
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ progress, pace, calendar, canEdit: access2.edit });
+  res.json({ progress, pace, calendar, canEdit: access.edit });
 });
 router7.put("/classes/:classId/course/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), progressLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
@@ -56206,8 +56762,8 @@ router7.put("/classes/:classId/course/:topicKey", requireAuthenticatedRole("teac
     return;
   }
   const viewer = viewerOf2(res);
-  const access2 = await classAccess(viewer, classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewer, classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can mark topics." });
     return;
   }
@@ -56221,8 +56777,8 @@ router7.delete("/classes/:classId/course/:topicKey", requireAuthenticatedRole("t
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can mark topics." });
     return;
   }
@@ -56237,8 +56793,8 @@ router7.put("/classes/:classId/course-pace/:book", requireAuthenticatedRole("tea
     res.status(400).json({ error: "Lessons per week must be 1 to 10." });
     return;
   }
-  const access2 = await classAccess(viewerOf2(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess(viewerOf2(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can change this." });
     return;
   }
@@ -56282,13 +56838,13 @@ router7.get("/schools/:schoolId/calendar", requireAuthenticatedRole(...everyRole
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const access2 = await schoolAccess(viewerOf2(res), schoolId);
-  if (!access2.read) {
+  const access = await schoolAccess(viewerOf2(res), schoolId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this school." });
     return;
   }
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ calendar: await loadCalendar(schoolId), canEdit: access2.edit });
+  res.json({ calendar: await loadCalendar(schoolId), canEdit: access.edit });
 });
 router7.put("/schools/:schoolId/calendar", requireAuthenticatedRole("school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"), progressLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
@@ -56297,8 +56853,8 @@ router7.put("/schools/:schoolId/calendar", requireAuthenticatedRole("school_dire
     return;
   }
   const viewer = viewerOf2(res);
-  const access2 = await schoolAccess(viewer, schoolId);
-  if (!access2.edit) {
+  const access = await schoolAccess(viewer, schoolId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the director can change the calendar." });
     return;
   }
@@ -56343,8 +56899,8 @@ router7.get("/trainer/rating", requireAuthenticatedRole(...everyRole3), async (r
     return;
   }
   if (viewer.role !== "student") {
-    const access2 = await classAccess(viewer, classId);
-    if (!access2.read) {
+    const access = await classAccess(viewer, classId);
+    if (!access.read) {
       res.status(403).json({ error: "Not your class." });
       return;
     }
@@ -56373,10 +56929,11 @@ router7.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimit
   const body = isRecord7(req.body) ? req.body : {};
   const total = Number(body.total);
   const score = Number(body.score);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   const day2 = typeof body.day === "string" ? body.day : "";
   const subject = typeof body.subject === "string" ? body.subject : "";
   const topicKey = typeof body.topicKey === "string" ? body.topicKey.slice(0, 60) : "";
-  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !TRAINER_SUBJECTS.has(subject)) {
+  if (!Number.isInteger(total) || total < 1 || total > 20 || !Number.isInteger(score) || score < 0 || score > total || !subject || subject.length > 60) {
     res.status(400).json({ error: "Invalid result." });
     return;
   }
@@ -56386,9 +56943,17 @@ router7.post("/trainer/tests", requireAuthenticatedRole("student"), trainerLimit
     return;
   }
   const classId = await pupilClass(viewer.id);
-  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day: day2, subject, topicKey, score, total }).onConflictDoUpdate({
+  if (!TRAINER_SUBJECTS.has(subject)) {
+    const topic = await schoolTopicOf(topicKey);
+    const own = topic && classId ? await db.select({ id: classesTable.id }).from(classesTable).where(and(eq(classesTable.id, classId), eq(classesTable.schoolId, topic.book.schoolId))).limit(1) : [];
+    if (!own.length) {
+      res.status(400).json({ error: "Invalid result." });
+      return;
+    }
+  }
+  const [saved] = await db.insert(trainerTestsTable).values({ userId: viewer.id, classId, day: day2, subject, topicKey, score, total, leaves }).onConflictDoUpdate({
     target: [trainerTestsTable.userId, trainerTestsTable.day, trainerTestsTable.subject],
-    set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: /* @__PURE__ */ new Date() }
+    set: { score: sql`greatest(${trainerTestsTable.score}, ${score})`, leaves: sql`case when ${score}::int > ${trainerTestsTable.score} then ${leaves}::int else ${trainerTestsTable.leaves} end`, attempts: sql`${trainerTestsTable.attempts} + 1`, updatedAt: /* @__PURE__ */ new Date() }
   }).returning({ attempts: trainerTestsTable.attempts });
   if (saved?.attempts === 1) await announceTrainer(viewer.id, score, total, subject);
   res.status(201).json({ saved: true });
@@ -56400,13 +56965,13 @@ router7.get("/trainer/class/:classId", requireAuthenticatedRole("teacher", "scho
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const access2 = await classAccess(viewer, classId);
-  if (!access2.read) {
+  const access = await classAccess(viewer, classId);
+  if (!access.read) {
     res.status(403).json({ error: "Not your class." });
     return;
   }
   const since = tashkentDay(-6);
-  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total }).from(trainerTestsTable).where(and(eq(trainerTestsTable.classId, classId), gte(trainerTestsTable.day, since))).orderBy(desc(trainerTestsTable.day));
+  const rows = await db.select({ userId: trainerTestsTable.userId, day: trainerTestsTable.day, subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total, leaves: trainerTestsTable.leaves }).from(trainerTestsTable).where(and(eq(trainerTestsTable.classId, classId), gte(trainerTestsTable.day, since))).orderBy(desc(trainerTestsTable.day));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ tests: rows });
 });
@@ -56416,7 +56981,7 @@ async function remindTrainer(teacherId, day2, lessons) {
     if (!book.length) return;
     const lastEnd = Math.max(...lessons.map((lesson) => Date.parse(lesson.endsAt)));
     if (Date.now() < lastEnd + 2 * 36e5) return;
-    const title = `\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 ${day2}`;
+    const title = packText((lang) => `${tl(lang, "Trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440", "Trainer")} ${day2}`, 160);
     const [already] = await db.select({ id: userNotificationsTable.id }).from(userNotificationsTable).where(and(eq(userNotificationsTable.userId, teacherId), eq(userNotificationsTable.title, title))).limit(1);
     if (already) return;
     const [first] = await db.insert(noticeMarksTable).values({ key: `trainer:${teacherId}:${day2}` }).onConflictDoNothing().returning({ key: noticeMarksTable.key });
@@ -56431,9 +56996,13 @@ async function remindTrainer(teacherId, day2, lessons) {
       if (!pupils.length) continue;
       const done = await db.select({ id: trainerTestsTable.userId }).from(trainerTestsTable).where(and(eq(trainerTestsTable.day, day2), eq(trainerTestsTable.subject, lesson.subject), inArray(trainerTestsTable.userId, pupils.map((row) => row.id))));
       const missing = pupils.length - done.length;
-      if (missing > 0) parts.push(`${lesson.className}: ${missing} \u0438\u0437 ${pupils.length}`);
+      if (missing > 0) parts.push({ name: lesson.className, missing, of: pupils.length });
     }
-    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: parts.length ? `\u041D\u0435 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442: ${parts.join(", ")}. \u041C\u043E\u0433\u0443\u0442 \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0442\u0435\u0447\u0435\u043D\u0438\u0435 24 \u0447\u0430\u0441\u043E\u0432.` : "\u0412\u0441\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0438 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442.", link: "/teacher" });
+    await db.insert(userNotificationsTable).values({ userId: teacherId, kind: "grades", title, body: packText((lang) => {
+      if (!parts.length) return tl(lang, "Hamma o\u2018quvchi testdan o\u2018tdi.", "\u0412\u0441\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0438 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442.", "Every pupil has done the test.");
+      const list2 = parts.map((part) => `${part.name}: ${tl(lang, `${part.of} tadan ${part.missing} tasi`, `${part.missing} \u0438\u0437 ${part.of}`, `${part.missing} of ${part.of}`)}`).join(", ");
+      return tl(lang, `Testdan o\u2018tmaganlar: ${list2}. 24 soat ichida tuzatishlari mumkin.`, `\u041D\u0435 \u043F\u0440\u043E\u0448\u043B\u0438 \u0442\u0435\u0441\u0442: ${list2}. \u041C\u043E\u0433\u0443\u0442 \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u0442\u0435\u0447\u0435\u043D\u0438\u0435 24 \u0447\u0430\u0441\u043E\u0432.`, `Not done yet: ${list2}. They can still do it within 24 hours.`);
+    }, 400), link: "/teacher" });
   } catch {
   }
 }
@@ -56441,13 +57010,141 @@ var course_default = router7;
 async function announceTrainer(studentId, score, total, subject) {
   try {
     const people = await withParents([studentId]);
-    await pushNotice(people, "grades", `\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F: ${score} \u0438\u0437 ${total}`, subjectText("ru", subject), "/trainer");
+    await pushNotice(people, "grades", (lang) => `${tl(lang, "Kunlik trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F", "Daily trainer")}: ${score} / ${total}`, (lang) => subjectPlain(lang, subject), "/trainer");
     await notifyFamily(studentId, (lang, name) => `\u{1F9E0} <b>${tl(lang, "Kunlik trenajyor", "\u0422\u0440\u0435\u043D\u0430\u0436\u0451\u0440 \u0434\u043D\u044F", "Daily trainer")}: ${score} / ${total}</b>
 \u{1F464} ${name}${subject ? `
 \u{1F4D6} ${subjectText(lang, subject)}` : ""}
 ${score / total >= 0.75 ? tl(lang, "\u{1F44F} Zo\u2018r natija!", "\u{1F44F} \u041E\u0442\u043B\u0438\u0447\u043D\u044B\u0439 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442!", "\u{1F44F} Great result!") : tl(lang, "Mavzuni yana bir ko\u2018rib chiqing.", "\u0421\u0442\u043E\u0438\u0442 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0442\u0435\u043C\u0443.", "Worth reviewing the topic.")}`, true);
   } catch {
   }
+}
+
+// src/lib/auto-timetable.ts
+var CODE = { "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430": "math", "\u0424\u0438\u0437\u0438\u043A\u0430": "physics", "\u0425\u0438\u043C\u0438\u044F": "chemistry", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F": "biology" };
+var NATIVE_UZ = [4, 4, 4, 4, 4, 4, 3, 3, 3, 2, 2];
+var NATIVE_RU = [4, 4, 4, 4, 3, 3, 2, 2, 2, 1, 1];
+var RUSSIAN_IN_UZ = [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+var UZBEK_IN_RU = [1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
+var HOURS = {
+  "\u041B\u0438\u0442\u0435\u0440\u0430\u0442\u0443\u0440\u0430": [4, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2],
+  "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A": [1, 2, 2, 2, 4, 4, 4, 3, 3, 2, 2],
+  "\u0418\u0441\u0442\u043E\u0440\u0438\u044F": [1, 1, 1, 1, 2, 2, 3, 3, 3, 2, 2],
+  "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+  "\u0410\u043B\u0433\u0435\u0431\u0440\u0430": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+  "\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+  "\u0418\u043D\u0444\u043E\u0440\u043C\u0430\u0442\u0438\u043A\u0430": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2],
+  // Before grade 7 these are one «science» subject; a school that splits it gets an hour of each.
+  "\u0424\u0438\u0437\u0438\u043A\u0430": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0425\u0438\u043C\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2],
+  "\u0413\u0435\u043E\u0433\u0440\u0430\u0444\u0438\u044F": [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1],
+  "\u0424\u0438\u0437\u043A\u0443\u043B\u044C\u0442\u0443\u0440\u0430": [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+};
+function weeklyLessons(subject, grade, teachLanguage, classSubjects = []) {
+  const at = Math.min(11, Math.max(1, Math.round(grade))) - 1;
+  const russian = teachLanguage === "ru";
+  const separateNative = classSubjects.includes("\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A");
+  if (subject === "\u0420\u043E\u0434\u043D\u043E\u0439 \u044F\u0437\u044B\u043A") return (russian ? NATIVE_RU : NATIVE_UZ)[at];
+  if (subject === "\u0420\u0443\u0441\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A") return (russian && !separateNative ? NATIVE_RU : RUSSIAN_IN_UZ)[at];
+  if (subject === "\u0423\u0437\u0431\u0435\u043A\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A") return (russian ? UZBEK_IN_RU : separateNative ? RUSSIAN_IN_UZ : NATIVE_UZ)[at];
+  if (subject === "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" && (classSubjects.includes("\u0410\u043B\u0433\u0435\u0431\u0440\u0430") || classSubjects.includes("\u0413\u0435\u043E\u043C\u0435\u0442\u0440\u0438\u044F"))) return 1;
+  return HOURS[subject]?.[at] ?? 2;
+}
+function randomFrom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = state + 1831565813 >>> 0;
+    let value = Math.imul(state ^ state >>> 15, 1 | state);
+    value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value;
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+function attempt(classes, days, periods, taken, seed) {
+  const random = randomFrom(seed);
+  const busy = new Set(taken);
+  const slots = [];
+  const load = /* @__PURE__ */ new Map();
+  const plans = classes.map((item) => {
+    const names = item.subjects.map((entry) => entry.subject);
+    const needs = item.subjects.map((entry) => {
+      const left = weeklyLessons(entry.subject, item.grade, item.teachLanguage, names);
+      load.set(entry.teacherId, (load.get(entry.teacherId) ?? 0) + left);
+      return { subject: entry.subject, teacherId: entry.teacherId, left, perDay: Math.ceil(left / days) };
+    });
+    const total = needs.reduce((sum, need) => sum + need.left, 0);
+    const quota = Array.from({ length: days }, (_, day2) => Math.min(periods, Math.floor(total / days) + (day2 < total % days ? 1 : 0)));
+    return { item, needs, quota, today: Array.from({ length: days }, () => /* @__PURE__ */ new Map()), stopped: /* @__PURE__ */ new Set() };
+  });
+  for (let period = 1; period <= periods; period += 1) {
+    for (let day2 = 0; day2 < days; day2 += 1) {
+      const waiting = plans.filter((plan) => period <= plan.quota[day2] && !plan.stopped.has(day2));
+      const choices = (plan) => plan.needs.filter((need) => need.left > 0 && (plan.today[day2].get(need.subject) ?? 0) < need.perDay && !busy.has(`${need.teacherId}:${day2 + 1}:${period}`));
+      while (waiting.length) {
+        let best = 0;
+        let bestCount = Infinity;
+        waiting.forEach((plan2, index2) => {
+          const count2 = choices(plan2).length + random() * 0.5;
+          if (count2 < bestCount) {
+            best = index2;
+            bestCount = count2;
+          }
+        });
+        const plan = waiting.splice(best, 1)[0];
+        const options = choices(plan);
+        if (!options.length) {
+          plan.stopped.add(day2);
+          continue;
+        }
+        const need = options.map((option) => ({ option, score: option.left * 2 + (load.get(option.teacherId) ?? 0) / 8 + random() * 2 })).sort((a, b) => b.score - a.score)[0].option;
+        need.left -= 1;
+        load.set(need.teacherId, (load.get(need.teacherId) ?? 1) - 1);
+        plan.today[day2].set(need.subject, (plan.today[day2].get(need.subject) ?? 0) + 1);
+        busy.add(`${need.teacherId}:${day2 + 1}:${period}`);
+        slots.push({ classId: plan.item.id, weekday: day2 + 1, period, subject: need.subject, teacherId: need.teacherId });
+      }
+    }
+  }
+  let windows = 0;
+  for (const endOnly of [true, false]) {
+    for (const plan of plans) {
+      const held = new Set(slots.filter((slot) => slot.classId === plan.item.id).map((slot) => `${slot.weekday}:${slot.period}`));
+      const length = (day2) => [...held].filter((key) => key.startsWith(`${day2 + 1}:`)).length;
+      for (const need of plan.needs) {
+        while (need.left > 0) {
+          const free = [];
+          for (let day2 = 0; day2 < days; day2 += 1) {
+            for (let period = 1; period <= periods; period += 1) {
+              if (held.has(`${day2 + 1}:${period}`) || busy.has(`${need.teacherId}:${day2 + 1}:${period}`)) continue;
+              if (endOnly && period !== length(day2) + 1) continue;
+              free.push({ day: day2, period, same: plan.today[day2].get(need.subject) ?? 0 });
+            }
+          }
+          const place = free.sort((x, y) => x.same - y.same || x.period - y.period)[0];
+          if (!place) break;
+          if (place.period !== length(place.day) + 1) windows += 1;
+          need.left -= 1;
+          held.add(`${place.day + 1}:${place.period}`);
+          plan.today[place.day].set(need.subject, place.same + 1);
+          busy.add(`${need.teacherId}:${place.day + 1}:${place.period}`);
+          slots.push({ classId: plan.item.id, weekday: place.day + 1, period: place.period, subject: need.subject, teacherId: need.teacherId });
+        }
+      }
+    }
+  }
+  const missing = plans.flatMap((plan) => plan.needs.filter((need) => need.left > 0).map((need) => ({ classId: plan.item.id, className: plan.item.name, subject: need.subject, teacherId: need.teacherId, lessons: need.left })));
+  let repeats = 0;
+  for (const plan of plans) for (const day2 of plan.today) for (const need of plan.needs) repeats += Math.max(0, (day2.get(need.subject) ?? 0) - need.perDay);
+  return { slots, missing, cost: missing.reduce((sum, item) => sum + item.lessons, 0) * 100 + windows * 3 + repeats };
+}
+function buildTimetable(classes, options) {
+  const busy = new Set((options.taken ?? []).filter((slot) => slot.teacherId).map((slot) => `${slot.teacherId}:${slot.weekday}:${slot.period}`));
+  const until = Date.now() + (options.maxMs ?? 2500);
+  let best = attempt(classes, options.days, options.periods, busy, 1);
+  for (let seed = 2; seed <= 400 && best.cost > 0 && Date.now() < until; seed += 1) {
+    const next = attempt(classes, options.days, options.periods, busy, seed);
+    if (next.cost < best.cost) best = next;
+  }
+  return { slots: best.slots.map((slot) => ({ ...slot, subject: CODE[slot.subject] ?? slot.subject })), missing: best.missing };
 }
 
 // src/lib/book-homework.ts
@@ -56554,7 +57251,7 @@ async function pupilsAndParents(classId) {
 async function bellHomework(classId, title, homework2, subject) {
   try {
     const people = await pupilsAndParents(classId);
-    if (people.length) await pushNotice(people, "homework", `\u0414\u043E\u043C\u0430\u0448\u043D\u0435\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435: ${subject}`, `${title} \u2014 ${homework2}`, "/classes");
+    if (people.length) await pushNotice(people, "homework", (lang) => `${tl(lang, "Uy vazifasi", "\u0414\u043E\u043C\u0430\u0448\u043D\u0435\u0435 \u0437\u0430\u0434\u0430\u043D\u0438\u0435", "Homework")}: ${subjectPlain(lang, subject)}`, `${title} \u2014 ${homework2}`, "/classes");
   } catch (error) {
     logger.warn({ err: error }, "homework notice was not sent");
   }
@@ -56772,6 +57469,35 @@ router8.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS
   });
   res.json({ ...await loadTimetable(schoolId), canEdit: true });
 });
+router8.post("/schools/:schoolId/timetable/auto", requireAuthenticatedRole(...MANAGERS), editLimiter, async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!await canEdit(viewerOf3(res), schoolId)) {
+    res.status(403).json({ error: "Only the director or deputy changes the timetable." });
+    return;
+  }
+  const days = isRecord8(req.body) && Number(req.body.days) === 5 ? 5 : 6;
+  const [{ slots, bells, teachers }, classes, chosen] = await Promise.all([
+    loadTimetable(schoolId),
+    db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade, teachLanguage: classesTable.teachLanguage }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.name)),
+    db.select({ classId: classSubjectTeachersTable.classId, subject: classSubjectTeachersTable.subject, teacherId: classSubjectTeachersTable.teacherId }).from(classSubjectTeachersTable).where(eq(classSubjectTeachersTable.schoolId, schoolId))
+  ]);
+  const known = new Set(teachers.map((item) => item.id));
+  const filled = new Set(slots.map((slot) => slot.classId));
+  const open = classes.filter((item) => !filled.has(item.id)).map((item) => ({ ...item, subjects: chosen.filter((row) => row.classId === item.id && known.has(row.teacherId)).map(({ subject, teacherId }) => ({ subject, teacherId })) }));
+  const ready = open.filter((item) => item.subjects.length > 0);
+  const result = buildTimetable(ready, { days, periods: bells.length, taken: slots });
+  res.json({
+    slots: result.slots,
+    missing: result.missing.map((item) => ({ className: item.className, subject: item.subject, lessons: item.lessons, teacher: teachers.find((teacher) => teacher.id === item.teacherId)?.name ?? "" })),
+    filled: ready.map((item) => item.name),
+    /** Classes with no subject teachers yet: the director opens them in «Классы». */
+    withoutTeachers: open.filter((item) => item.subjects.length === 0).map((item) => item.name)
+  });
+});
 async function fillDemoTimetable(schoolId) {
   const classes = await db.select({ id: classesTable.id, name: classesTable.name }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.name));
   if (!classes.length) return 0;
@@ -56802,8 +57528,8 @@ async function fillDemoTimetable(schoolId) {
         const period = period0 + 1;
         let subject = day2[(period0 + classIndex) % day2.length];
         let teacherId = null;
-        for (let attempt = 0; attempt < day2.length && !teacherId; attempt += 1) {
-          subject = day2[(period0 + classIndex + attempt) % day2.length];
+        for (let attempt2 = 0; attempt2 < day2.length && !teacherId; attempt2 += 1) {
+          subject = day2[(period0 + classIndex + attempt2) % day2.length];
           teacherId = (ownerOf.get(subject) ?? []).find((id) => !busy.has(`${id}:${weekday}:${period}`)) ?? null;
         }
         if (teacherId) busy.add(`${teacherId}:${weekday}:${period}`);
@@ -57021,16 +57747,7 @@ var timetable_default = router8;
 // src/lib/bot-commands.ts
 var SITE = "https://eduverse-uz1.vercel.app";
 var T = (lang, uz, ru, en) => lang === "ru" ? ru : lang === "en" ? en : uz;
-var SUBJECT = {
-  physics: ["Fizika", "\u0424\u0438\u0437\u0438\u043A\u0430", "Physics"],
-  chemistry: ["Kimyo", "\u0425\u0438\u043C\u0438\u044F", "Chemistry"],
-  biology: ["Biologiya", "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", "Biology"],
-  math: ["Matematika", "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430", "Maths"]
-};
-var subjectName = (L, value) => {
-  const names = SUBJECT[value];
-  return names ? T(L, ...names) : value;
-};
+var subjectName = (L, value) => subjectPlain(L, value);
 function langFromTelegram(code) {
   const value = typeof code === "string" ? code.toLowerCase() : "";
   return value.startsWith("uz") ? "uz" : value.startsWith("en") ? "en" : "ru";
@@ -57101,7 +57818,7 @@ async function homework(person, L) {
       const sent = mine.find((row) => row.assignmentId === task.id);
       const state = sent ? sent.score !== null ? `\u2705 ${T(L, "baho", "\u043E\u0446\u0435\u043D\u043A\u0430", "mark")} ${gradeOf(sent.score)}/10` : `\u{1F4E4} ${T(L, "tekshiruvda", "\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0435", "in review")}` : `\u23F3 ${T(L, "topshirilmagan", "\u043D\u0435 \u0441\u0434\u0430\u043D\u043E", "not handed in")}`;
       const first = task.description.split("\n")[0].slice(0, 90);
-      out.push(`\u2022 <b>${escapeHtml(task.subject)}</b>: ${escapeHtml(first)} \u2014 ${state}`);
+      out.push(`\u2022 <b>${escapeHtml(subjectName(L, task.subject))}</b>: ${escapeHtml(first)} \u2014 ${state}`);
     }
   }
   return out.join("\n") || T(L, "Vazifa yo\u2018q.", "\u0417\u0430\u0434\u0430\u043D\u0438\u0439 \u043D\u0435\u0442.", "No homework.");
@@ -57283,11 +58000,11 @@ var TRANSLIT = {
   \u04B3: "h"
 };
 var latinOf = (word) => word.toLowerCase().split("").map((ch) => TRANSLIT[ch] ?? ch).join("").normalize("NFKD").replace(/[^a-z0-9]/g, "");
-function loginCandidate2(name, attempt = 0) {
+function loginCandidate2(name, attempt2 = 0) {
   const [surname = "", first = ""] = name.trim().split(/\s+/);
   const base = latinOf(surname).slice(0, 14) || latinOf(name).slice(0, 14) || "user";
   const letter = latinOf(first).slice(0, 1);
-  const number = randomInt(attempt < 3 ? 10 : 100, attempt < 3 ? 100 : 1e3);
+  const number = randomInt(attempt2 < 3 ? 10 : 100, attempt2 < 3 ? 100 : 1e3);
   return `${base}${letter ? `.${letter}` : ""}${number}`;
 }
 async function canManageSchool2(viewer, schoolId) {
@@ -57409,8 +58126,8 @@ async function importPeople(schoolId, rows, actorId) {
     const passwordHash = await hashPassword2(password);
     let account = null;
     const shownName = row.name;
-    for (let attempt = 0; attempt < 10 && !account; attempt += 1) {
-      const login = loginCandidate2(row.name, attempt);
+    for (let attempt2 = 0; attempt2 < 10 && !account; attempt2 += 1) {
+      const login = loginCandidate2(row.name, attempt2);
       try {
         const [inserted] = await db.insert(usersTable).values({
           username: shownName,
@@ -57853,6 +58570,7 @@ init_drizzle_orm();
 var import_express10 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
+init_notify();
 var router10 = (0, import_express10.Router)();
 var viewerOf5 = (res) => res.locals.authenticatedUser;
 var isRecord10 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -57952,12 +58670,13 @@ router10.put("/me/notification-settings", requireAuthenticatedRole(...everyRole6
   await db.update(usersTable).set({ notifyPrefs: prefs }).where(eq(usersTable.id, viewer.id));
   res.json({ prefs });
 });
-router10.get("/me/notifications", requireAuthenticatedRole(...everyRole6), async (_req, res) => {
+router10.get("/me/notifications", requireAuthenticatedRole(...everyRole6), async (req, res) => {
   const viewer = viewerOf5(res);
   const items = await db.select().from(userNotificationsTable).where(eq(userNotificationsTable.userId, viewer.id)).orderBy(desc(userNotificationsTable.createdAt)).limit(30);
+  const lang = String(req.query.lang ?? "ru");
   const [count2] = await db.select({ n: sql`count(*)` }).from(userNotificationsTable).where(and(eq(userNotificationsTable.userId, viewer.id), isNull(userNotificationsTable.readAt)));
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ items: items.map(({ userId: _owner, ...item }) => item), unread: Number(count2?.n ?? 0) });
+  res.json({ items: items.map(({ userId: _owner, ...item }) => ({ ...item, title: noticeIn(item.title, lang), body: noticeIn(item.body, lang) })), unread: Number(count2?.n ?? 0) });
 });
 router10.post("/me/notifications/read-all", requireAuthenticatedRole(...everyRole6), async (_req, res) => {
   const viewer = viewerOf5(res);
@@ -58032,7 +58751,7 @@ router10.post("/support/thread", requireAuthenticatedRole(...everyRole6), suppor
   }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: viewer.id, channel, schoolId, authorId: viewer.id, fromStaff: false, body, readByOwner: true }).returning();
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  await pushNotice(await staffOf(channel, schoolId), "messages", `\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
+  await pushNotice(await staffOf(channel, schoolId), "messages", (lang) => `${tl(lang, "Yangi xabar", "\u041D\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "New message")}: ${me?.name ?? ""}`, body.slice(0, 140), channel === "curator" ? "/admin" : "/school", { telegram: true });
   res.status(201).json({ message: messageView(created) });
 });
 router10.get("/support/inbox", requireAuthenticatedRole("platform_superadmin", "school_director", "school_admin"), async (req, res) => {
@@ -58086,7 +58805,7 @@ router10.post("/support/inbox/:userId", requireAuthenticatedRole("platform_super
   }
   const [created] = await db.insert(supportMessagesTable).values({ threadUserId: userId, channel, schoolId: await schoolOf(userId), authorId: viewer.id, fromStaff: true, body, readByStaff: true }).returning();
   await db.update(supportMessagesTable).set({ readByStaff: true }).where(and(eq(supportMessagesTable.threadUserId, userId), eq(supportMessagesTable.channel, channel), eq(supportMessagesTable.readByStaff, false)));
-  await pushNotice([userId], "messages", channel === "curator" ? "\u041E\u0442\u0432\u0435\u0442 \u043A\u0443\u0440\u0430\u0442\u043E\u0440\u0430 EDUVERSE" : "\u041E\u0442\u0432\u0435\u0442 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0448\u043A\u043E\u043B\u044B", body.slice(0, 140), "/support", { telegram: true });
+  await pushNotice([userId], "messages", (lang) => channel === "curator" ? tl(lang, "EDUVERSE kuratori javobi", "\u041E\u0442\u0432\u0435\u0442 \u043A\u0443\u0440\u0430\u0442\u043E\u0440\u0430 EDUVERSE", "Reply from the EDUVERSE curator") : tl(lang, "Maktab ma\u2019muriyati javobi", "\u041E\u0442\u0432\u0435\u0442 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0448\u043A\u043E\u043B\u044B", "Reply from the school office"), body.slice(0, 140), "/support", { telegram: true });
   res.status(201).json({ message: messageView(created) });
 });
 var account_default = router10;
@@ -58331,8 +59050,15 @@ router11.post("/schools/:schoolId/requests", requireAuthenticatedRole(...SCHOOL_
   }).returning({ id: schoolRequestsTable.id });
   const owners = await ownerIds();
   const name = await schoolName(schoolId);
-  const what = { enroll: "\u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u0432", expel: "\u043E\u0442\u0447\u0438\u0441\u043B\u0438\u043B\u0438 / \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0438", transfer: "\u043F\u0435\u0440\u0435\u0432\u0435\u043B\u0438 \u0432 \u0434\u0440\u0443\u0433\u0443\u044E \u0448\u043A\u043E\u043B\u0443", graduate: "\u0432\u044B\u043F\u0443\u0441\u043A", restore: "\u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438", edit: "\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435" };
-  await pushNotice(owners, "messages", `\u0428\u043A\u043E\u043B\u0430: ${what[kind]}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin");
+  const what = {
+    enroll: ["o\u2018quvchilar qabul qilindi", "\u043F\u0440\u0438\u043D\u044F\u043B\u0438 \u0443\u0447\u0435\u043D\u0438\u043A\u043E\u0432", "pupils admitted"],
+    expel: ["chiqarildi / o\u2018chirildi", "\u043E\u0442\u0447\u0438\u0441\u043B\u0438\u043B\u0438 / \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0438", "expelled / switched off"],
+    transfer: ["boshqa maktabga o\u2018tkazildi", "\u043F\u0435\u0440\u0435\u0432\u0435\u043B\u0438 \u0432 \u0434\u0440\u0443\u0433\u0443\u044E \u0448\u043A\u043E\u043B\u0443", "moved to another school"],
+    graduate: ["bitiruv", "\u0432\u044B\u043F\u0443\u0441\u043A", "graduation"],
+    restore: ["tiklandi", "\u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438", "restored"],
+    edit: ["ma\u2019lumotlar tuzatildi", "\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435", "details corrected"]
+  };
+  await pushNotice(owners, "messages", (lang) => `${tl(lang, "Maktab", "\u0428\u043A\u043E\u043B\u0430", "School")}: ${tl(lang, ...what[kind])}`, `${name}${reason ? ` \xB7 ${reason}` : ""}`, "/admin/history");
   res.status(201).json({ id: row.id, status: "approved", result });
 });
 async function listRequests(where, limit = 200) {
@@ -58484,8 +59210,7 @@ router11.post("/admin/requests/:id/:decision", requireAuthenticatedRole(...OWNER
     await writeAudit(request.schoolId, viewer.id, `reject:${request.kind}`, request.targetUserId, { requestId: id, note });
   }
   if (request.authorId) {
-    const verdict = decision === "approve" ? "\u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430" : "\u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430";
-    await pushNotice([request.authorId], "messages", `\u0417\u0430\u044F\u0432\u043A\u0430 ${verdict}`, note, "/school");
+    await pushNotice([request.authorId], "messages", (lang) => decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430", "Request approved") : tl(lang, "Ariza rad etildi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430", "Request rejected"), note, "/school/people");
     await notifyUsers([request.authorId], (lang) => `${decision === "approve" ? "\u2705" : "\u274C"} <b>${decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0430", "Request approved") : tl(lang, "Ariza rad etildi", "\u0417\u0430\u044F\u0432\u043A\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u0430", "Request rejected")}</b>${note ? `
 ${escapeHtml(note)}` : ""}`);
   }
@@ -58572,8 +59297,9 @@ router11.put("/admin/schools/:schoolId/lessons-any-time", requireAuthenticatedRo
 router11.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_req, res) => {
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, disabledAt: schoolsTable.disabledAt, createdAt: schoolsTable.createdAt }).from(schoolsTable);
   const ids = schools.map((school2) => school2.id);
-  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
+  const members = ids.length ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, id: usersTable.id, login: usersTable.login, name: usersTable.username, phone: usersTable.phone, status: usersTable.status }).from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids)) : [];
   const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const lessons = ids.length ? await db.select({ schoolId: timetableSlotsTable.schoolId, count: count() }).from(timetableSlotsTable).where(inArray(timetableSlotsTable.schoolId, ids)).groupBy(timetableSlotsTable.schoolId) : [];
   const rows = schools.map((school2) => {
     const own = members.filter((row) => row.schoolId === school2.id && (row.status ?? "active") === "active");
     const director = own.find((row) => row.role === "school_director") ?? null;
@@ -58586,11 +59312,13 @@ router11.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async 
       lessonsAnyTime: school2.lessonsAnyTime,
       disabledAt: school2.disabledAt ? school2.disabledAt.toISOString() : null,
       createdAt: school2.createdAt ? school2.createdAt.toISOString() : null,
-      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      director: director ? { id: director.id, name: director.name, login: director.login, phone: director.phone ?? null } : null,
       deputies: own.filter((row) => row.role === "school_admin").length,
       teachers: own.filter((row) => row.role === "teacher").length,
       students: own.filter((row) => row.role === "student").length,
-      classes: classes.filter((row) => row.schoolId === school2.id).length
+      classes: classes.filter((row) => row.schoolId === school2.id).length,
+      /** Lessons a week in the timetable: without them no lesson opens. */
+      lessons: Number(lessons.find((row) => row.schoolId === school2.id)?.count ?? 0)
     };
   }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   res.setHeader("Cache-Control", "private, no-store");
@@ -59206,6 +59934,78 @@ var homeroom_default = router13;
 init_drizzle_orm();
 var import_express14 = __toESM(require_express2(), 1);
 init_src();
+
+// src/lib/report-card.ts
+var round1 = (value) => Math.round(value * 10) / 10;
+var toFive = (total) => total >= 86 ? 5 : total >= 66 ? 4 : total >= 30 ? 3 : 2;
+var plannedBsb = (lessonsPerWeek) => lessonsPerWeek >= 5 ? 3 : lessonsPerWeek >= 3 ? 2 : 1;
+var retakeCap = (max2) => Math.floor(max2 * 65 / 100);
+var MIN_FORMATIVE = 4;
+var schoolYearOf = (date2) => Number(date2.slice(0, 4)) - (Number(date2.slice(5, 7)) >= 8 ? 0 : 1);
+function quartersOf(year, own) {
+  if (own?.length === 4 && schoolYearOf(own[0].start) === year) return own;
+  return [
+    { start: `${year}-09-02`, end: `${year}-10-31` },
+    { start: `${year}-11-09`, end: `${year}-12-27` },
+    { start: `${year + 1}-01-12`, end: `${year + 1}-03-20` },
+    { start: `${year + 1}-03-30`, end: `${year + 1}-05-25` }
+  ];
+}
+function quarterAt(quarters, date2) {
+  let found = 1;
+  quarters.forEach((quarter, index2) => {
+    if (date2 >= quarter.start) found = index2 + 1;
+  });
+  return found;
+}
+function quarterSpan(quarters, quarter, year) {
+  const next = quarters[quarter];
+  const before = next ? new Date(Date.parse(`${next.start}T12:00:00Z`) - 864e5).toISOString().slice(0, 10) : `${year + 1}-07-31`;
+  return { from: quarter === 1 ? `${year}-08-01` : quarters[quarter - 1].start, to: before };
+}
+function quarterResult(marks, works) {
+  const exact = marks.length ? marks.reduce((sum, mark) => sum + mark, 0) / marks.length : null;
+  const bsbWorks = works.filter((work) => work.kind === "bsb");
+  const done = bsbWorks.filter((work) => work.points !== null);
+  const bsbExact = done.length ? done.reduce((sum, work) => sum + work.points, 0) / done.reduce((sum, work) => sum + work.max, 0) * 50 : null;
+  const last = works.find((work) => work.kind === "chsb");
+  const chsbExact = last && last.points !== null ? last.points / last.max * 40 : null;
+  const complete = bsbWorks.length > 0 && done.length === bsbWorks.length && chsbExact !== null;
+  const earned = (exact ?? 0) + (bsbExact ?? 0) + (chsbExact ?? 0);
+  const possible = (exact === null ? 0 : 10) + (bsbExact === null ? 0 : 50) + (chsbExact === null ? 0 : 40);
+  const total = complete ? Math.round(round1(earned)) : null;
+  return {
+    formative: exact === null ? null : round1(exact),
+    marks: marks.length,
+    bsb: bsbExact === null ? null : round1(bsbExact),
+    chsb: chsbExact === null ? null : round1(chsbExact),
+    total,
+    five: total === null ? null : toFive(total),
+    sofar: total === null && possible ? Math.round(earned / possible * 100) : null
+  };
+}
+function yearResult(totals) {
+  const known = totals.filter((total2) => total2 !== null);
+  if (!known.length) return null;
+  const total = Math.round(known.reduce((sum, value) => sum + value, 0) / known.length);
+  return { total, five: toFive(total), quarters: known.length };
+}
+function forecast(marks, works) {
+  const chsb = works.find((work) => work.kind === "chsb");
+  const others = works.filter((work) => work.kind === "bsb" && work.points !== null);
+  if (!others.length || !marks.length || chsb && chsb.points !== null) return null;
+  const max2 = chsb?.max ?? 40;
+  const least = (goal) => {
+    for (let points = 0; points <= max2; points += 1) {
+      const result = quarterResult(marks, [...others, { kind: "chsb", max: max2, points }]);
+      if (result.five !== null && result.five >= goal) return points;
+    }
+    return null;
+  };
+  return { max: max2, need: [5, 4, 3].map((five) => ({ five, points: least(five) })) };
+}
+
+// src/routes/demo.ts
 var router14 = (0, import_express14.Router)();
 var OWNER_ROLES2 = ["education_admin", "ministry_admin", "platform_superadmin"];
 var viewerOf9 = (res) => res.locals.authenticatedUser;
@@ -59248,10 +60048,10 @@ router14.post("/admin/demo-school", requireAuthenticatedRole(...OWNER_ROLES2), a
   }
   const pupils = created.filter((person) => person.role === "student");
   const statuses = ["present", "present", "present", "present", "late", "present", "absent", "present", "present", "excused"];
-  for (let day2 = 1; day2 <= 5; day2 += 1) {
+  for (let day3 = 1; day3 <= 5; day3 += 1) {
     for (let index2 = 0; index2 < pupils.length; index2 += 1) {
       const pupil = pupils[index2];
-      await db.insert(attendanceTable).values({ classId: pupil.className === "7-\u0410" ? classA : classB, studentId: pupil.userId, markedBy: physicsTeacher, attendanceDate: isoDay3(day2), subject: "\u0424\u0438\u0437\u0438\u043A\u0430", status: statuses[(index2 + day2) % statuses.length] }).onConflictDoNothing();
+      await db.insert(attendanceTable).values({ classId: pupil.className === "7-\u0410" ? classA : classB, studentId: pupil.userId, markedBy: physicsTeacher, attendanceDate: isoDay3(day3), subject: "\u0424\u0438\u0437\u0438\u043A\u0430", status: statuses[(index2 + day3) % statuses.length] }).onConflictDoNothing();
     }
   }
   const marks = [5, 4, 5, 3, 4, 5, 4, 5, 4, 5];
@@ -59294,13 +60094,25 @@ router14.post("/admin/demo-school", requireAuthenticatedRole(...OWNER_ROLES2), a
       }
     }
   }
-  for (let day2 = 0; day2 < 4; day2 += 1) {
+  for (let day3 = 0; day3 < 4; day3 += 1) {
     for (let index2 = 0; index2 < pupils.length; index2 += 2) {
       const pupil = pupils[index2];
-      await db.insert(trainerResultsTable).values({ userId: pupil.userId, classId: pupil.className === "7-\u0410" ? classA : classB, day: isoDay3(day2), score: (index2 + day2) % 6, total: 5 }).onConflictDoNothing();
+      await db.insert(trainerResultsTable).values({ userId: pupil.userId, classId: pupil.className === "7-\u0410" ? classA : classB, day: isoDay3(day3), score: (index2 + day3) % 6, total: 5 }).onConflictDoNothing();
     }
   }
   await fillDemoTimetable(schoolId);
+  const day2 = isoDay3(0);
+  const year = schoolYearOf(day2);
+  const quarters = quartersOf(year);
+  const now = quarterAt(quarters, day2);
+  for (const classId of [classA, classB]) {
+    const classPupils = pupils.filter((pupil) => (pupil.className === "7-\u0410" ? classA : classB) === classId);
+    const subjects = (await db.selectDistinct({ subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(eq(timetableSlotsTable.classId, classId))).map((row) => row.subject);
+    const works = subjects.flatMap((subject) => Array.from({ length: now }, (_, index2) => index2 + 1).flatMap((quarter) => ["bsb", "chsb"].filter((kind) => kind === "bsb" || quarter < now).map((kind) => ({ classId, subject, year, quarter, kind, number: 1, title: "", maxPoints: kind === "bsb" ? 50 : 40, createdBy: physicsTeacher }))));
+    if (!works.length) continue;
+    const saved = await db.insert(summativeWorksTable).values(works).returning({ id: summativeWorksTable.id, max: summativeWorksTable.maxPoints });
+    await db.insert(summativePointsTable).values(saved.flatMap((work, at) => classPupils.map((pupil, index2) => ({ workId: work.id, studentId: pupil.userId, points: Math.round(work.max * (62 + (index2 * 7 + at * 5) % 37) / 100), markedBy: physicsTeacher }))));
+  }
   await writeAudit(schoolId, viewer.id, "demo-create", null, { people: created.length });
   res.status(201).json({ school: school2, created: created.map(({ userId: _id, ...rest }) => rest) });
 });
@@ -59351,7 +60163,7 @@ var ATTENDANCE_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemist
 var kindOf = (value) => value === "behavior" ? "behavior" : value === "homework" ? "homework" : "class";
 var keyOf = (subject, kind) => kind === "class" ? subject : `${kind}:${subject}`;
 var limiter = createRateLimiter(600, 10 * 60 * 1e3, "Too many changes. Try again later.", "journal-marks");
-async function access(viewer, classId) {
+async function classAccess2(viewer, classId) {
   const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   if (!klass) return null;
   if (isGlobalAdminRole(viewer.role)) return { schoolId: klass.schoolId, manager: true };
@@ -59386,7 +60198,7 @@ router15.get("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), asy
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -59425,7 +60237,7 @@ router15.get("/classes/:classId/overview", requireAuthenticatedRole(...STAFF2), 
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -59467,7 +60279,7 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
     return;
   }
   const viewer = viewerOf10(res);
-  const allowed = await access(viewer, classId);
+  const allowed = await classAccess2(viewer, classId);
   if (!allowed) {
     res.status(403).json({ error: "Not your class." });
     return;
@@ -59480,8 +60292,8 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
   const absent = kind === "class" && body.absent === true;
   const mark = body.mark === null || body.mark === void 0 ? null : Number(body.mark);
   const comment = typeof body.comment === "string" ? body.comment.replace(/\s+/g, " ").trim().slice(0, 200) || null : null;
-  const realDate = DATE_RE2.test(date2) && !Number.isNaN(Date.parse(`${date2}T12:00:00Z`)) && (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).toISOString().slice(0, 10) === date2;
-  if (!SUBJECT_RE2.test(subject) || !realDate || !isValidUuid(studentId)) {
+  const realDate2 = DATE_RE2.test(date2) && !Number.isNaN(Date.parse(`${date2}T12:00:00Z`)) && (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).toISOString().slice(0, 10) === date2;
+  if (!SUBJECT_RE2.test(subject) || !realDate2 || !isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid mark." });
     return;
   }
@@ -59512,7 +60324,6 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
     await db.insert(journalMarksTable).values({ classId, studentId, subject: key, date: date2, mark: absent ? null : mark, absent, comment, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [journalMarksTable.classId, journalMarksTable.studentId, journalMarksTable.subject, journalMarksTable.date], set: { mark: absent ? null : mark, absent, comment, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
   }
   if ((mark !== null || absent) && changed) {
-    const SUBJECT_NAME2 = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
     const day2 = date2.split("-").reverse().join(".");
     await notifyFamily(studentId, (lang, name) => absent ? `\u26A0\uFE0F <b>${tl(lang, "Jurnalda \xABnb\xBB (kelmadi)", "\u0412 \u0436\u0443\u0440\u043D\u0430\u043B\u0435 \xAB\u043D\u0431\xBB (\u043D\u0435 \u0431\u044B\u043B \u043D\u0430 \u0443\u0440\u043E\u043A\u0435)", "Absent (\xABab\xBB) in the journal")}</b>
 \u{1F464} ${name}
@@ -59520,7 +60331,13 @@ router15.put("/classes/:classId/marks", requireAuthenticatedRole(...STAFF2), lim
 \u{1F464} ${name}
 \u{1F4D6} ${subjectText(lang, subject)} \xB7 ${day2}${comment ? `
 \u{1F4AC} ${escapeHtml(comment)}` : ""}`, true);
-    await pushNotice(await withParents([studentId]), "grades", absent ? `\xAB\u043D\u0431\xBB \u0432 \u0436\u0443\u0440\u043D\u0430\u043B\u0435: ${SUBJECT_NAME2[subject] ?? subject}` : `${kind === "behavior" ? "\u041F\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435" : kind === "homework" ? "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0434\u043E\u043C\u0430\u0448\u043A\u0443" : "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0443\u0440\u043E\u043A"}: ${mark}/10`, `${SUBJECT_NAME2[subject] ?? subject}, ${day2}`, "/grades");
+    await pushNotice(
+      await withParents([studentId]),
+      "grades",
+      (lang) => absent ? `${tl(lang, "Jurnalda \xABnb\xBB", "\xAB\u043D\u0431\xBB \u0432 \u0436\u0443\u0440\u043D\u0430\u043B\u0435", "Absent in the journal")}: ${subjectPlain(lang, subject)}` : `${kind === "behavior" ? tl(lang, "Xulq", "\u041F\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435", "Behaviour") : kind === "homework" ? tl(lang, "Uy vazifasi bahosi", "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0434\u043E\u043C\u0430\u0448\u043A\u0443", "Homework mark") : tl(lang, "Darsdagi baho", "\u041E\u0446\u0435\u043D\u043A\u0430 \u0437\u0430 \u0443\u0440\u043E\u043A", "Lesson mark")}: ${mark}/10`,
+      (lang) => `${subjectPlain(lang, subject)}, ${day2}`,
+      "/grades"
+    );
   }
   res.json({ ok: true });
 });
@@ -59533,32 +60350,627 @@ router15.get("/me/marks", requireAuthenticatedRole("student"), async (_req, res)
 });
 var journal_default = router15;
 
-// src/routes/ai-tools.ts
+// src/routes/report-cards.ts
 init_drizzle_orm();
 var import_express16 = __toESM(require_express2(), 1);
 init_src();
-init_ai_content();
-
-// src/lib/school-topics.ts
-init_drizzle_orm();
-init_src();
-var isSchoolTopicKey = (key) => /^sb[0-9a-f]{10}-\d{1,3}$/.test(key);
-async function schoolTopicOf(key, schoolId) {
-  if (!isSchoolTopicKey(key)) return null;
-  const rows = await db.select({ bookId: schoolBookPlansTable.bookId, schoolId: schoolBookPlansTable.schoolId, topics: schoolBookPlansTable.topics, subject: schoolBooksTable.subject, grade: schoolBooksTable.grade }).from(schoolBookPlansTable).innerJoin(schoolBooksTable, eq(schoolBooksTable.id, schoolBookPlansTable.bookId)).where(and(sql`${schoolBookPlansTable.topics} @> ${JSON.stringify([{ key }])}::jsonb`, schoolId ? eq(schoolBookPlansTable.schoolId, schoolId) : void 0)).limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  const topic = row.topics.find((item) => item.key === key);
-  if (!topic) return null;
-  return {
-    book: { id: `school-${row.bookId}`, subject: row.subject, grade: row.grade ?? 0, schoolId: row.schoolId },
-    topic: { key: topic.key, code: topic.code, title: topic.title, essence: topic.essence }
-  };
-}
-
-// src/routes/ai-tools.ts
+init_inbox();
+init_notify();
 var router16 = (0, import_express16.Router)();
 var viewerOf11 = (res) => res.locals.authenticatedUser;
+var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var MANAGERS3 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
+var STAFF3 = ["teacher", ...MANAGERS3];
+var DATE_RE3 = /^\d{4}-\d{2}-\d{2}$/;
+var DAY = 864e5;
+var limiter2 = createRateLimiter(300, 10 * 60 * 1e3, "Too many changes. Try again later.", "report-cards");
+var noticeLimiter = createRateLimiter(30, 60 * 60 * 1e3, "Too many requests. Try again later.", "absence-notices");
+var noStore = (res) => res.setHeader("Cache-Control", "private, no-store");
+var quarterOf = (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1 && number <= 4 ? number : null;
+};
+var workName = (lang, kind, number) => kind === "chsb" ? tl(lang, "ChSB", "\u0427\u0421\u0411", "Quarter test") : `${tl(lang, "BSB", "\u0411\u0421\u0411", "Chapter test")} ${number}`;
+var sameSubject2 = (value) => subjectPlain("ru", value).trim().toLowerCase();
+function groupBy(rows, keyOf2) {
+  const map = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    const key = keyOf2(row);
+    const list2 = map.get(key);
+    if (list2) list2.push(row);
+    else map.set(key, [row]);
+  }
+  return map;
+}
+async function calendarOf(schoolId, today2) {
+  const [row] = await db.select({ quarters: schoolCalendarTable.quarters }).from(schoolCalendarTable).where(eq(schoolCalendarTable.schoolId, schoolId)).limit(1);
+  const year = schoolYearOf(today2);
+  const quarters = quartersOf(year, row?.quarters);
+  return { year, quarters, current: quarterAt(quarters, today2) };
+}
+async function schoolRole3(viewer, schoolId) {
+  const [row] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.userId, viewer.id))).limit(1);
+  return row?.role ?? null;
+}
+async function managesSchool(viewer, schoolId) {
+  if (isGlobalAdminRole(viewer.role)) return true;
+  const role = await schoolRole3(viewer, schoolId);
+  return role === "school_director" || role === "school_admin";
+}
+async function classForCards(viewer, classId) {
+  if (!isValidUuid(classId)) return null;
+  const [klass] = await db.select({ id: classesTable.id, schoolId: classesTable.schoolId, homeroom: classesTable.homeroomTeacherId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
+  if (!klass) return null;
+  return klass.homeroom === viewer.id || await managesSchool(viewer, klass.schoolId) ? klass : null;
+}
+var isMyChild = async (parentId, studentId) => (await db.select({ id: parentLinksTable.id }).from(parentLinksTable).where(and(eq(parentLinksTable.parentId, parentId), eq(parentLinksTable.studentId, studentId))).limit(1)).length > 0;
+async function loadCards(schoolId, classIds, onlyStudent) {
+  const today2 = tashkentNow().date;
+  const { year, quarters, current } = await calendarOf(schoolId, today2);
+  const spans = quarters.map((_, index2) => quarterSpan(quarters, index2 + 1, year));
+  const [from, to] = [spans[0].from, spans[3].to];
+  const quarterFor = (date2) => spans.findIndex((span) => date2 >= span.from && date2 <= span.to) + 1;
+  const [classes, members, slots] = await Promise.all([
+    db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade, homeroomTeacherId: classesTable.homeroomTeacherId }).from(classesTable).where(inArray(classesTable.id, classIds)).orderBy(asc(classesTable.grade), asc(classesTable.name)),
+    db.select({ classId: classMembersTable.classId, id: usersTable.id, name: usersTable.username, status: usersTable.status }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).where(and(inArray(classMembersTable.classId, classIds), eq(classMembersTable.role, "student"), ...onlyStudent ? [eq(usersTable.id, onlyStudent)] : [])).orderBy(asc(usersTable.username)),
+    db.select({ classId: timetableSlotsTable.classId, subject: timetableSlotsTable.subject, weekday: timetableSlotsTable.weekday, teacherId: timetableSlotsTable.teacherId }).from(timetableSlotsTable).where(inArray(timetableSlotsTable.classId, classIds))
+  ]);
+  const students = members.filter((row) => row.status === "active");
+  const ids = [...new Set(students.map((row) => row.id))];
+  const teacherIds = [...new Set([...slots.map((slot) => slot.teacherId), ...classes.map((item) => item.homeroomTeacherId)].filter((id) => Boolean(id)))];
+  const workColumns = { id: summativeWorksTable.id, classId: summativeWorksTable.classId, subject: summativeWorksTable.subject, quarter: summativeWorksTable.quarter, kind: summativeWorksTable.kind, number: summativeWorksTable.number, title: summativeWorksTable.title, max: summativeWorksTable.maxPoints };
+  const [teachers, journal, homework2, absences, ownWorks, points] = await Promise.all([
+    teacherIds.length ? db.select({ id: usersTable.id, name: usersTable.username }).from(usersTable).where(inArray(usersTable.id, teacherIds)) : [],
+    // A pupil who changed class inside the school keeps the marks of the old class.
+    ids.length ? db.select({ studentId: journalMarksTable.studentId, subject: journalMarksTable.subject, date: journalMarksTable.date, mark: journalMarksTable.mark }).from(journalMarksTable).innerJoin(classesTable, eq(classesTable.id, journalMarksTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(journalMarksTable.studentId, ids), gte(journalMarksTable.date, from), lte(journalMarksTable.date, to), isNotNull(journalMarksTable.mark))) : [],
+    ids.length ? db.select({ studentId: assignmentSubmissionsTable.studentId, score: assignmentSubmissionsTable.score, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentSubmissionsTable).innerJoin(assignmentsTable, eq(assignmentsTable.id, assignmentSubmissionsTable.assignmentId)).innerJoin(classesTable, eq(classesTable.id, assignmentsTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(assignmentSubmissionsTable.studentId, ids), isNotNull(assignmentSubmissionsTable.score), gte(assignmentsTable.createdAt, /* @__PURE__ */ new Date(`${from}T00:00:00+05:00`)))) : [],
+    ids.length ? db.select({ studentId: attendanceTable.studentId, date: attendanceTable.attendanceDate, subject: attendanceTable.subject, status: attendanceTable.status }).from(attendanceTable).where(and(inArray(attendanceTable.studentId, ids), inArray(attendanceTable.status, ["absent", "excused"]), gte(attendanceTable.attendanceDate, from), lte(attendanceTable.attendanceDate, today2))) : [],
+    db.select(workColumns).from(summativeWorksTable).where(and(inArray(summativeWorksTable.classId, classIds), eq(summativeWorksTable.year, year))),
+    ids.length ? db.select({ ...workColumns, studentId: summativePointsTable.studentId, points: summativePointsTable.points, absent: summativePointsTable.absent, retake: summativePointsTable.retake }).from(summativePointsTable).innerJoin(summativeWorksTable, eq(summativeWorksTable.id, summativePointsTable.workId)).innerJoin(classesTable, eq(classesTable.id, summativeWorksTable.classId)).where(and(eq(classesTable.schoolId, schoolId), inArray(summativePointsTable.studentId, ids), eq(summativeWorksTable.year, year))) : []
+  ]);
+  const teacherName = new Map(teachers.map((row) => [row.id, row.name]));
+  const marks = /* @__PURE__ */ new Map();
+  const names = /* @__PURE__ */ new Map();
+  const addMark = (studentId, subject, date2, mark) => {
+    const quarter = quarterFor(date2);
+    if (!quarter) return;
+    const key = `${studentId}|${sameSubject2(subject)}|${quarter}`;
+    const list2 = marks.get(key);
+    if (list2) list2.push(mark);
+    else marks.set(key, [mark]);
+    let own = names.get(studentId);
+    if (!own) {
+      own = /* @__PURE__ */ new Map();
+      names.set(studentId, own);
+    }
+    if (!own.has(sameSubject2(subject))) own.set(sameSubject2(subject), subject);
+  };
+  for (const row of journal) if (!row.subject.startsWith("behavior:")) addMark(row.studentId, row.subject.replace(/^homework:/, ""), row.date, row.mark);
+  for (const row of homework2) addMark(row.studentId, row.subject, tashkentNow(row.dueAt ?? row.createdAt).date, gradeOf(row.score));
+  const pointsOf = groupBy(points, (row) => `${row.studentId}|${sameSubject2(row.subject)}|${row.quarter}`);
+  const worksOf = groupBy(ownWorks, (row) => `${row.classId}|${sameSubject2(row.subject)}|${row.quarter}`);
+  const worksOfClass = groupBy(ownWorks, (row) => row.classId);
+  const absencesOf = groupBy(absences, (row) => `${row.studentId}|${quarterFor(String(row.date).slice(0, 10))}`);
+  const classById = new Map(classes.map((row) => [row.id, row]));
+  const plan = new Map(classes.map((klass) => {
+    const subjects = /* @__PURE__ */ new Map();
+    const day2 = /* @__PURE__ */ new Map();
+    for (const slot of slots) if (slot.classId === klass.id) {
+      const key = sameSubject2(slot.subject);
+      const item = subjects.get(key) ?? { subject: slot.subject, hours: 0, teachers: /* @__PURE__ */ new Set() };
+      item.hours += 1;
+      if (slot.teacherId) item.teachers.add(slot.teacherId);
+      subjects.set(key, item);
+      day2.set(slot.weekday, (day2.get(slot.weekday) ?? 0) + 1);
+    }
+    return [klass.id, { subjects, day: day2 }];
+  }));
+  const cards = students.map((student) => {
+    const klass = classById.get(student.classId);
+    const { subjects, day: day2 } = plan.get(klass.id);
+    const all = new Map([...subjects].map(([key, item]) => [key, item.subject]));
+    for (const work of worksOfClass.get(klass.id) ?? []) if (!all.has(sameSubject2(work.subject))) all.set(sameSubject2(work.subject), work.subject);
+    for (const [key, subject] of names.get(student.id) ?? []) if (!all.has(key)) all.set(key, subject);
+    const rows = [...all].map(([key, subject]) => {
+      const perQuarter = [1, 2, 3, 4].map((quarter) => {
+        const own = worksOf.get(`${klass.id}|${key}|${quarter}`) ?? [];
+        const got = pointsOf.get(`${student.id}|${key}|${quarter}`) ?? [];
+        const here = got.filter((row) => row.classId === klass.id);
+        const works = (here.length || !got.length ? own : got).map((work) => {
+          const result = got.find((row) => row.id === work.id);
+          return { id: work.id, kind: work.kind, number: work.number, title: work.title, max: work.max, points: result?.points ?? null, absent: result?.absent ?? false, retake: result?.retake ?? "" };
+        }).sort((a, b) => a.kind.localeCompare(b.kind) || a.number - b.number);
+        const list2 = marks.get(`${student.id}|${key}|${quarter}`) ?? [];
+        const plain = works;
+        return { quarter, ...quarterResult(list2, plain), works, need: quarter === current ? forecast(list2, plain) : null };
+      });
+      const info = subjects.get(key);
+      return { subject, hours: info?.hours ?? 0, teacher: [...info?.teachers ?? []].map((id) => teacherName.get(id) ?? "").filter(Boolean).join(", "), quarters: perQuarter, year: yearResult(perQuarter.map((item) => item.total)) };
+    });
+    const missed = [1, 2, 3, 4].map((quarter) => {
+      const own = absencesOf.get(`${student.id}|${quarter}`) ?? [];
+      let absent = 0;
+      let excused = 0;
+      for (const date2 of new Set(own.map((row) => String(row.date).slice(0, 10)))) {
+        const rowsOfDay = own.filter((row) => String(row.date).slice(0, 10) === date2);
+        const lessons = rowsOfDay.filter((row) => row.subject);
+        if (lessons.length) for (const row of lessons) {
+          if (row.status === "excused") excused += 1;
+          else absent += 1;
+        }
+        else {
+          const count2 = day2.get((/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay() || 7) ?? 1;
+          if (rowsOfDay[0].status === "excused") excused += count2;
+          else absent += count2;
+        }
+      }
+      return { quarter, absent, excused };
+    });
+    return { student: { id: student.id, name: student.name }, classId: klass.id, className: klass.name, scale: klass.grade >= 5 ? 100 : 10, homeroom: klass.homeroomTeacherId ? teacherName.get(klass.homeroomTeacherId) ?? "" : "", subjects: rows, missed };
+  });
+  return { year, quarters, current, classes, plan, works: ownWorks, teacherName, cards };
+}
+async function cardAnswer(schoolId, loaded, cards) {
+  const [school2] = await db.select({ name: schoolsTable.name }).from(schoolsTable).where(eq(schoolsTable.id, schoolId)).limit(1);
+  return { school: school2?.name ?? "", year: loaded.year, quarters: loaded.quarters, current: loaded.current, cards };
+}
+async function pupilCard(studentId) {
+  const [klass] = await db.select({ id: classesTable.id, schoolId: classesTable.schoolId }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student"))).orderBy(desc(classesTable.grade)).limit(1);
+  if (!klass) return { school: "", year: schoolYearOf(tashkentNow().date), quarters: [], current: 1, cards: [] };
+  const loaded = await loadCards(klass.schoolId, [klass.id], studentId);
+  return cardAnswer(klass.schoolId, loaded, loaded.cards);
+}
+router16.get("/me/report-card", requireAuthenticatedRole("student"), async (_req, res) => {
+  noStore(res);
+  res.json(await pupilCard(viewerOf11(res).id));
+});
+router16.get("/me/children/:studentId/report-card", requireAuthenticatedRole("parent"), async (req, res) => {
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  noStore(res);
+  res.json(await pupilCard(studentId));
+});
+router16.get("/classes/:classId/report-cards", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+  const klass = await classForCards(viewerOf11(res), String(req.params.classId));
+  if (!klass) {
+    res.status(403).json({ error: "Only the class teacher and the management see the report cards." });
+    return;
+  }
+  const loaded = await loadCards(klass.schoolId, [klass.id]);
+  noStore(res);
+  res.json(await cardAnswer(klass.schoolId, loaded, loaded.cards));
+});
+router16.get("/classes/:classId/summative", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+  const classId = String(req.params.classId);
+  if (!isValidUuid(classId)) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  const viewer = viewerOf11(res);
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) {
+    res.status(403).json({ error: "Not your class." });
+    return;
+  }
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  const wanted = String(req.query.subject ?? "");
+  const subject = subjects.includes(wanted) ? wanted : subjects[0] ?? "";
+  const loaded = await loadCards(allowed.schoolId, [classId]);
+  const quarter = quarterOf(req.query.quarter) ?? loaded.current;
+  const key = sameSubject2(subject);
+  const works = subject ? loaded.works.filter((work) => work.quarter === quarter && sameSubject2(work.subject) === key).sort((a, b) => a.kind.localeCompare(b.kind) || a.number - b.number) : [];
+  const hours = loaded.plan.get(classId)?.subjects.get(key)?.hours ?? 0;
+  noStore(res);
+  res.json({
+    subject,
+    subjects,
+    quarter,
+    current: loaded.current,
+    quarters: loaded.quarters,
+    year: loaded.year,
+    grade: loaded.classes[0]?.grade ?? 0,
+    planned: plannedBsb(hours),
+    hours,
+    works: works.map(({ classId: _class, subject: _subject, quarter: _quarter, ...work }) => work),
+    students: loaded.cards.map((card) => {
+      const row = card.subjects.find((item) => sameSubject2(item.subject) === key)?.quarters[quarter - 1];
+      return {
+        ...card.student,
+        formative: row?.formative ?? null,
+        marks: row?.marks ?? 0,
+        bsb: row?.bsb ?? null,
+        chsb: row?.chsb ?? null,
+        total: row?.total ?? null,
+        five: row?.five ?? null,
+        sofar: row?.sofar ?? null,
+        points: (row?.works ?? []).filter((work) => works.some((item) => item.id === work.id)).map(({ id, points, absent, retake }) => ({ workId: id, points, absent, retake }))
+      };
+    })
+  });
+});
+router16.put("/classes/:classId/summative/works", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const classId = String(req.params.classId);
+  if (!isValidUuid(classId)) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  const viewer = viewerOf11(res);
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) {
+    res.status(403).json({ error: "Not your class." });
+    return;
+  }
+  const body = isRecord14(req.body) ? req.body : {};
+  const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+  const quarter = quarterOf(body.quarter);
+  const kind = body.kind === "bsb" || body.kind === "chsb" ? body.kind : null;
+  const number = kind === "chsb" ? 1 : Number(body.number);
+  const max2 = Number(body.max);
+  if (!quarter || !kind || !Number.isInteger(number) || number < 1 || number > 3) {
+    res.status(400).json({ error: "Invalid work." });
+    return;
+  }
+  if (!Number.isInteger(max2) || max2 < 5 || max2 > 100) {
+    res.status(400).json({ error: "The most points are from 5 to 100." });
+    return;
+  }
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  if (!subjects.includes(subject)) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const [klass] = await db.select({ grade: classesTable.grade }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
+  if ((klass?.grade ?? 0) < 5) {
+    res.status(400).json({ error: "The 100-point system is for grades 5\u201311." });
+    return;
+  }
+  const today2 = tashkentNow().date;
+  const { year, quarters } = await calendarOf(allowed.schoolId, today2);
+  if (quarters[quarter - 1].start > today2) {
+    res.status(400).json({ error: "This quarter has not started yet." });
+    return;
+  }
+  const where = and(eq(summativeWorksTable.classId, classId), eq(summativeWorksTable.subject, subject), eq(summativeWorksTable.year, year), eq(summativeWorksTable.quarter, quarter), eq(summativeWorksTable.kind, kind), eq(summativeWorksTable.number, number));
+  const [existing] = await db.select({ id: summativeWorksTable.id }).from(summativeWorksTable).where(where).limit(1);
+  if (existing) {
+    const [top] = await db.select({ points: summativePointsTable.points }).from(summativePointsTable).where(and(eq(summativePointsTable.workId, existing.id), isNotNull(summativePointsTable.points))).orderBy(desc(summativePointsTable.points)).limit(1);
+    if ((top?.points ?? 0) > max2) {
+      res.status(400).json({ error: "A pupil already has more points than this." });
+      return;
+    }
+  }
+  const title = cleanText(body.title, 120) ?? "";
+  const [work] = await db.insert(summativeWorksTable).values({ classId, subject, year, quarter, kind, number, title, maxPoints: max2, createdBy: viewer.id }).onConflictDoUpdate({ target: [summativeWorksTable.classId, summativeWorksTable.subject, summativeWorksTable.year, summativeWorksTable.quarter, summativeWorksTable.kind, summativeWorksTable.number], set: { title, maxPoints: max2, updatedAt: /* @__PURE__ */ new Date() } }).returning({ id: summativeWorksTable.id });
+  res.status(existing ? 200 : 201).json({ id: work.id });
+});
+async function workFor(viewer, classId, workId) {
+  if (!isValidUuid(classId) || !isValidUuid(workId)) return null;
+  const allowed = await classAccess2(viewer, classId);
+  if (!allowed) return null;
+  const [work] = await db.select().from(summativeWorksTable).where(and(eq(summativeWorksTable.id, workId), eq(summativeWorksTable.classId, classId))).limit(1);
+  if (!work) return null;
+  const { subjects } = await subjectsFor(viewer, classId, allowed.manager);
+  return subjects.includes(work.subject) ? { ...work, schoolId: allowed.schoolId } : null;
+}
+router16.delete("/classes/:classId/summative/works/:workId", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const work = await workFor(viewer, String(req.params.classId), String(req.params.workId));
+  if (!work) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const removed = await db.select({ id: summativePointsTable.id }).from(summativePointsTable).where(eq(summativePointsTable.workId, work.id));
+  await db.delete(summativeWorksTable).where(eq(summativeWorksTable.id, work.id));
+  await writeAudit(work.schoolId, viewer.id, "summative:delete", null, { classId: work.classId, subject: work.subject, quarter: work.quarter, kind: work.kind, number: work.number, results: removed.length });
+  res.json({ deleted: true });
+});
+router16.put("/classes/:classId/summative/works/:workId/points", requireAuthenticatedRole(...STAFF3), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const work = await workFor(viewer, String(req.params.classId), String(req.params.workId));
+  if (!work) {
+    res.status(403).json({ error: "You do not teach this subject in this class." });
+    return;
+  }
+  const raw = isRecord14(req.body) && Array.isArray(req.body.points) ? req.body.points : [];
+  if (raw.length === 0 || raw.length > 100) {
+    res.status(400).json({ error: "Invalid points." });
+    return;
+  }
+  const rows = /* @__PURE__ */ new Map();
+  for (const item of raw) {
+    if (!isRecord14(item) || !isValidUuid(item.studentId)) {
+      res.status(400).json({ error: "Invalid points." });
+      return;
+    }
+    const absent = item.absent === true;
+    const points = absent || item.points === null || item.points === void 0 ? null : Number(item.points);
+    if (points !== null && (!Number.isInteger(points) || points < 0 || points > work.maxPoints)) {
+      res.status(400).json({ error: "The points are more than the work allows." });
+      return;
+    }
+    rows.set(item.studentId, { points, absent, retake: item.retake === "valid" || item.retake === "invalid" ? item.retake : "" });
+  }
+  const ids = [...rows.keys()];
+  const [members, before] = await Promise.all([
+    db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, work.classId), eq(classMembersTable.role, "student"), inArray(classMembersTable.userId, ids))),
+    db.select({ studentId: summativePointsTable.studentId, points: summativePointsTable.points, absent: summativePointsTable.absent, retake: summativePointsTable.retake }).from(summativePointsTable).where(and(eq(summativePointsTable.workId, work.id), inArray(summativePointsTable.studentId, ids)))
+  ]);
+  if (new Set(members.map((row) => row.id)).size !== ids.length) {
+    res.status(404).json({ error: "This pupil is not in the class." });
+    return;
+  }
+  const old = new Map(before.map((row) => [row.studentId, row]));
+  for (const [studentId, row] of rows) {
+    if (!row.retake) continue;
+    const was = old.get(studentId);
+    if (row.points === null || !was || !(was.absent || was.retake || was.points !== null && was.points * 100 < work.maxPoints * 30)) {
+      res.status(400).json({ error: "A retake is for a pupil who was absent or got under 30 %." });
+      return;
+    }
+    if (row.retake === "invalid") row.points = Math.min(row.points, retakeCap(work.maxPoints));
+  }
+  await db.transaction(async (tx) => {
+    const cleared = ids.filter((id) => rows.get(id).points === null && !rows.get(id).absent);
+    if (cleared.length) await tx.delete(summativePointsTable).where(and(eq(summativePointsTable.workId, work.id), inArray(summativePointsTable.studentId, cleared)));
+    for (const studentId of ids) {
+      const row = rows.get(studentId);
+      if (row.points === null && !row.absent) continue;
+      await tx.insert(summativePointsTable).values({ workId: work.id, studentId, ...row, markedBy: viewer.id }).onConflictDoUpdate({ target: [summativePointsTable.workId, summativePointsTable.studentId], set: { ...row, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
+    }
+  });
+  const news = ids.filter((id) => {
+    const row = rows.get(id);
+    const was = old.get(id);
+    return (row.points !== null || row.absent) && (!was || was.points !== row.points || was.absent !== row.absent);
+  });
+  for (let at = 0; at < news.length; at += 8) {
+    await Promise.all(news.slice(at, at + 8).map(async (studentId) => {
+      const row = rows.get(studentId);
+      const text3 = (lang) => row.absent ? tl(lang, "topshirmagan, qayta topshirish kerak", "\u043D\u0435 \u043F\u0438\u0441\u0430\u043B(\u0430), \u043D\u0443\u0436\u043D\u0430 \u043F\u0435\u0440\u0435\u0441\u0434\u0430\u0447\u0430", "missed, a retake is needed") : tl(lang, `${work.maxPoints} dan ${row.points} ball`, `${row.points} \u0438\u0437 ${work.maxPoints} \u0431\u0430\u043B\u043B\u043E\u0432`, `${row.points} of ${work.maxPoints} points`);
+      await notifyFamily(studentId, (lang, name) => `\u{1F4DD} <b>${workName(lang, work.kind, work.number)}: ${text3(lang)}</b>
+\u{1F464} ${name}
+\u{1F4D6} ${subjectText(lang, work.subject)}${work.title ? ` \xB7 ${escapeHtml(work.title)}` : ""}`, true);
+      await pushNotice(await withParents([studentId]), "grades", (lang) => `${workName(lang, work.kind, work.number)}: ${text3(lang)}`, (lang) => `${subjectPlain(lang, work.subject)}${work.title ? ` \xB7 ${work.title}` : ""}`, "/grades");
+    }));
+  }
+  res.json({ saved: ids.length });
+});
+router16.get("/schools/:schoolId/quarter-control", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) {
+    res.status(400).json({ error: "Invalid school." });
+    return;
+  }
+  if (!await managesSchool(viewerOf11(res), schoolId)) {
+    res.status(403).json({ error: "You cannot manage this school." });
+    return;
+  }
+  const classIds = (await db.select({ id: classesTable.id }).from(classesTable).where(and(eq(classesTable.schoolId, schoolId), gte(classesTable.grade, 5)))).map((row) => row.id);
+  noStore(res);
+  if (!classIds.length) {
+    const calendar = await calendarOf(schoolId, tashkentNow().date);
+    res.json({ quarter: calendar.current, current: calendar.current, quarters: calendar.quarters, rows: [] });
+    return;
+  }
+  const loaded = await loadCards(schoolId, classIds);
+  const quarter = quarterOf(req.query.quarter) ?? loaded.current;
+  const rows = loaded.classes.flatMap((klass) => {
+    const pupils = loaded.cards.filter((card) => card.classId === klass.id);
+    if (!pupils.length) return [];
+    return [...loaded.plan.get(klass.id).subjects].map(([key, info]) => {
+      const works = loaded.works.filter((work) => work.classId === klass.id && work.quarter === quarter && sameSubject2(work.subject) === key);
+      const results = pupils.map((card) => card.subjects.find((item) => sameSubject2(item.subject) === key).quarters[quarter - 1]);
+      const totals = results.map((row) => row.total).filter((total) => total !== null);
+      const planned = plannedBsb(info.hours);
+      const bsb = works.filter((work) => work.kind === "bsb").length;
+      const chsb = works.some((work) => work.kind === "chsb");
+      const missing = results.reduce((sum, row) => sum + row.works.filter((work) => work.points === null).length, 0);
+      const fewMarks = results.filter((row) => row.marks < MIN_FORMATIVE).length;
+      const optional = info.hours === 1 && quarter % 2 === 1 && works.length === 0;
+      return {
+        classId: klass.id,
+        className: klass.name,
+        subject: info.subject,
+        teacher: [...info.teachers].map((id) => loaded.teacherName.get(id) ?? "").filter(Boolean).join(", "),
+        planned,
+        bsb,
+        chsb,
+        missing,
+        fewMarks,
+        pupils: pupils.length,
+        closed: totals.length,
+        optional,
+        ready: optional || bsb >= planned && chsb && missing === 0,
+        average: totals.length ? Math.round(totals.reduce((sum, total) => sum + total, 0) / totals.length) : null,
+        quality: totals.length ? Math.round(totals.filter((total) => total >= 66).length / totals.length * 100) : null
+      };
+    });
+  });
+  res.json({ quarter, current: loaded.current, quarters: loaded.quarters, rows });
+});
+router16.post("/schools/:schoolId/quarter-control/remind", requireAuthenticatedRole(...MANAGERS3), limiter2, async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  const body = isRecord14(req.body) ? req.body : {};
+  const quarter = quarterOf(body.quarter);
+  const subject = typeof body.subject === "string" ? body.subject : "";
+  if (!isValidUuid(schoolId) || !isValidUuid(body.classId) || !quarter) {
+    res.status(400).json({ error: "Invalid class." });
+    return;
+  }
+  if (!await managesSchool(viewerOf11(res), schoolId)) {
+    res.status(403).json({ error: "You cannot manage this school." });
+    return;
+  }
+  const [klass] = await db.select({ name: classesTable.name }).from(classesTable).where(and(eq(classesTable.id, body.classId), eq(classesTable.schoolId, schoolId))).limit(1);
+  const slots = klass ? await db.selectDistinct({ teacherId: timetableSlotsTable.teacherId }).from(timetableSlotsTable).where(and(eq(timetableSlotsTable.classId, body.classId), eq(timetableSlotsTable.subject, subject), isNotNull(timetableSlotsTable.teacherId))) : [];
+  if (!klass || !slots.length) {
+    res.status(404).json({ error: "This lesson has no teacher yet." });
+    return;
+  }
+  await pushNotice(
+    slots.map((slot) => slot.teacherId),
+    "announcements",
+    (lang) => tl(lang, `${quarter}-chorak ballarini to\u2018ldiring`, `\u0417\u0430\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u0431\u0430\u043B\u043B\u044B \u0437\u0430 ${quarter} \u0447\u0435\u0442\u0432\u0435\u0440\u0442\u044C`, `Fill in the points of quarter ${quarter}`),
+    (lang) => `${klass.name} \xB7 ${subjectPlain(lang, subject)}`,
+    "/teacher",
+    { telegram: true }
+  );
+  res.json({ sent: slots.length });
+});
+var REASONS = ["illness", "family", "event", "other"];
+var REASON_NAME = {
+  illness: ["Kasallik", "\u0411\u043E\u043B\u0435\u0437\u043D\u044C", "Illness"],
+  family: ["Oilaviy sabab", "\u0421\u0435\u043C\u0435\u0439\u043D\u044B\u0435 \u043E\u0431\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u0441\u0442\u0432\u0430", "Family reasons"],
+  event: ["Musobaqa / olimpiada", "\u0421\u043E\u0440\u0435\u0432\u043D\u043E\u0432\u0430\u043D\u0438\u0435 / \u043E\u043B\u0438\u043C\u043F\u0438\u0430\u0434\u0430", "Competition"],
+  other: ["Boshqa sabab", "\u0414\u0440\u0443\u0433\u0430\u044F \u043F\u0440\u0438\u0447\u0438\u043D\u0430", "Other reason"]
+};
+var plusDays = (date2, days) => new Date(Date.parse(`${date2}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+var realDate = (value) => typeof value === "string" && DATE_RE3.test(value) && !Number.isNaN(Date.parse(`${value}T12:00:00Z`)) && plusDays(value, 0) === value;
+var spanText = (from, to) => from === to ? dateText(from) : `${dateText(from)} \u2013 ${dateText(to)}`;
+router16.get("/me/children/:studentId/absence-notices", requireAuthenticatedRole("parent"), async (req, res) => {
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const notices = await db.select({ id: absenceNoticesTable.id, from: absenceNoticesTable.fromDate, to: absenceNoticesTable.toDate, reason: absenceNoticesTable.reason, note: absenceNoticesTable.note, status: absenceNoticesTable.status }).from(absenceNoticesTable).where(eq(absenceNoticesTable.studentId, studentId)).orderBy(desc(absenceNoticesTable.createdAt)).limit(10);
+  noStore(res);
+  res.json({ notices });
+});
+router16.post("/me/children/:studentId/absence-notices", requireAuthenticatedRole("parent"), noticeLimiter, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const studentId = String(req.params.studentId);
+  if (!isValidUuid(studentId)) {
+    res.status(400).json({ error: "Invalid pupil." });
+    return;
+  }
+  if (!await isMyChild(viewer.id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const body = isRecord14(req.body) ? req.body : {};
+  const today2 = tashkentNow().date;
+  const [from, to] = [body.from, body.to ?? body.from];
+  if (!realDate(from) || !realDate(to) || from > to) {
+    res.status(400).json({ error: "Choose the date." });
+    return;
+  }
+  if (from < today2 || from > plusDays(today2, 60) || to > plusDays(from, 13)) {
+    res.status(400).json({ error: "From today, at most 14 days." });
+    return;
+  }
+  const reason = REASONS.find((item) => item === body.reason);
+  if (!reason) {
+    res.status(400).json({ error: "Choose the reason." });
+    return;
+  }
+  const [klass] = await db.select({ id: classesTable.id, name: classesTable.name, schoolId: classesTable.schoolId, homeroom: classesTable.homeroomTeacherId }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student"))).orderBy(desc(classesTable.grade)).limit(1);
+  if (!klass) {
+    res.status(400).json({ error: "The child is not in a class yet." });
+    return;
+  }
+  const [clash] = await db.select({ id: absenceNoticesTable.id }).from(absenceNoticesTable).where(and(eq(absenceNoticesTable.studentId, studentId), inArray(absenceNoticesTable.status, ["sent", "accepted"]), lte(absenceNoticesTable.fromDate, to), gte(absenceNoticesTable.toDate, from))).limit(1);
+  if (clash) {
+    res.status(409).json({ error: "You have already told about these days." });
+    return;
+  }
+  const note = cleanText(body.note, 200) ?? "";
+  const [saved] = await db.insert(absenceNoticesTable).values({ classId: klass.id, studentId, parentId: viewer.id, fromDate: from, toDate: to, reason, note }).returning({ id: absenceNoticesTable.id });
+  const targets = klass.homeroom ? [klass.homeroom] : (await db.select({ id: schoolMembersTable.userId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, klass.schoolId), inArray(schoolMembersTable.role, ["school_director", "school_admin"])))).map((row) => row.id);
+  const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, studentId)).limit(1);
+  await pushNotice(
+    targets,
+    "messages",
+    (lang) => tl(lang, `Darsga kelmaydi: ${pupil?.name}`, `\u041D\u0435 \u0431\u0443\u0434\u0435\u0442 \u043D\u0430 \u0443\u0440\u043E\u043A\u0430\u0445: ${pupil?.name}`, `Will be away: ${pupil?.name}`),
+    (lang) => `${klass.name} \xB7 ${spanText(from, to)} \xB7 ${tl(lang, ...REASON_NAME[reason])}`,
+    klass.homeroom ? "/teacher" : "/attendance",
+    { telegram: true }
+  );
+  res.status(201).json({ id: saved.id });
+});
+router16.delete("/me/children/:studentId/absence-notices/:noticeId", requireAuthenticatedRole("parent"), async (req, res) => {
+  const [studentId, noticeId] = [String(req.params.studentId), String(req.params.noticeId)];
+  if (!isValidUuid(studentId) || !isValidUuid(noticeId) || !await isMyChild(viewerOf11(res).id, studentId)) {
+    res.status(403).json({ error: "This is not your child." });
+    return;
+  }
+  const removed = await db.delete(absenceNoticesTable).where(and(eq(absenceNoticesTable.id, noticeId), eq(absenceNoticesTable.studentId, studentId), eq(absenceNoticesTable.status, "sent"))).returning({ id: absenceNoticesTable.id });
+  if (!removed.length) {
+    res.status(409).json({ error: "The class teacher has already answered." });
+    return;
+  }
+  res.json({ deleted: true });
+});
+router16.get("/me/absence-notices", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
+  const viewer = viewerOf11(res);
+  const managed = (await db.select({ id: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, viewer.id), inArray(schoolMembersTable.role, ["school_director", "school_admin"])))).map((row) => row.id);
+  const scope = managed.length ? inArray(classesTable.schoolId, managed) : eq(classesTable.homeroomTeacherId, viewer.id);
+  const notices = await db.select({ id: absenceNoticesTable.id, classId: classesTable.id, className: classesTable.name, pupil: usersTable.username, from: absenceNoticesTable.fromDate, to: absenceNoticesTable.toDate, reason: absenceNoticesTable.reason, note: absenceNoticesTable.note, status: absenceNoticesTable.status }).from(absenceNoticesTable).innerJoin(classesTable, eq(classesTable.id, absenceNoticesTable.classId)).innerJoin(usersTable, eq(usersTable.id, absenceNoticesTable.studentId)).where(and(scope, gte(absenceNoticesTable.toDate, plusDays(tashkentNow().date, -7)))).orderBy(asc(absenceNoticesTable.fromDate)).limit(200);
+  noStore(res);
+  res.json({ notices });
+});
+router16.post("/me/absence-notices/:noticeId", requireAuthenticatedRole("teacher", "school_director", "school_admin"), limiter2, async (req, res) => {
+  const viewer = viewerOf11(res);
+  const noticeId = String(req.params.noticeId);
+  const accept = isRecord14(req.body) ? req.body.accept : void 0;
+  if (!isValidUuid(noticeId) || typeof accept !== "boolean") {
+    res.status(400).json({ error: "Invalid notice." });
+    return;
+  }
+  const [notice] = await db.select().from(absenceNoticesTable).where(eq(absenceNoticesTable.id, noticeId)).limit(1);
+  const klass = notice ? await classForCards(viewer, notice.classId) : null;
+  if (!notice || !klass) {
+    res.status(403).json({ error: "Only the class teacher of this class can do this." });
+    return;
+  }
+  const reason = notice.reason;
+  const done = await db.transaction(async (tx) => {
+    const updated = await tx.update(absenceNoticesTable).set({ status: accept ? "accepted" : "declined", decidedBy: viewer.id, decidedAt: /* @__PURE__ */ new Date() }).where(and(eq(absenceNoticesTable.id, noticeId), eq(absenceNoticesTable.status, "sent"))).returning({ id: absenceNoticesTable.id });
+    if (!updated.length) return false;
+    if (accept) {
+      const note = REASON_NAME[reason]?.[1] ?? "";
+      for (let date2 = notice.fromDate; date2 <= notice.toDate; date2 = plusDays(date2, 1)) {
+        if ((/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay() === 0) continue;
+        await tx.update(attendanceTable).set({ status: "excused", note, updatedAt: /* @__PURE__ */ new Date() }).where(and(eq(attendanceTable.classId, notice.classId), eq(attendanceTable.studentId, notice.studentId), eq(attendanceTable.attendanceDate, date2), eq(attendanceTable.status, "absent")));
+        await tx.insert(attendanceTable).values({ classId: notice.classId, studentId: notice.studentId, markedBy: viewer.id, attendanceDate: date2, subject: "", status: "excused", note }).onConflictDoUpdate({ target: [attendanceTable.classId, attendanceTable.studentId, attendanceTable.attendanceDate, attendanceTable.subject], set: { status: "excused", note, markedBy: viewer.id, updatedAt: /* @__PURE__ */ new Date() } });
+      }
+    }
+    return true;
+  });
+  if (!done) {
+    res.status(409).json({ error: "This notice has already been answered." });
+    return;
+  }
+  if (notice.parentId) await pushNotice(
+    [notice.parentId],
+    "messages",
+    (lang) => accept ? tl(lang, "Sinf rahbari qabul qildi: sababli", "\u041A\u043B\u0430\u0441\u0441\u043D\u044B\u0439 \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C \u043F\u0440\u0438\u043D\u044F\u043B: \u043F\u0440\u043E\u043F\u0443\u0441\u043A \u0443\u0432\u0430\u0436\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0439", "Accepted: the absence is excused") : tl(lang, "Sinf rahbari qabul qilmadi", "\u041A\u043B\u0430\u0441\u0441\u043D\u044B\u0439 \u0440\u0443\u043A\u043E\u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044C \u043D\u0435 \u043F\u0440\u0438\u043D\u044F\u043B", "Not accepted"),
+    () => spanText(notice.fromDate, notice.toDate),
+    accept ? "/parent" : "/messages",
+    { telegram: true }
+  );
+  res.json({ status: accept ? "accepted" : "declined" });
+});
+var report_cards_default = router16;
+
+// src/routes/ai-tools.ts
+init_drizzle_orm();
+var import_express17 = __toESM(require_express2(), 1);
+init_src();
+init_ai_content();
+var router17 = (0, import_express17.Router)();
+var viewerOf12 = (res) => res.locals.authenticatedUser;
 var perSession5 = (req) => {
   const token = req.cookies?.["eduverse.sid"];
   return typeof token === "string" && token ? `sid:${token.slice(0, 64)}` : `ip:${req.ip ?? "unknown"}`;
@@ -59567,8 +60979,9 @@ var everyRole7 = ["student", "teacher", "parent", "school_director", "school_adm
 var explainLimiter = createRateLimiter(40, 10 * 60 * 1e3, "Too many questions. Wait a few minutes.", "ai-explain", perSession5);
 var testLimiter = createRateLimiter(12, 60 * 60 * 1e3, "Too many tests. Try again later.", "ai-practice", perSession5);
 var COURSE2 = book_topics_default;
+var subjectCode = (name) => ["math", "physics", "chemistry", "biology"].find((code) => sameSubject(code, name)) ?? name;
 var langOf = (value) => value === "uz" || value === "en" ? value : "ru";
-router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLimiter, async (req, res) => {
+router17.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLimiter, async (req, res) => {
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const word = typeof body.word === "string" ? body.word.trim().slice(0, 60) : "";
   if (word.length < 2) {
@@ -59600,24 +61013,28 @@ router16.post("/ai/explain", requireAuthenticatedRole(...everyRole7), explainLim
   }
   res.json(answer);
 });
-router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimiter, async (req, res) => {
-  const viewer = viewerOf11(res);
+router17.post("/me/practice-test", requireAuthenticatedRole("student"), testLimiter, async (req, res) => {
+  const viewer = viewerOf12(res);
   const body = typeof req.body === "object" && req.body ? req.body : {};
   const classIds = (await db.select({ id: classMembersTable.classId }).from(classMembersTable).where(and(eq(classMembersTable.userId, viewer.id), eq(classMembersTable.role, "student")))).map((row) => row.id);
   if (!classIds.length) {
     res.status(404).json({ error: "You are not in a class yet." });
     return;
   }
-  const [marks, tests, progress] = await Promise.all([
+  const [marks, tests, progress, passed] = await Promise.all([
     db.select({ subject: journalMarksTable.subject, mark: journalMarksTable.mark }).from(journalMarksTable).where(eq(journalMarksTable.studentId, viewer.id)),
     db.select({ subject: trainerTestsTable.subject, score: trainerTestsTable.score, total: trainerTestsTable.total }).from(trainerTestsTable).where(eq(trainerTestsTable.userId, viewer.id)).orderBy(desc(trainerTestsTable.day)).limit(30),
-    db.select({ topicKey: courseProgressTable.topicKey, doneOn: courseProgressTable.doneOn }).from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds)).orderBy(desc(courseProgressTable.doneOn))
+    db.select({ topicKey: courseProgressTable.topicKey, doneOn: courseProgressTable.doneOn }).from(courseProgressTable).where(inArray(courseProgressTable.classId, classIds)).orderBy(desc(courseProgressTable.doneOn)),
+    // Topics the pupil went through in class: this is how the topics of a school's own book are known.
+    db.select({ topicKey: lessonStageProgressTable.topicKey }).from(lessonStageProgressTable).where(eq(lessonStageProgressTable.userId, viewer.id)).orderBy(desc(lessonStageProgressTable.updatedAt)).limit(60)
   ]);
+  const ownKeys = [...new Set([...progress, ...passed].map((row) => row.topicKey))].filter(isSchoolTopicKey).slice(0, 8);
+  const own = (await Promise.all(ownKeys.map((key) => schoolTopicOf(key)))).flatMap((item) => item ? [{ subject: subjectCode(item.book.subject), topic: item.topic }] : []);
   const weakness = /* @__PURE__ */ new Map();
-  for (const subject of ["math", "physics", "chemistry", "biology"]) {
-    const own = marks.filter((row) => (row.subject === subject || row.subject === `homework:${subject}`) && typeof row.mark === "number").map((row) => row.mark);
+  for (const subject of /* @__PURE__ */ new Set(["math", "physics", "chemistry", "biology", ...own.map((item) => item.subject)])) {
+    const given = marks.filter((row) => (row.subject === subject || row.subject === `homework:${subject}`) && typeof row.mark === "number").map((row) => row.mark);
     const tried = tests.filter((row) => row.subject === subject);
-    const average = own.length ? own.reduce((sum, mark) => sum + mark, 0) / own.length / 2 : 4.5;
+    const average = given.length ? given.reduce((sum, mark) => sum + mark, 0) / given.length / 2 : 4.5;
     const share = tried.length ? tried.reduce((sum, row) => sum + row.score / Math.max(1, row.total), 0) / tried.length : 0.8;
     weakness.set(subject, 5 - average + (1 - share) * 3);
   }
@@ -59626,9 +61043,8 @@ router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimi
   const picked = [];
   for (const subject of subjects) {
     const book = COURSE2.find((item) => item.subject === subject);
-    if (!book) continue;
-    for (const row of progress) {
-      const topic = book.topics.find((item) => item.key === row.topicKey);
+    for (const row of [...own.filter((item) => item.subject === subject).map((item) => ({ topicKey: item.topic.key })), ...progress]) {
+      const topic = own.find((item) => item.subject === subject && item.topic.key === row.topicKey)?.topic ?? book?.topics.find((item) => item.key === row.topicKey);
       if (topic && !picked.some((item) => item.key === topic.key)) {
         picked.push({ subject, title: `\xA7${topic.code} ${topic.title}`, essence: topic.essence ?? "", key: topic.key });
         if (picked.filter((item) => item.subject === subject).length >= (only ? 3 : 2)) break;
@@ -59647,24 +61063,24 @@ router16.post("/me/practice-test", requireAuthenticatedRole("student"), testLimi
   }
   res.json({ topics: picked.map(({ subject, title, key }) => ({ subject, title, key })), questions });
 });
-var ai_tools_default = router16;
+var ai_tools_default = router17;
 
 // src/routes/lessons.ts
 init_drizzle_orm();
-var import_express17 = __toESM(require_express2(), 1);
+var import_express18 = __toESM(require_express2(), 1);
 init_src();
 init_ai_content();
 init_inbox();
 init_notify();
-var router17 = (0, import_express17.Router)();
-var viewerOf12 = (res) => res.locals.authenticatedUser;
+var router18 = (0, import_express18.Router)();
+var viewerOf13 = (res) => res.locals.authenticatedUser;
 var everyRole8 = ["student", "teacher", "parent", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var staffRoles2 = ["teacher", "school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
 var perSession6 = (req) => {
   const token = req.cookies?.["eduverse.sid"];
   return typeof token === "string" && token ? `sid:${token.slice(0, 64)}` : `ip:${req.ip ?? "unknown"}`;
 };
-var isRecord14 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord15 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var TOPIC_RE2 = /^[a-z0-9][a-z0-9.\-]{1,39}$/;
 var str2 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
 var COURSE3 = book_topics_default;
@@ -59679,7 +61095,7 @@ var saveLimiter = createRateLimiter(600, 10 * 60 * 1e3, "Too many saves. Wait a 
 var liveLimiter = createRateLimiter(900, 10 * 60 * 1e3, "Too many requests. Wait a minute.", "lesson-live", perSession6);
 var helpLimiter = createRateLimiter(40, 10 * 60 * 1e3, "Too many questions. Wait a few minutes.", "lesson-help", perSession6);
 var contentLimiter = createRateLimiter(60, 10 * 60 * 1e3, "Too many saves. Wait a minute.", "lesson-content", perSession6);
-async function classAccess2(viewer, classId) {
+async function classAccess3(viewer, classId) {
   const [klass] = await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   if (!klass) return { read: false, edit: false, student: false };
   if (isGlobalAdminRole(viewer.role)) return { read: true, edit: true, student: false };
@@ -59697,7 +61113,7 @@ function cleanAnswers(value) {
   if (!Array.isArray(value) || value.length > 80) return null;
   const out = [];
   for (const item of value) {
-    if (!isRecord14(item)) return null;
+    if (!isRecord15(item)) return null;
     const id = str2(item.id, 60);
     if (!id || typeof item.ok !== "boolean") return null;
     const answer = { id, ok: item.ok };
@@ -59709,28 +61125,29 @@ function cleanAnswers(value) {
   }
   return out;
 }
-router17.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
+router18.get("/me/lesson-progress/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf12(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
+  const rows = await db.select({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, attempts: lessonStageProgressTable.attempts, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(eq(lessonStageProgressTable.userId, viewerOf13(res).id), eq(lessonStageProgressTable.topicKey, topicKey))).orderBy(asc(lessonStageProgressTable.stage));
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ stages: rows });
 });
-router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...everyRole8), saveLimiter, async (req, res) => {
+router18.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(...everyRole8), saveLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   const stage = Number.parseInt(String(req.params.stage ?? ""), 10);
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const answers = cleanAnswers(body.answers ?? []);
   const score = Number(body.score);
   const total = Number(body.total);
+  const leaves = Math.min(99, Math.max(0, Math.trunc(Number(body.leaves)) || 0));
   if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || !(stage >= 1 && stage <= 7) || !answers || !Number.isInteger(score) || !Number.isInteger(total) || score < 0 || total < 0 || score > total || total > 200) {
     res.status(400).json({ error: "Invalid result." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   const done = body.done === true;
   let classId = null;
   if (viewer.role === "student") {
@@ -59738,36 +61155,40 @@ router17.put("/me/lesson-progress/:topicKey/:stage", requireAuthenticatedRole(..
     const own = await studentClassIds(viewer.id);
     classId = own.includes(wanted) ? wanted : own[0] ?? null;
   }
-  const [row] = await db.insert(lessonStageProgressTable).values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers }).onConflictDoUpdate({
+  const kept = sql`(${lessonStageProgressTable.stage} = 5 AND ${lessonStageProgressTable.done})`;
+  const [row] = await db.insert(lessonStageProgressTable).values({ userId: viewer.id, classId, topicKey, stage, score, total, done, answers, leaves }).onConflictDoUpdate({
     target: [lessonStageProgressTable.userId, lessonStageProgressTable.topicKey, lessonStageProgressTable.stage],
     set: {
-      score,
-      total,
-      answers,
       classId,
+      // The first finished test is the pupil's result: after it the right answers are known, so another try is practice.
+      score: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.score} ELSE ${score}::int END`,
+      total: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.total} ELSE ${total}::int END`,
+      answers: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.answers} ELSE ${JSON.stringify(answers)}::jsonb END`,
+      leaves: sql`CASE WHEN ${kept} THEN ${lessonStageProgressTable.leaves} ELSE GREATEST(${lessonStageProgressTable.leaves}, ${leaves}::int) END`,
       // once a stage is done it stays done; a retry keeps counting attempts
       done: sql`${lessonStageProgressTable.done} OR ${done}`,
-      attempts: sql`${lessonStageProgressTable.attempts} + 1`,
+      // answers are saved one by one while the test goes on; only a finished try counts
+      attempts: sql`${lessonStageProgressTable.attempts} + ${done ? 1 : 0}`,
       updatedAt: /* @__PURE__ */ new Date()
     }
   }).returning({ stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, attempts: lessonStageProgressTable.attempts });
   res.json({ saved: row });
 });
-router17.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRole(...staffRoles2), async (req, res) => {
+router18.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticatedRole(...staffRoles2), async (req, res) => {
   const classId = String(req.params.classId ?? "");
   const topicKey = String(req.params.topicKey ?? "");
   if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid class or topic." });
     return;
   }
-  const access2 = await classAccess2(viewerOf12(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess3(viewerOf13(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher sees this." });
     return;
   }
   const students = await db.select({ id: usersTable.id, name: usersTable.username }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student"))).orderBy(asc(usersTable.username));
   const ids = students.map((item) => item.id);
-  const rows = ids.length ? await db.select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(inArray(lessonStageProgressTable.userId, ids), eq(lessonStageProgressTable.topicKey, topicKey))) : [];
+  const rows = ids.length ? await db.select({ userId: lessonStageProgressTable.userId, stage: lessonStageProgressTable.stage, score: lessonStageProgressTable.score, total: lessonStageProgressTable.total, done: lessonStageProgressTable.done, answers: lessonStageProgressTable.answers, leaves: lessonStageProgressTable.leaves, updatedAt: lessonStageProgressTable.updatedAt }).from(lessonStageProgressTable).where(and(inArray(lessonStageProgressTable.userId, ids), eq(lessonStageProgressTable.topicKey, topicKey))) : [];
   const questions = /* @__PURE__ */ new Map();
   for (const row of rows) {
     for (const answer of Array.isArray(row.answers) ? row.answers : []) {
@@ -59783,7 +61204,7 @@ router17.get("/classes/:classId/lesson-progress/:topicKey", requireAuthenticated
     students: students.map((student) => ({
       id: student.id,
       name: student.name,
-      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, updatedAt }) => ({ stage, score, total, done, updatedAt }))
+      stages: rows.filter((row) => row.userId === student.id).map(({ stage, score, total, done, leaves, updatedAt }) => ({ stage, score, total, done, leaves, updatedAt }))
     })),
     questions: [...questions.values()].sort((a, b) => b.wrong - a.wrong).slice(0, 40)
   });
@@ -59792,12 +61213,12 @@ var MAX_IMAGE = 450 * 1024;
 var urlOk = (value) => /^https:\/\/[^\s"'<>]{4,600}$/.test(value);
 var imageOk = (value) => urlOk(value) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) && value.length <= MAX_IMAGE;
 function cleanContent(value) {
-  if (!isRecord14(value)) return null;
-  const intro = isRecord14(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
+  if (!isRecord15(value)) return null;
+  const intro = isRecord15(value.intro) ? { title: str2(value.intro.title, 140), text: str2(value.intro.text, 1500) } : { title: "", text: "" };
   const blocks = [];
   if (Array.isArray(value.blocks)) {
     for (const item of value.blocks.slice(0, 20)) {
-      if (!isRecord14(item)) return null;
+      if (!isRecord15(item)) return null;
       const id = str2(item.id, 40) || Math.random().toString(36).slice(2, 10);
       const title = str2(item.title, 140);
       if (item.kind === "text") {
@@ -59817,7 +61238,7 @@ function cleanContent(value) {
   const questions = [];
   if (Array.isArray(value.questions)) {
     for (const item of value.questions.slice(0, 20)) {
-      if (!isRecord14(item)) return null;
+      if (!isRecord15(item)) return null;
       const prompt = str2(item.prompt, 500);
       const choices = Array.isArray(item.choices) ? item.choices.map((choice) => str2(choice, 200)).filter(Boolean).slice(0, 6) : [];
       const correct = Number(item.correct);
@@ -59829,13 +61250,13 @@ function cleanContent(value) {
   const content = { intro, blocks, questions, minutes, homework: str2(value.homework, 1500) };
   return JSON.stringify(content).length <= 2e6 ? content : null;
 }
-router17.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
+router18.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8), async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   res.setHeader("Cache-Control", "private, no-store");
   let teacherIds = [viewer.id];
   if (viewer.role === "student") {
@@ -59851,24 +61272,24 @@ router17.get("/lesson-content/:topicKey", requireAuthenticatedRole(...everyRole8
   const [row] = await db.select({ content: lessonContentTable.content, teacherId: lessonContentTable.teacherId, updatedAt: lessonContentTable.updatedAt, name: usersTable.username }).from(lessonContentTable).innerJoin(usersTable, eq(usersTable.id, lessonContentTable.teacherId)).where(and(inArray(lessonContentTable.teacherId, teacherIds), eq(lessonContentTable.topicKey, topicKey))).orderBy(desc(lessonContentTable.updatedAt)).limit(1);
   res.json({ content: row ? row.content : null, author: row ? row.name : null, updatedAt: row?.updatedAt ?? null, own: row?.teacherId === viewer.id });
 });
-router17.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
+router18.put("/me/lesson-content/:topicKey", requireAuthenticatedRole("teacher", "school_director", "school_admin"), contentLimiter, async (req, res) => {
   const topicKey = String(req.params.topicKey ?? "");
   if (!TOPIC_RE2.test(topicKey) || !await topicOf(topicKey)) {
     res.status(400).json({ error: "Invalid topic." });
     return;
   }
-  const content = cleanContent(isRecord14(req.body) ? req.body.content : null);
+  const content = cleanContent(isRecord15(req.body) ? req.body.content : null);
   if (!content) {
     res.status(400).json({ error: "Check the blocks: links must start with https://, pictures up to 450 KB, a question needs 2 answers." });
     return;
   }
-  const viewer = viewerOf12(res);
+  const viewer = viewerOf13(res);
   await db.insert(lessonContentTable).values({ teacherId: viewer.id, topicKey, content }).onConflictDoUpdate({ target: [lessonContentTable.teacherId, lessonContentTable.topicKey], set: { content, updatedAt: /* @__PURE__ */ new Date() } });
   res.json({ content });
 });
 function cleanLiveQuestion(value) {
   if (value === null) return null;
-  if (!isRecord14(value)) return void 0;
+  if (!isRecord15(value)) return void 0;
   const id = str2(value.id, 60);
   const prompt = str2(value.prompt, 500);
   const choices = Array.isArray(value.choices) ? value.choices.map((item) => str2(item, 200)).filter(Boolean).slice(0, 6) : [];
@@ -59920,25 +61341,25 @@ async function liveView(classId, canSeeAll, viewerId) {
     }
   };
 }
-router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), liveLimiter, async (req, res) => {
+router18.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
   if (!isValidUuid(classId)) {
     res.status(400).json({ error: "Invalid class." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.read) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.read) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
-  if (access2.student) {
+  if (access.student) {
     await db.insert(lessonLivePresenceTable).values({ classId, userId: viewer.id, seenAt: /* @__PURE__ */ new Date() }).onConflictDoUpdate({ target: [lessonLivePresenceTable.classId, lessonLivePresenceTable.userId], set: { seenAt: /* @__PURE__ */ new Date() } }).catch(() => {
     });
   }
   res.setHeader("Cache-Control", "private, no-store");
   const topicKey = typeof req.query.topic === "string" && TOPIC_RE2.test(req.query.topic) ? req.query.topic : "";
-  const view = await liveView(classId, access2.edit, viewer.id);
+  const view = await liveView(classId, access.edit, viewer.id);
   let opened = 0;
   if (topicKey) {
     const [row] = await db.select({ stage: lessonLiveOpenedTable.stage }).from(lessonLiveOpenedTable).where(and(eq(lessonLiveOpenedTable.classId, classId), eq(lessonLiveOpenedTable.topicKey, topicKey))).limit(1).catch(() => []);
@@ -59946,9 +61367,9 @@ router17.get("/classes/:classId/live", requireAuthenticatedRole(...everyRole8), 
   }
   res.json({ ...view, opened });
 });
-router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
+router18.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const stage = Number(body.stage);
   const question = cleanLiveQuestion(body.question ?? null);
@@ -59956,9 +61377,9 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
     res.status(400).json({ error: "Invalid board state." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.edit) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher controls the board." });
     return;
   }
@@ -59973,18 +61394,18 @@ router17.put("/classes/:classId/live", requireAuthenticatedRole(...staffRoles2),
   }
   res.json(await liveView(classId, true, viewer.id));
 });
-router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/answer", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const choice = Number(body.choice);
   const questionId = str2(body.questionId, 60);
   if (!isValidUuid(classId) || !questionId || !Number.isInteger(choice) || choice < 0 || choice > 5) {
     res.status(400).json({ error: "Invalid answer." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.student) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.student) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -60001,18 +61422,18 @@ router17.post("/classes/:classId/live/answer", requireAuthenticatedRole("student
   await db.insert(lessonLiveAnswersTable).values({ classId, questionId, userId: viewer.id, choice, correct: choice === question.correct }).onConflictDoUpdate({ target: [lessonLiveAnswersTable.classId, lessonLiveAnswersTable.questionId, lessonLiveAnswersTable.userId], set: { choice, correct: choice === question.correct, createdAt: /* @__PURE__ */ new Date() } });
   res.json(await liveView(classId, false, viewer.id));
 });
-router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
-  const body = isRecord14(req.body) ? req.body : {};
+  const body = isRecord15(req.body) ? req.body : {};
   const topicKey = str2(body.topicKey, 40);
   const text3 = str2(body.text, 300);
   if (!isValidUuid(classId) || !TOPIC_RE2.test(topicKey) || !await topicOf(topicKey) || text3.length < 2) {
     res.status(400).json({ error: "Write a question." });
     return;
   }
-  const viewer = viewerOf12(res);
-  const access2 = await classAccess2(viewer, classId);
-  if (!access2.student) {
+  const viewer = viewerOf13(res);
+  const access = await classAccess3(viewer, classId);
+  if (!access.student) {
     res.status(403).json({ error: "You are not in this class." });
     return;
   }
@@ -60026,7 +61447,7 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   if (teachers.length) {
     const [pupil] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
     const title = (await topicOf(topicKey))?.topic.title ?? "";
-    await pushNotice(teachers, "messages", `\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
+    await pushNotice(teachers, "messages", (lang) => `${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}: ${pupil?.name ?? ""}`, `${title ? `\xAB${title}\xBB \xB7 ` : ""}${text3}`.slice(0, 300), "/course");
     await notifyUsers(teachers, (lang) => `\u{1F64B} <b>${tl(lang, "O\u2018quvchi savoli", "\u0412\u043E\u043F\u0440\u043E\u0441 \u0443\u0447\u0435\u043D\u0438\u043A\u0430", "A pupil asks")}</b>
 \u{1F464} ${escapeHtml(pupil?.name ?? "")}${title ? `
 \u{1F4D6} ${escapeHtml(title)}` : ""}
@@ -60034,15 +61455,15 @@ router17.post("/classes/:classId/live/ask", requireAuthenticatedRole("student"),
   }
   res.status(201).json({ id: row?.id });
 });
-router17.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
+router18.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole(...staffRoles2), liveLimiter, async (req, res) => {
   const classId = String(req.params.classId ?? "");
   const askId = String(req.params.askId ?? "");
   if (!isValidUuid(classId) || !isValidUuid(askId)) {
     res.status(400).json({ error: "Invalid question." });
     return;
   }
-  const access2 = await classAccess2(viewerOf12(res), classId);
-  if (!access2.edit) {
+  const access = await classAccess3(viewerOf13(res), classId);
+  if (!access.edit) {
     res.status(403).json({ error: "Only the class teacher can do this." });
     return;
   }
@@ -60051,8 +61472,8 @@ router17.post("/classes/:classId/live/ask/:askId/done", requireAuthenticatedRole
 });
 var ACTIONS = ["simple", "detail", "example", "word", "practice", "mistake", "review", "ask"];
 var SUBJECT_NAME = { physics: "\u0424\u0438\u0437\u0438\u043A\u0430", chemistry: "\u0425\u0438\u043C\u0438\u044F", biology: "\u0411\u0438\u043E\u043B\u043E\u0433\u0438\u044F", math: "\u041C\u0430\u0442\u0435\u043C\u0430\u0442\u0438\u043A\u0430" };
-router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
-  const body = isRecord14(req.body) ? req.body : {};
+router18.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLimiter, async (req, res) => {
+  const body = isRecord15(req.body) ? req.body : {};
   const action = ACTIONS.find((item) => item === body.action);
   const found = await topicOf(str2(body.topicKey, 40));
   if (!action || !found) {
@@ -60079,35 +61500,36 @@ router17.post("/ai/lesson-help", requireAuthenticatedRole(...everyRole8), helpLi
   });
   res.json({ answer, source: answer ? "ai" : "local" });
 });
-var lessons_default = router17;
+var lessons_default = router18;
 
 // src/routes/ecosystem.ts
 init_drizzle_orm();
-var import_express18 = __toESM(require_express2(), 1);
+var import_express19 = __toESM(require_express2(), 1);
 init_src();
 init_inbox();
+init_notify();
 var baseSubject = (subject) => subject.replace(/^(homework|behavior):/, "");
-var router18 = (0, import_express18.Router)();
-var viewerOf13 = (res) => res.locals.authenticatedUser;
-var isRecord15 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var router19 = (0, import_express19.Router)();
+var viewerOf14 = (res) => res.locals.authenticatedUser;
+var isRecord16 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var str3 = (value, max2) => typeof value === "string" ? value.trim().slice(0, max2) : "";
-var MANAGERS3 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
-var STAFF3 = ["teacher", ...MANAGERS3];
-var DAY = 864e5;
+var MANAGERS4 = ["school_director", "school_admin", "education_admin", "ministry_admin", "platform_superadmin"];
+var STAFF4 = ["teacher", ...MANAGERS4];
+var DAY2 = 864e5;
 var MONTH_RE2 = /^\d{4}-(0[1-9]|1[0-2])$/;
-var DATE_RE3 = /^\d{4}-\d{2}-\d{2}$/;
+var DATE_RE4 = /^\d{4}-\d{2}-\d{2}$/;
 var writeLimiter = createRateLimiter(240, 10 * 60 * 1e3, "Too many changes. Wait a minute.", "ecosystem-write");
 var messageLimiter = createRateLimiter(60, 10 * 60 * 1e3, "Too many messages. Wait a few minutes.", "family-messages");
 var dayText = (ms) => tashkentNow(new Date(ms)).date;
 var avg = (values) => values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10 : null;
 var percentPresent = (rows) => rows.length ? Math.round(rows.filter((row) => row.status !== "absent").length / rows.length * 100) : null;
-async function schoolRole3(userId, schoolId) {
+async function schoolRole4(userId, schoolId) {
   const [row] = await db.select({ role: schoolMembersTable.role }).from(schoolMembersTable).where(and(eq(schoolMembersTable.schoolId, schoolId), eq(schoolMembersTable.userId, userId))).limit(1);
   return row?.role ?? null;
 }
 async function isManager(viewer, schoolId) {
   if (isGlobalAdminRole(viewer.role)) return true;
-  const role = await schoolRole3(viewer.id, schoolId);
+  const role = await schoolRole4(viewer.id, schoolId);
   return role === "school_director" || role === "school_admin";
 }
 async function emptyJournals(slotFilter, days) {
@@ -60125,7 +61547,7 @@ async function emptyJournals(slotFilter, days) {
   const today2 = tashkentNow();
   const dates = [];
   for (let offset = 1; offset <= days; offset += 1) {
-    const day2 = tashkentNow(new Date(Date.now() - offset * DAY));
+    const day2 = tashkentNow(new Date(Date.now() - offset * DAY2));
     if (day2.weekday !== 7) dates.push({ date: day2.date, weekday: day2.weekday });
   }
   if (!dates.length) return [];
@@ -60154,8 +61576,8 @@ async function emptyJournals(slotFilter, days) {
 async function pupilsNeedingAttention(classIds, days, subjects) {
   if (!classIds.length) return [];
   const now = Date.now();
-  const from = dayText(now - days * DAY);
-  const prevFrom = dayText(now - 2 * days * DAY);
+  const from = dayText(now - days * DAY2);
+  const prevFrom = dayText(now - 2 * days * DAY2);
   const pupils = await db.select({ id: usersTable.id, name: usersTable.username, classId: classMembersTable.classId, className: classesTable.name }).from(classMembersTable).innerJoin(usersTable, eq(usersTable.id, classMembersTable.userId)).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(inArray(classMembersTable.classId, classIds), eq(classMembersTable.role, "student"), eq(usersTable.status, "active")));
   if (!pupils.length) return [];
   const ids = [...new Set(pupils.map((pupil) => pupil.id))];
@@ -60163,7 +61585,7 @@ async function pupilsNeedingAttention(classIds, days, subjects) {
   const [absences, marks, assignments] = await Promise.all([
     db.select({ studentId: attendanceTable.studentId, subject: attendanceTable.subject }).from(attendanceTable).where(and(inArray(attendanceTable.studentId, ids), inArray(attendanceTable.classId, classIds), gte(attendanceTable.attendanceDate, from), eq(attendanceTable.status, "absent"))),
     db.select({ studentId: journalMarksTable.studentId, mark: journalMarksTable.mark, date: journalMarksTable.date, subject: journalMarksTable.subject }).from(journalMarksTable).where(and(inArray(journalMarksTable.studentId, ids), inArray(journalMarksTable.classId, classIds), gte(journalMarksTable.date, prevFrom))),
-    db.select({ id: assignmentsTable.id, classId: assignmentsTable.classId, subject: assignmentsTable.subject }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classIds), lte(assignmentsTable.dueAt, new Date(now)), gte(assignmentsTable.dueAt, new Date(now - days * DAY))))
+    db.select({ id: assignmentsTable.id, classId: assignmentsTable.classId, subject: assignmentsTable.subject }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classIds), lte(assignmentsTable.dueAt, new Date(now)), gte(assignmentsTable.dueAt, new Date(now - days * DAY2))))
   ]);
   for (const row of marks) row.subject = baseSubject(row.subject);
   const dueAssignments = subjectFilter(assignments);
@@ -60189,13 +61611,13 @@ async function pupilsNeedingAttention(classIds, days, subjects) {
   return out.sort((a, b) => b.reasons.length - a.reasons.length || a.name.localeCompare(b.name));
 }
 var PERIOD_DAYS = { week: 7, month: 30, quarter: 90 };
-router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+router19.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGERS4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration sees this." });
     return;
@@ -60203,8 +61625,8 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
   const period = PERIOD_DAYS[String(req.query.period ?? "month")] ? String(req.query.period ?? "month") : "month";
   const days = PERIOD_DAYS[period];
   const now = Date.now();
-  const from = dayText(now - days * DAY);
-  const prevFrom = dayText(now - 2 * days * DAY);
+  const from = dayText(now - days * DAY2);
+  const prevFrom = dayText(now - 2 * days * DAY2);
   const today2 = tashkentNow().date;
   const classes = await db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.grade), asc(classesTable.name));
   const classIds = classes.map((item) => item.id);
@@ -60264,9 +61686,9 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
       name: teacher.name,
       classes: teacherClasses.filter((row) => row.userId === teacher.userId).length,
       unchecked: mine.length,
-      oldestDays: Number.isFinite(oldest) ? Math.floor((now - oldest) / DAY) : null,
+      oldestDays: Number.isFinite(oldest) ? Math.floor((now - oldest) / DAY2) : null,
       emptyJournals: empty.filter((row) => row.teacherId === teacher.userId).length,
-      homeworkGiven: assignments.filter((row) => row.createdBy === teacher.userId && row.createdAt.getTime() >= now - days * DAY).length,
+      homeworkGiven: assignments.filter((row) => row.createdBy === teacher.userId && row.createdAt.getTime() >= now - days * DAY2).length,
       marksGiven: 0
     };
   }).sort((a, b) => b.unchecked + b.emptyJournals - (a.unchecked + a.emptyJournals) || a.name.localeCompare(b.name));
@@ -60291,7 +61713,7 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
       unchecked: unchecked.length,
       emptyJournals: empty.length,
       needAttention: attention.length + attentionClasses.length,
-      homeworkAverage: avg(submissions.filter((row) => row.score !== null && row.updatedAt.getTime() >= now - days * DAY).map((row) => gradeOf(row.score)))
+      homeworkAverage: avg(submissions.filter((row) => row.score !== null && row.updatedAt.getTime() >= now - days * DAY2).map((row) => gradeOf(row.score)))
     },
     perClass,
     perSubject,
@@ -60301,8 +61723,8 @@ router18.get("/schools/:schoolId/analytics", requireAuthenticatedRole(...MANAGER
     attentionClasses: attentionClasses.map((item) => item.id)
   });
 });
-router18.get("/me/workspace", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/workspace", requireAuthenticatedRole("teacher", "school_director", "school_admin"), async (_req, res) => {
+  const viewer = viewerOf14(res);
   const myClasses = await db.select({ id: classMembersTable.classId, name: classesTable.name }).from(classMembersTable).innerJoin(classesTable, eq(classesTable.id, classMembersTable.classId)).where(and(eq(classMembersTable.userId, viewer.id), eq(classMembersTable.role, "teacher")));
   const classIds = myClasses.map((item) => item.id);
   const [me] = await db.select({ subjects: usersTable.subjects }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
@@ -60317,7 +61739,7 @@ router18.get("/me/workspace", requireAuthenticatedRole("teacher", "school_direct
   const empty = await emptyJournals({ teacherId: viewer.id }, 14);
   const attention = await pupilsNeedingAttention(classIds, 30, subjects.length ? subjects : void 0);
   const today2 = tashkentNow().date;
-  const changes = await db.select({ id: timetableChangesTable.id, classId: timetableChangesTable.classId, className: classesTable.name, date: timetableChangesTable.date, period: timetableChangesTable.period, kind: timetableChangesTable.kind, room: timetableChangesTable.room, note: timetableChangesTable.note, teacherId: timetableChangesTable.teacherId }).from(timetableChangesTable).innerJoin(classesTable, eq(classesTable.id, timetableChangesTable.classId)).where(and(gte(timetableChangesTable.date, today2), lte(timetableChangesTable.date, dayText(Date.now() + 7 * DAY))));
+  const changes = await db.select({ id: timetableChangesTable.id, classId: timetableChangesTable.classId, className: classesTable.name, date: timetableChangesTable.date, period: timetableChangesTable.period, kind: timetableChangesTable.kind, room: timetableChangesTable.room, note: timetableChangesTable.note, teacherId: timetableChangesTable.teacherId }).from(timetableChangesTable).innerJoin(classesTable, eq(classesTable.id, timetableChangesTable.classId)).where(and(gte(timetableChangesTable.date, today2), lte(timetableChangesTable.date, dayText(Date.now() + 7 * DAY2))));
   const mySlots = await db.select({ classId: timetableSlotsTable.classId, weekday: timetableSlotsTable.weekday, period: timetableSlotsTable.period }).from(timetableSlotsTable).where(eq(timetableSlotsTable.teacherId, viewer.id));
   const weekdayOf = (date2) => {
     const day2 = (/* @__PURE__ */ new Date(`${date2}T12:00:00Z`)).getUTCDay();
@@ -60350,8 +61772,8 @@ async function threadAllowed(parentId, teacherId, studentId) {
   const teacher = (await teachersOf(studentId)).find((item) => item.id === teacherId);
   return teacher ? { schoolId: teacher.schoolId } : null;
 }
-router18.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher"), async (_req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher"), async (_req, res) => {
+  const viewer = viewerOf14(res);
   res.setHeader("Cache-Control", "private, no-store");
   const messages = await db.select().from(familyMessagesTable).where(viewer.role === "parent" ? eq(familyMessagesTable.parentId, viewer.id) : eq(familyMessagesTable.teacherId, viewer.id)).orderBy(desc(familyMessagesTable.createdAt)).limit(1e3);
   const summary = (parentId, teacherId, studentId) => {
@@ -60394,8 +61816,8 @@ router18.get("/me/family-threads", requireAuthenticatedRole("parent", "teacher")
 function threadParties(viewer, otherId) {
   return viewer.role === "parent" ? { parentId: viewer.id, teacherId: otherId } : { parentId: otherId, teacherId: viewer.id };
 }
-router18.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
   if (!isValidUuid(studentId) || !isValidUuid(otherId)) {
@@ -60415,11 +61837,11 @@ router18.get("/family-threads/:studentId/:otherId", requireAuthenticatedRole("pa
 });
 var MEDIA_HEAD = /^data:(audio|video)\/(webm|ogg|mp4|mpeg|aac|x-m4a|quicktime|x-matroska)(;codecs=[\w.,"-]+)?;base64$/;
 var MEDIA_MAX = 3e6;
-router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("parent", "teacher"), messageLimiter, async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   const otherId = String(req.params.otherId ?? "");
-  const input = isRecord15(req.body) ? req.body : {};
+  const input = isRecord16(req.body) ? req.body : {};
   const kind = input.kind === "voice" || input.kind === "video" ? input.kind : "text";
   const media = kind === "text" ? "" : typeof input.media === "string" ? input.media : "";
   const duration = kind === "text" ? null : Math.max(1, Math.min(kind === "voice" ? 120 : 60, Math.round(Number(input.duration) || 1)));
@@ -60444,12 +61866,12 @@ router18.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("p
   const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body, kind, duration }).returning();
   if (kind !== "text") await db.insert(familyMessageMediaTable).values({ messageId: row.id, data: media });
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  const preview = kind === "voice" ? `\u{1F3A4} \u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : kind === "video" ? `\u{1F4F9} \u0412\u0438\u0434\u0435\u043E\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${duration} \u0441` : body.slice(0, 200);
-  await pushNotice([otherId], "messages", `\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
+  const preview = (lang) => kind === "voice" ? `\u{1F3A4} ${tl(lang, "Ovozli xabar", "\u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Voice message")} \xB7 ${duration} ${tl(lang, "s", "\u0441", "s")}` : kind === "video" ? `\u{1F4F9} ${tl(lang, "Video xabar", "\u0412\u0438\u0434\u0435\u043E\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Video message")} \xB7 ${duration} ${tl(lang, "s", "\u0441", "s")}` : body.slice(0, 200);
+  await pushNotice([otherId], "messages", (lang) => `${tl(lang, "Xabar", "\u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "Message")} \xB7 ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
   res.status(201).json({ message: { id: row.id, body: row.body, fromId: row.fromId, createdAt: row.createdAt, kind, duration, readAt: null, mine: true } });
 });
-router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/family-messages/:messageId/media", requireAuthenticatedRole("parent", "teacher"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const messageId = String(req.params.messageId ?? "");
   if (!isValidUuid(messageId)) {
     res.status(400).json({ error: "Invalid message." });
@@ -60463,8 +61885,8 @@ router18.get("/family-messages/:messageId/media", requireAuthenticatedRole("pare
   res.setHeader("Cache-Control", "private, max-age=86400");
   res.json({ data: row.data });
 });
-router18.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"), async (req, res) => {
-  const viewer = viewerOf13(res);
+router19.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"), async (req, res) => {
+  const viewer = viewerOf14(res);
   const studentId = String(req.params.studentId ?? "");
   if (!isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid pupil." });
@@ -60476,15 +61898,15 @@ router18.get("/me/children/:studentId/report", requireAuthenticatedRole("parent"
     return;
   }
   const now = Date.now();
-  const from = dayText(now - 7 * DAY);
-  const prevFrom = dayText(now - 14 * DAY);
+  const from = dayText(now - 7 * DAY2);
+  const prevFrom = dayText(now - 14 * DAY2);
   const [marks, attendance, classes] = await Promise.all([
     db.select({ subject: journalMarksTable.subject, mark: journalMarksTable.mark, date: journalMarksTable.date, absent: journalMarksTable.absent }).from(journalMarksTable).where(and(eq(journalMarksTable.studentId, studentId), gte(journalMarksTable.date, prevFrom))).orderBy(desc(journalMarksTable.date)),
     db.select({ date: attendanceTable.attendanceDate, subject: attendanceTable.subject, status: attendanceTable.status }).from(attendanceTable).where(and(eq(attendanceTable.studentId, studentId), gte(attendanceTable.attendanceDate, from))),
     db.select({ id: classMembersTable.classId }).from(classMembersTable).where(and(eq(classMembersTable.userId, studentId), eq(classMembersTable.role, "student")))
   ]);
   for (const row of marks) row.subject = baseSubject(row.subject);
-  const homework2 = classes.length ? await db.select({ id: assignmentsTable.id, title: assignmentsTable.title, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classes.map((item) => item.id)), gte(assignmentsTable.createdAt, new Date(now - 7 * DAY)))) : [];
+  const homework2 = classes.length ? await db.select({ id: assignmentsTable.id, title: assignmentsTable.title, subject: assignmentsTable.subject, dueAt: assignmentsTable.dueAt, createdAt: assignmentsTable.createdAt }).from(assignmentsTable).where(and(inArray(assignmentsTable.classId, classes.map((item) => item.id)), gte(assignmentsTable.createdAt, new Date(now - 7 * DAY2)))) : [];
   const subs = homework2.length ? await db.select({ assignmentId: assignmentSubmissionsTable.assignmentId, score: assignmentSubmissionsTable.score }).from(assignmentSubmissionsTable).where(and(eq(assignmentSubmissionsTable.studentId, studentId), inArray(assignmentSubmissionsTable.assignmentId, homework2.map((item) => item.id)))) : [];
   const week = marks.filter((row) => row.date >= from && row.mark !== null);
   const before = marks.filter((row) => row.date < from && row.mark !== null);
@@ -60548,14 +61970,14 @@ async function financeRows(schoolId, month) {
     };
   });
 }
-router18.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS3), async (req, res) => {
+router19.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const month = MONTH_RE2.test(String(req.query.month ?? "")) ? String(req.query.month) : tashkentNow().date.slice(0, 7);
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  if (!await isManager(viewerOf13(res), schoolId)) {
+  if (!await isManager(viewerOf14(res), schoolId)) {
     res.status(403).json({ error: "Only the school administration sees payments." });
     return;
   }
@@ -60578,10 +62000,10 @@ router18.get("/schools/:schoolId/finance", requireAuthenticatedRole(...MANAGERS3
     payments: recent
   });
 });
-router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const studentId = String(req.params.studentId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const monthlyFee = Math.round(Number(body.monthlyFee));
   const discountPercent = Math.round(Number(body.discountPercent ?? 0));
   const startMonth = str3(body.startMonth, 7);
@@ -60589,12 +62011,12 @@ router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticated
     res.status(400).json({ error: "Check the fee, the discount (0\u2013100%) and the first month." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration sets fees." });
     return;
   }
-  if (await schoolRole3(studentId, schoolId) !== "student") {
+  if (await schoolRole4(studentId, schoolId) !== "student") {
     res.status(404).json({ error: "No such pupil in the school." });
     return;
   }
@@ -60603,51 +62025,54 @@ router18.put("/schools/:schoolId/finance/plans/:studentId", requireAuthenticated
   await writeAudit(schoolId, viewer.id, "tuition.plan", studentId, { monthlyFee, discountPercent, startMonth });
   res.json({ ok: true });
 });
-router18.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const studentId = str3(body.studentId, 40);
   const amount = Math.round(Number(body.amount));
   const month = str3(body.month, 7);
   const method = ["cash", "card", "transfer"].includes(String(body.method)) ? String(body.method) : "cash";
-  const paidOn = DATE_RE3.test(str3(body.paidOn, 10)) ? str3(body.paidOn, 10) : tashkentNow().date;
+  const paidOn = DATE_RE4.test(str3(body.paidOn, 10)) ? str3(body.paidOn, 10) : tashkentNow().date;
   if (!isValidUuid(schoolId) || !isValidUuid(studentId) || !Number.isFinite(amount) || amount <= 0 || amount > 1e8 || !MONTH_RE2.test(month)) {
     res.status(400).json({ error: "Check the pupil, the sum and the month." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration records payments." });
     return;
   }
-  if (await schoolRole3(studentId, schoolId) !== "student") {
+  if (await schoolRole4(studentId, schoolId) !== "student") {
     res.status(404).json({ error: "No such pupil in the school." });
     return;
   }
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt2 = 0; attempt2 < 3; attempt2 += 1) {
     const [last] = await db.select({ value: max(tuitionPaymentsTable.receiptNo) }).from(tuitionPaymentsTable).where(eq(tuitionPaymentsTable.schoolId, schoolId));
     const receiptNo = (last?.value ?? 0) + 1;
     try {
       const [row] = await db.insert(tuitionPaymentsTable).values({ schoolId, studentId, amount, month, method, paidOn, receiptNo, note: str3(body.note, 300), createdBy: viewer.id }).returning();
       await writeAudit(schoolId, viewer.id, "tuition.payment", studentId, { amount, month, receiptNo });
       const parents = await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(eq(parentLinksTable.studentId, studentId));
-      await pushNotice(parents.map((item) => item.id), "announcements", `\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430 \xB7 \u2116 ${receiptNo}`, `${amount.toLocaleString("ru-RU")} \u0441\u0443\u043C \u0437\u0430 ${month}`, "/parent", { telegram: true });
+      await pushNotice(parents.map((item) => item.id), "announcements", (lang) => `${tl(lang, "To\u2018lov qabul qilindi", "\u041E\u043F\u043B\u0430\u0442\u0430 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u0430", "Payment received")} \xB7 \u2116 ${receiptNo}`, (lang) => {
+        const sum = amount.toLocaleString("ru-RU");
+        return tl(lang, `${month} uchun ${sum} so\u2018m`, `${sum} \u0441\u0443\u043C \u0437\u0430 ${month}`, `${sum} UZS for ${month}`);
+      }, "/parent", { telegram: true });
       res.status(201).json({ payment: row });
       return;
     } catch (error) {
-      if (attempt === 2) throw error;
+      if (attempt2 === 2) throw error;
     }
   }
 });
-router18.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const paymentId = String(req.params.paymentId ?? "");
-  const reason = str3(isRecord15(req.body) ? req.body.reason : "", 300);
+  const reason = str3(isRecord16(req.body) ? req.body.reason : "", 300);
   if (!isValidUuid(schoolId) || !isValidUuid(paymentId) || reason.length < 3) {
     res.status(400).json({ error: "Write why the payment is cancelled." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration cancels payments." });
     return;
@@ -60660,13 +62085,13 @@ router18.post("/schools/:schoolId/finance/payments/:paymentId/cancel", requireAu
   await writeAudit(schoolId, viewer.id, "tuition.cancel", row.studentId, { receiptNo: row.receiptNo, amount: row.amount, reason });
   res.json({ ok: true });
 });
-router18.get("/students/:studentId/payments", requireAuthenticatedRole("parent", ...MANAGERS3), async (req, res) => {
+router19.get("/students/:studentId/payments", requireAuthenticatedRole("parent", ...MANAGERS4), async (req, res) => {
   const studentId = String(req.params.studentId ?? "");
   if (!isValidUuid(studentId)) {
     res.status(400).json({ error: "Invalid pupil." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   const schools = await db.select({ schoolId: schoolMembersTable.schoolId }).from(schoolMembersTable).where(and(eq(schoolMembersTable.userId, studentId), eq(schoolMembersTable.role, "student")));
   let allowed = [];
   if (viewer.role === "parent") {
@@ -60693,19 +62118,19 @@ router18.get("/students/:studentId/payments", requireAuthenticatedRole("parent",
     payments: viewer.role === "parent" ? valid : payments
   });
 });
-router18.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...STAFF3), async (req, res) => {
+router19.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...STAFF4), async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   if (!isValidUuid(schoolId)) {
     res.status(400).json({ error: "Invalid school." });
     return;
   }
-  const viewer = viewerOf13(res);
-  if (!isGlobalAdminRole(viewer.role) && !await schoolRole3(viewer.id, schoolId)) {
+  const viewer = viewerOf14(res);
+  if (!isGlobalAdminRole(viewer.role) && !await schoolRole4(viewer.id, schoolId)) {
     res.status(403).json({ error: "Not your school." });
     return;
   }
-  const from = DATE_RE3.test(String(req.query.from ?? "")) ? String(req.query.from) : tashkentNow().date;
-  const to = DATE_RE3.test(String(req.query.to ?? "")) ? String(req.query.to) : dayText(Date.now() + 14 * DAY);
+  const from = DATE_RE4.test(String(req.query.from ?? "")) ? String(req.query.from) : tashkentNow().date;
+  const to = DATE_RE4.test(String(req.query.to ?? "")) ? String(req.query.to) : dayText(Date.now() + 14 * DAY2);
   const rows = await db.select({
     id: timetableChangesTable.id,
     classId: timetableChangesTable.classId,
@@ -60721,20 +62146,20 @@ router18.get("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   res.setHeader("Cache-Control", "private, no-store");
   res.json({ from, to, changes: rows });
 });
-router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
-  const body = isRecord15(req.body) ? req.body : {};
+  const body = isRecord16(req.body) ? req.body : {};
   const classId = str3(body.classId, 40);
   const date2 = str3(body.date, 10);
   const period = Number(body.period);
   const kind = ["substitute", "cancelled", "room"].includes(String(body.kind)) ? String(body.kind) : "";
   const teacherId = str3(body.teacherId, 40) || null;
   const room = str3(body.room, 40) || null;
-  if (!isValidUuid(schoolId) || !isValidUuid(classId) || !DATE_RE3.test(date2) || !Number.isInteger(period) || period < 1 || period > 10 || !kind || kind === "substitute" && (!teacherId || !isValidUuid(teacherId)) || kind === "room" && !room || date2 < dayText(Date.now() - DAY)) {
+  if (!isValidUuid(schoolId) || !isValidUuid(classId) || !DATE_RE4.test(date2) || !Number.isInteger(period) || period < 1 || period > 10 || !kind || kind === "substitute" && (!teacherId || !isValidUuid(teacherId)) || kind === "room" && !room || date2 < dayText(Date.now() - DAY2)) {
     res.status(400).json({ error: "Choose the class, the day (today or later), the lesson and what changes." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration changes the timetable." });
     return;
@@ -60744,7 +62169,7 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
     res.status(404).json({ error: "No such class." });
     return;
   }
-  if (kind === "substitute" && await schoolRole3(teacherId, schoolId) !== "teacher") {
+  if (kind === "substitute" && await schoolRole4(teacherId, schoolId) !== "teacher") {
     res.status(400).json({ error: "The substitute must be a teacher of the school." });
     return;
   }
@@ -60758,31 +62183,31 @@ router18.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(..
   const [slot] = await db.select({ teacherId: timetableSlotsTable.teacherId, subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(and(eq(timetableSlotsTable.classId, classId), eq(timetableSlotsTable.weekday, weekday), eq(timetableSlotsTable.period, period))).limit(1);
   const pupils = await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student")));
   const parents = pupils.length ? await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, pupils.map((item) => item.id))) : [];
-  const text3 = kind === "cancelled" ? "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D" : kind === "room" ? `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}` : "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F";
+  const text3 = (lang) => kind === "cancelled" ? tl(lang, "dars bekor qilindi", "\u0443\u0440\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0451\u043D", "the lesson is cancelled") : kind === "room" ? tl(lang, `dars ${room}-xonada`, `\u0443\u0440\u043E\u043A \u0432 \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435 ${room}`, `the lesson is in room ${room}`) : tl(lang, "o\u2018qituvchi almashadi", "\u0437\u0430\u043C\u0435\u043D\u0430 \u0443\u0447\u0438\u0442\u0435\u043B\u044F", "a substitute teacher");
   const day2 = date2.split("-").reverse().join(".");
-  const what = `${day2}, ${period}-\u0439 \u0443\u0440\u043E\u043A${slot?.subject ? ` (${slot.subject})` : ""}`;
+  const what = (lang) => `${day2}, ${tl(lang, `${period}-dars`, `${period}-\u0439 \u0443\u0440\u043E\u043A`, `lesson ${period}`)}${slot?.subject ? ` (${subjectPlain(lang, slot.subject)})` : ""}`;
   const note = values.note ? `. ${values.note}` : "";
   await pushNotice(
     [...pupils.map((item) => item.id), ...parents.map((item) => item.id), ...slot?.teacherId && slot.teacherId !== teacherId ? [slot.teacherId] : []],
     "lessons",
-    `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F \xB7 ${klass.name}`,
-    `${what}: ${text3}${note}`,
+    (lang) => `${tl(lang, "Jadval o\u2018zgardi", "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u044F", "Timetable change")} \xB7 ${klass.name}`,
+    (lang) => `${what(lang)}: ${text3(lang)}${note}`,
     "/schedule",
     { telegram: true }
   );
   if (kind === "substitute" && teacherId) {
-    await pushNotice([teacherId], "lessons", `\u0412\u044B \u0437\u0430\u043C\u0435\u043D\u044F\u0435\u0442\u0435 \u0443\u0440\u043E\u043A \xB7 ${klass.name}`, `${what}${room ? `, \u043A\u0430\u0431. ${room}` : ""}${note}`, "/schedule", { telegram: true });
+    await pushNotice([teacherId], "lessons", (lang) => `${tl(lang, "Siz darsni almashtirasiz", "\u0412\u044B \u0437\u0430\u043C\u0435\u043D\u044F\u0435\u0442\u0435 \u0443\u0440\u043E\u043A", "You take a lesson")} \xB7 ${klass.name}`, (lang) => `${what(lang)}${room ? `, ${tl(lang, `${room}-xona`, `\u043A\u0430\u0431. ${room}`, `room ${room}`)}` : ""}${note}`, "/schedule", { telegram: true });
   }
   res.json({ change: row });
 });
-router18.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthenticatedRole(...MANAGERS3), writeLimiter, async (req, res) => {
+router19.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthenticatedRole(...MANAGERS4), writeLimiter, async (req, res) => {
   const schoolId = String(req.params.schoolId ?? "");
   const changeId = String(req.params.changeId ?? "");
   if (!isValidUuid(schoolId) || !isValidUuid(changeId)) {
     res.status(400).json({ error: "Invalid change." });
     return;
   }
-  const viewer = viewerOf13(res);
+  const viewer = viewerOf14(res);
   if (!await isManager(viewer, schoolId)) {
     res.status(403).json({ error: "Only the school administration changes the timetable." });
     return;
@@ -60795,7 +62220,7 @@ router18.delete("/schools/:schoolId/timetable-changes/:changeId", requireAuthent
   await writeAudit(schoolId, viewer.id, "timetable.change.removed", null, { classId: row.classId, date: row.date, period: row.period, kind: row.kind });
   res.json({ ok: true });
 });
-var ecosystem_default = router18;
+var ecosystem_default = router19;
 
 // src/lib/schema-sync.ts
 init_drizzle_orm();
@@ -61007,9 +62432,9 @@ function ensureSchema() {
 
 // src/routes/index.ts
 init_logger2();
-var router19 = (0, import_express19.Router)();
-router19.use(health_default);
-router19.use(async (_req, _res, next) => {
+var router20 = (0, import_express20.Router)();
+router20.use(health_default);
+router20.use(async (_req, _res, next) => {
   try {
     await ensureSchema();
   } catch (error) {
@@ -61017,28 +62442,29 @@ router19.use(async (_req, _res, next) => {
   }
   next();
 });
-router19.use(school_tools_default);
-router19.use(course_default);
-router19.use(account_default);
-router19.use(requests_default);
-router19.use(class_setup_default);
-router19.use(homeroom_default);
-router19.use(school_books_default);
-router19.use(demo_default);
-router19.use(timetable_default);
-router19.use(journal_default);
-router19.use(ai_tools_default);
-router19.use(lessons_default);
-router19.use(ecosystem_default);
-router19.use(auth_default);
-router19.use(learning_default);
-router19.use(lesson_rooms_default);
-router19.use(schools_default);
-var routes_default = router19;
+router20.use(school_tools_default);
+router20.use(course_default);
+router20.use(account_default);
+router20.use(requests_default);
+router20.use(class_setup_default);
+router20.use(homeroom_default);
+router20.use(school_books_default);
+router20.use(demo_default);
+router20.use(timetable_default);
+router20.use(journal_default);
+router20.use(report_cards_default);
+router20.use(ai_tools_default);
+router20.use(lessons_default);
+router20.use(ecosystem_default);
+router20.use(auth_default);
+router20.use(learning_default);
+router20.use(lesson_rooms_default);
+router20.use(schools_default);
+var routes_default = router20;
 
 // src/app.ts
 init_logger2();
-var app = (0, import_express20.default)();
+var app = (0, import_express21.default)();
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1" || process.env.VERCEL === "1") app.set("trust proxy", 1);
 var configuredOrigins2 = new Set(
@@ -61089,8 +62515,8 @@ app.use(
   })
 );
 app.use((0, import_cookie_parser.default)());
-app.use(import_express20.default.json({ limit: process.env.JSON_BODY_LIMIT ?? "4mb" }));
-app.use(import_express20.default.urlencoded({ extended: false, limit: "16kb" }));
+app.use(import_express21.default.json({ limit: process.env.JSON_BODY_LIMIT ?? "4mb" }));
+app.use(import_express21.default.urlencoded({ extended: false, limit: "16kb" }));
 var unsafeMethods = /* @__PURE__ */ new Set(["POST", "PUT", "PATCH", "DELETE"]);
 var originGuard = (req, res, next) => {
   if (!unsafeMethods.has(req.method)) {

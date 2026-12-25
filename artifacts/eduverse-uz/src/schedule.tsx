@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { customFetch, type User } from '@workspace/api-client-react';
-import { ArrowRight, BookOpen, Box, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, DoorOpen, MonitorPlay, NotebookPen, UserRound } from 'lucide-react';
+import { ArrowRight, BookOpen, Box, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, DoorOpen, MonitorPlay, NotebookPen, UserRound } from 'lucide-react';
 import type { Language, SchoolData } from './school-data';
 import type { CourseTopic } from './course-data';
 import { TimetableEditor } from './timetable-editor';
@@ -65,16 +65,16 @@ export function weekTopics(week: Week, courses: Record<string, ClassCourse>): Ma
   return out;
 }
 
-export function SchedulePage({ user, school, language, onOpen }: { user: User; school: SchoolData; language: Language; onOpen: (path: string) => void }) {
+export function SchedulePage({ user, school, language, onOpen, bare = false }: { user: User; school: SchoolData; language: Language; onOpen: (path: string) => void; bare?: boolean }) {
   const manager = user.role === 'school_director' || user.role === 'school_admin';
   const schoolId = school.memberships[0]?.schoolId;
   return (
     <section className="schedule-page">
-      <div className="page-heading">
+      {!bare && <div className="page-heading">
         <div>
           <h1>{t(language, 'Dars jadvali', 'Расписание', 'Timetable')}</h1>
         </div>
-      </div>
+      </div>}
       {manager
         ? (schoolId ? <TimetableEditor schoolId={schoolId} language={language} /> : <LoadingBlock language={language} />)
         : <MyWeek user={user} language={language} onOpen={onOpen} />}
@@ -142,7 +142,7 @@ function MyWeek({ user, language, onOpen }: { user: User; language: Language; on
                       const open = isToday && status !== 'done';
                       return (
                         <li key={lesson.id} className={`schedule-lesson is-${status}`}>
-                          <div className="schedule-lesson-time"><Clock3 size={13} /> {lesson.start}–{lesson.end}</div>
+                          <div className="schedule-lesson-time"><span>{lesson.start}–{lesson.end}</span></div>
                           <div className="schedule-lesson-main">
                             <b>{lessonSubjectName(lesson.subject, language)}</b>
                             {lesson.change && <LessonChangeTag change={lesson.change} language={language} />}
@@ -150,7 +150,7 @@ function MyWeek({ user, language, onOpen }: { user: User; language: Language; on
                               {teacher ? <span>{t(language, `${lesson.className} sinf`, `${lesson.className} класс`, `Class ${lesson.className}`)}</span> : lesson.teacherName ? <span><UserRound size={12} /> {lesson.teacherName}</span> : null}
                               {lesson.room && <span><DoorOpen size={12} /> {t(language, `${lesson.room}-xona`, `каб. ${lesson.room}`, `room ${lesson.room}`)}</span>}
                             </span>
-                            {info?.topic && user.role !== 'parent' && !past && (teacher || isToday) && <span className="schedule-topic">{past ? <CheckCircle2 size={13} /> : <BookOpen size={13} />} §{info.topic.code} {info.topic.title}{info.plan && <small className="muted"> · {t(language, 'reja', 'по плану', 'planned')}</small>}</span>}
+                            {info?.topic && user.role !== 'parent' && !past && (teacher || isToday) && <span className="schedule-topic">{past ? <CheckCircle2 size={13} /> : <BookOpen size={13} />} <span>§{info.topic.code} {info.topic.title}{info.plan && <small className="muted"> · {t(language, 'reja', 'по плану', 'planned')}</small>}</span></span>}
                             {status === 'current' && <span className="tag green schedule-now">{t(language, 'Hozir', 'Сейчас идёт', 'Now')}</span>}
                           </div>
                           {/* Only the teacher looks at a lesson before it starts; past lessons and pupils' other days stay closed. */}

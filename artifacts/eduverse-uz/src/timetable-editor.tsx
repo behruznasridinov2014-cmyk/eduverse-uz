@@ -6,7 +6,7 @@ import type { Language } from './school-data';
 import { Select } from './ui/select';
 import { friendlyError } from './errors';
 import { lessonSubjectName } from './today';
-import { TEACHER_SUBJECTS } from './ui/config';
+import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
 import { LoadingBlock } from './ui/loading';
 
 /*
@@ -22,12 +22,14 @@ type Slot = { classId: string; weekday: number; period: number; subject: string;
 type Bell = { start: string; end: string };
 type Timetable = { slots: Slot[]; classes: Array<{ id: string; name: string; grade: number }>; teachers: Array<{ id: string; name: string }>; bells: Bell[]; canEdit: boolean };
 
+type AutoResult = { slots: Array<Omit<Slot, 'room'>>; missing: Array<{ className: string; subject: string; lessons: number; teacher: string }>; filled: string[]; withoutTeachers: string[] };
+
 const DAYS: Array<[string, string, string]> = [
   ['Dushanba', 'Понедельник', 'Monday'], ['Seshanba', 'Вторник', 'Tuesday'], ['Chorshanba', 'Среда', 'Wednesday'],
   ['Payshanba', 'Четверг', 'Thursday'], ['Juma', 'Пятница', 'Friday'], ['Shanba', 'Суббота', 'Saturday'],
 ];
 /** Textbook subjects first (they open topics and 3D), then the other school subjects. */
-const SUBJECT_CHOICES = ['math', 'physics', 'chemistry', 'biology', 'Узбекский язык', 'Русский язык', 'Английский язык', 'История', 'География', 'Информатика', 'Литература', 'Физкультура'];
+const SUBJECT_CHOICES = ['math', 'physics', 'chemistry', 'biology', 'Алгебра', 'Геометрия', 'Родной язык', 'Узбекский язык', 'Русский язык', 'Английский язык', 'История', 'География', 'Информатика', 'Литература', 'Физкультура'];
 
 /** Cyrillic and Latin spellings of a name compare equal ("Ахмедов" = "Ahmedov" = "Axmedov"). */
 const CYR: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h' };
@@ -46,6 +48,8 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
   const [pasteText, setPasteText] = useState('');
   // The timetable is locked by default, so a stray tap changes nothing; «Изменить» opens it.
   const [unlocked, setUnlocked] = useState(false);
+  const [schoolDays, setSchoolDays] = useState<5 | 6>(6);
+  const [auto, setAuto] = useState<AutoResult | null>(null);
 
   const apply = useCallback((next: Timetable) => {
     setData(next); setSlots(next.slots); setBells(next.bells); setDirty(false);
@@ -122,26 +126,34 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
     try {
       const next = await customFetch<Timetable>(`/api/schools/${schoolId}/timetable`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slots, bells }) });
       apply(next);
-      setUnlocked(false);
+      setUnlocked(false); setAuto(null);
       setMessage(t(language, 'Jadval saqlandi. O‘qituvchi va o‘quvchilar bugungi darslarni ko‘radi.', 'Расписание сохранено. Учителя и ученики сразу видят свои уроки на сегодня.', 'Saved. Teachers and students now see today’s lessons.'));
     } catch (requestError) { setError(friendlyError(requestError, language)); } finally { setBusy(false); }
   }
-  async function fillDemo() {
-    if (slots.length && !window.confirm(t(language, 'Hozirgi jadval namunaga almashtirilsinmi?', 'Заменить текущее расписание примером?', 'Replace the current timetable with an example?'))) return;
-    setBusy(true); setError(''); setMessage('');
+  /** The site places the lessons itself, from the subject teachers chosen in «Классы». Saved only by the director. */
+  async function makeAuto() {
+    if (dirty && !window.confirm(t(language, 'Saqlanmagan o‘zgarishlar bekor qilinsinmi?', 'Отменить несохранённые изменения?', 'Discard unsaved changes?'))) return;
+    setBusy(true); setError(''); setMessage(''); setAuto(null);
     try {
-      apply(await customFetch<Timetable>(`/api/schools/${schoolId}/timetable/demo`, { method: 'POST' }));
-      setMessage(t(language, 'Namuna jadval to‘ldirildi. Uni o‘zgartirib, saqlang.', 'Пример расписания заполнен. Поправьте под школу и сохраните.', 'An example timetable is filled in.'));
+      const made = await customFetch<AutoResult>(`/api/schools/${schoolId}/timetable/auto`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ days: schoolDays }) });
+      const saved = data?.slots ?? [];
+      setSlots([...saved, ...made.slots.map((slot) => ({ ...slot, room: null }))]);
+      setDirty(made.slots.length > 0);
+      setUnlocked(true);
+      setAuto(made);
+      const first = data?.classes.find((item) => made.slots.some((slot) => slot.classId === item.id));
+      if (first) setClassId(first.id);
     } catch (requestError) { setError(friendlyError(requestError, language)); } finally { setBusy(false); }
   }
 
   if (!data) return <section className="panel"><h2><CalendarDays size={16} /> {t(language, 'Dars jadvali', 'Расписание уроков', 'Timetable')}</h2>{error ? <div className="notice" role="alert">{error}</div> : <LoadingBlock language={language} kind="inline" />}</section>;
   const empty = slots.length === 0;
+  const emptyClasses = data.classes.filter((item) => !data.slots.some((slot) => slot.classId === item.id)).map((item) => item.name);
   const editable = data.canEdit && (unlocked || empty);
   function lock() {
     if (dirty && !window.confirm(t(language, 'Saqlanmagan o‘zgarishlar bekor qilinsinmi?', 'Отменить несохранённые изменения?', 'Discard unsaved changes?'))) return;
     if (dirty) load();
-    setUnlocked(false); setPasteOpen(false);
+    setAuto(null); setUnlocked(false); setPasteOpen(false);
   }
   const periods = bells.length;
   return (
@@ -156,6 +168,32 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
             : <button type="button" className="btn small primary" onClick={() => { setUnlocked(true); setMessage(''); }}><LockOpen size={13} /> {t(language, 'O‘zgartirish', 'Изменить', 'Edit')}</button>)}
         </div>
       </div>
+      {data.canEdit && emptyClasses.length > 0 && !auto && (
+        <div className="tt-auto">
+          <span className="tt-auto-icon"><Sparkles size={18} /></span>
+          <div>
+            <b>{t(language, 'Jadvalni sayt o‘zi tuzadi', 'Сайт составит расписание сам', 'The site makes the timetable itself')}</b>
+            <small>{t(language, `Jadvali yo‘q sinflar: ${emptyClasses.join(', ')}. Darslar «Sinflar»da tanlangan o‘qituvchilar va 2026–2027 o‘quv rejasi soatlari bo‘yicha joylanadi. Keyin tuzatib, saqlaysiz.`, `Классы без расписания: ${emptyClasses.join(', ')}. Уроки встанут по учителям, выбранным в «Классах», и часам учебного плана 2026–2027. Потом поправите и сохраните.`, `Classes without a timetable: ${emptyClasses.join(', ')}. Lessons follow the teachers chosen in “Classes” and the hours of the 2026–2027 plan. Then you change what you need and save.`)}</small>
+          </div>
+          <div className="tt-auto-actions">
+            <div className="cw-segment" role="group" aria-label={t(language, 'Haftada necha kun', 'Сколько дней в неделю', 'Days a week')}>
+              {([5, 6] as const).map((value) => <button type="button" key={value} aria-pressed={schoolDays === value} className={schoolDays === value ? 'on' : ''} onClick={() => setSchoolDays(value)}>{t(language, `${value} kun`, `${value} дней`, `${value} days`)}</button>)}
+            </div>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void makeAuto()}><Sparkles size={15} /> {busy ? t(language, 'Tuzilmoqda…', 'Составляем…', 'Working…') : t(language, 'Avtomatik tuzish', 'Составить автоматически', 'Make it automatically')}</button>
+          </div>
+        </div>
+      )}
+      {auto && (
+        <div className={`notice ${auto.slots.length && !auto.missing.length ? 'success' : ''}`} role="status">
+          <div className="tt-auto-result">
+            {auto.slots.length > 0
+              ? <b>{t(language, `Tayyor: ${auto.filled.join(', ')} — ${auto.slots.length} ta dars. Ko‘rib chiqing va «Saqlash»ni bosing.`, `Готово: ${auto.filled.join(', ')} — уроков: ${auto.slots.length}. Посмотрите и нажмите «Сохранить расписание».`, `Ready: ${auto.filled.join(', ')} — ${auto.slots.length} lessons. Look through and press “Save timetable”.`)}</b>
+              : <b>{t(language, 'Hozircha joylaydigan dars yo‘q.', 'Пока нечего расставить.', 'Nothing to place yet.')}</b>}
+            {auto.withoutTeachers.length > 0 && <span>{t(language, `Fan o‘qituvchilari tanlanmagan: ${auto.withoutTeachers.join(', ')}. «Sinflar» → sinf → «Fan o‘qituvchilari».`, `Не выбраны учителя по предметам: ${auto.withoutTeachers.join(', ')}. Откройте «Классы» → класс → «Учителя по предметам».`, `No subject teachers: ${auto.withoutTeachers.join(', ')}. Open “Classes” → the class → “Subject teachers”.`)}</span>}
+            {auto.missing.length > 0 && <span>{t(language, 'Sig‘magan darslar (o‘qituvchining bo‘sh soati yo‘q)', 'Не поместились (у учителя нет свободных часов)', 'Did not fit (the teacher has no free hours)')}: {auto.missing.map((item) => `${item.className} ${subjectLabel(item.subject, language)} — ${item.lessons} (${item.teacher})`).join('; ')}</span>}
+          </div>
+        </div>
+      )}
       {data.classes.length === 0 ? <div className="notice">{t(language, 'Avval sinflarni qo‘shing.', 'Сначала добавьте классы.', 'Add classes first.')}</div> : (
         <div className="tt-scroll">
           <table className="tt-grid">
@@ -203,7 +241,6 @@ export function TimetableEditor({ schoolId, language }: { schoolId: string; lang
         <div className="row tt-actions">
           <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}><Save size={15} /> {t(language, 'Saqlash', 'Сохранить расписание', 'Save timetable')}</button>
           <button type="button" className="btn" disabled={busy || !classId} onClick={() => setPasteOpen((open) => !open)}><ClipboardPaste size={15} /> {t(language, 'Excel’dan qo‘yish', 'Вставить из Excel', 'Paste from Excel')}</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => void fillDemo()}><Sparkles size={15} /> {t(language, 'Namuna bilan to‘ldirish', 'Заполнить примером', 'Fill with an example')}</button>
           {dirty && <span className="muted">{t(language, 'Saqlanmagan o‘zgarishlar bor', 'Есть несохранённые изменения', 'Unsaved changes')}</span>}
         </div>
       )}

@@ -74,6 +74,7 @@ type Copy = {
   noClasses: string;
   factsHidden: string;
   modelsTitle: string;
+  modelAuthor: string;
   modelsHint: string;
   modelsSearching: string;
   modelsEmpty: string;
@@ -121,6 +122,7 @@ const COPY: Record<Language, Copy> = {
     noClasses: 'Нет привязанных классов — тема будет доступна всем.',
     factsHidden: 'Факты скрыты. Нажмите на иконку, чтобы прочитать.',
     modelsTitle: 'Подробные 3D-модели',
+    modelAuthor: 'автор',
     modelsHint: 'Настоящие 3D-модели — их можно вращать мышкой и рассматривать.',
     modelsSearching: 'Загружаем 3D-модели…',
     modelsEmpty: 'По этой теме пока нет моделей.',
@@ -166,6 +168,7 @@ const COPY: Record<Language, Copy> = {
     noClasses: 'Bog‘langan sinf yo‘q — mavzu hammaga ochiq bo‘ladi.',
     factsHidden: 'Faktlar yashirilgan. O‘qish uchun belgini bosing.',
     modelsTitle: 'Batafsil 3D-modellar',
+    modelAuthor: 'muallif',
     modelsHint: 'Haqiqiy 3D-modellar — sich ularni aylantirib ko‘rishingiz mumkin.',
     modelsSearching: 'Mavzu bo‘yicha 3D-modellar izlanmoqda…',
     modelsEmpty: 'Bu mavzu uchun hozircha modellar yo‘q.',
@@ -211,6 +214,7 @@ const COPY: Record<Language, Copy> = {
     noClasses: 'No linked class — the topic is open to everyone.',
     factsHidden: 'Facts are hidden. Tap the icon to read them.',
     modelsTitle: 'Detailed 3D models',
+    modelAuthor: 'author',
     modelsHint: 'Real 3D models — you can turn them with the mouse and look around.',
     modelsSearching: 'Looking for 3D models on this topic…',
     modelsEmpty: 'There are no ready-made models for this topic yet.',
@@ -617,7 +621,7 @@ function Models3dPanel({ topic, copy, query: preset }: { topic: LessonTopic; cop
             allowFullScreen
           />
           <p className="muted topic-models3d-caption">
-            <b>{active.name}</b>
+            <b>{active.name}</b>{active.author ? <> · {copy.modelAuthor}: {active.author}</> : null}
           </p>
         </div>
         <div className="topic-models3d-list">

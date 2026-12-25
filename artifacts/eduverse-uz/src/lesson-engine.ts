@@ -212,13 +212,62 @@ export function missionScenarios(topic: CourseTopic, subject: CourseBook['subjec
 /* ------------------------------------------------------------------ */
 /* Questions from the topic's tasks                                     */
 /* ------------------------------------------------------------------ */
-function otherAnswers(topic: CourseTopic): string[] {
-  const book = bookOf(topic);
-  const pool = (book?.topics ?? []).filter((item) => item.key !== topic.key).flatMap((item) => item.tasks.map((task) => task.a));
-  return pool.filter((answer) => answer.length < 220);
+const firstWord = (text: string) => text.trim().toLowerCase().split(/[\s,?!.:]+/)[0] ?? '';
+const unitOf = (text: string) => text.match(/\d\s*([^\d\s.,;:()=+−-]+)/)?.[1]?.toLowerCase() ?? '';
+
+/**
+ * Wrong options that look like the right one: the same kind of question, a number for a number,
+ * a similar length, the same chapter. Otherwise the right answer is seen at a glance.
+ */
+function wrongAnswers(topic: CourseTopic, task: { q: string; a: string }, seed: string): string[] {
+  const numeric = /\d/.test(task.a);
+  const unit = unitOf(task.a);
+  const pool = (bookOf(topic)?.topics ?? []).flatMap((item) => item.tasks.map((other) => ({ ...other, own: item.key === topic.key, near: item.chapter === topic.chapter })))
+    // Another task of the same topic may also be right, so its answer is never offered as wrong.
+    .filter((other) => !other.own && other.a !== task.a && other.a.length < 220);
+  const distance = (other: { q: string; a: string; near: boolean }) =>
+    Math.abs(Math.log(other.a.length / task.a.length)) * 2
+    + (/\d/.test(other.a) === numeric ? 0 : 3)
+    + (unit && unitOf(other.a) !== unit ? 1.5 : 0)
+    + (firstWord(other.q) === firstWord(task.q) ? 0 : 1)
+    + (other.near ? 0 : 0.7);
+  const ranked = shuffle(pool, seed).map((other) => ({ a: other.a, d: distance(other) })).sort((x, y) => x.d - y.d);
+  return [...new Set(ranked.map((item) => item.a))].slice(0, 3);
 }
 
-/** Multiple choice: the task's answer among answers to other questions of the same book. */
+const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 1 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 2 : 5);
+
+/**
+ * A calculation is asked by its result: "4 · 3 / 2 = 6 отрезков" gives «6 отрезков» among near numbers.
+ * The way to the result stays in the explanation, so the options do not give it away.
+ */
+export function numberChoices(task: { q: string; a: string }, seed: string): { right: string; wrong: string[] } | null {
+  if (/[;→:]| — |^(да|нет)[ ,.]/i.test(task.a)) return null;
+  const last = task.a.trim().replace(/\.$/, '').split(/[=≈]/).pop()!.trim();
+  const found = last.match(/^([−-]?)(\d{1,3}(?: \d{3})+|\d+)(?:([.,])(\d+))?(\s?[^\d\s(][^\d(]{0,24})?$/);
+  if (!found) return null;
+  const [, sign, whole, comma, part, rest = ''] = found;
+  if (/[+·×/*^,]/.test(rest)) return null;
+  const digits = part?.length ?? 0;
+  const value = Number(`${whole!.replace(/ /g, '')}${part ? `.${part}` : ''}`);
+  if (!value) return null;
+  const step = digits ? 10 ** -digits : value >= 1000 ? 10 ** (String(value).match(/0*$/)![0].length || 1) : 1;
+  const candidates = [value * 2, value / 2, value * 10, value + step, value - step, value + 2 * step, value + 10 * step, value - 10 * step, value * 1.5]
+    .map((item) => Number(item.toFixed(digits)))
+    .filter((item) => item > 0 && item !== value && (digits > 0 || !/^\s?[а-яё]{4,}/i.test(rest) || plural(item) === plural(value)) && !(/^\s?%/.test(rest) && value <= 100 && item > 100) && !(/^°(?!C)/.test(rest) && item > 360 && value <= 360));
+  const show = (item: number) => {
+    const [int, frac] = String(item).split('.');
+    return `${sign}${whole!.includes(' ') || int!.length > 4 ? int!.replace(/\B(?=(\d{3})+$)/g, ' ') : int}${frac ? `${comma}${frac}` : ''}${rest}`;
+  };
+  const right = last;
+  const wrong = shuffle([...new Set(candidates.map(show))].filter((item) => item !== right), seed).slice(0, 3);
+  return wrong.length === 3 ? { right, wrong } : null;
+}
+
+/** "Match the scientists…" cannot be asked with four options: it is asked only when the topic has nothing else. */
+const isMatching = (question: string) => /^(соотнесите|установите соответствие|заполните)/i.test(question.trim());
+
+/** Multiple choice: the task's answer among near numbers or similar answers of the same book. */
 export function topicQuestions(topic: CourseTopic, limit = 8, salt = 'test'): Choice[] {
   // A topic prepared from the school's own book has a ready test.
   if (topic.test?.length) {
@@ -228,11 +277,12 @@ export function topicQuestions(topic: CourseTopic, limit = 8, salt = 'test'): Ch
       return { id: `${salt}:t${index}`, prompt: item.q, choices: order.map((entry) => entry.choice), correct: order.findIndex((entry) => entry.i === item.correct), why: item.choices[item.correct] ?? '' };
     });
   }
-  const pool = otherAnswers(topic);
-  return topic.tasks.slice(0, limit).map((task, index) => {
-    const wrong = shuffle(pool.filter((answer) => answer !== task.a), `${topic.key}:${salt}:${index}`).slice(0, 3);
-    const order = shuffle([task.a, ...wrong], `${topic.key}:${salt}:o${index}`);
-    return { id: `${salt}:q${index}`, prompt: task.q, choices: order, correct: order.indexOf(task.a), why: task.a };
+  const askable = topic.tasks.filter((task) => !isMatching(task.q));
+  return (askable.length ? askable : topic.tasks).slice(0, limit).map((task, index) => {
+    const seed = `${topic.key}:${salt}:${index}`;
+    const { right, wrong } = numberChoices(task, seed) ?? { right: task.a, wrong: wrongAnswers(topic, task, seed) };
+    const order = shuffle([right, ...wrong], `${topic.key}:${salt}:o${index}`);
+    return { id: `${salt}:q${index}`, prompt: task.q, choices: order, correct: order.indexOf(right), why: task.a };
   });
 }
 
@@ -297,7 +347,8 @@ export function checkShortAnswer(given: string, reference: string): { ok: boolea
   const mine = words(given);
   const hit = key.filter((stem) => mine.some((word) => word.startsWith(stem))).length;
   const share = hit / key.length;
-  return { ok: share >= 0.45, close: share >= 0.2 };
+  // An answer in one's own words to a long text need not repeat half of it: five key words are enough.
+  return { ok: share >= 0.45 || hit >= 5, close: share >= 0.2 };
 }
 
 /* ------------------------------------------------------------------ */

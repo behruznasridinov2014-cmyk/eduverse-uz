@@ -178,7 +178,7 @@ export function parseSchoolList(text: string): { rows: ListRow[]; errors: number
 }
 
 /** A ready example list: shows the format and fills the form for a try. */
-export const SCHOOL_LIST_SAMPLE = `Директор: Рахимова Нигора Алишеровна
+const SCHOOL_LIST_SAMPLE = `Директор: Рахимова Нигора Алишеровна
 Завуч: Каримов Акмал Тохирович
 
 Учителя:
@@ -191,3 +191,20 @@ export const SCHOOL_LIST_SAMPLE = `Директор: Рахимова Нигор
 
 7-Б
 Турсунов Жасур Бахтиёрович`;
+
+const SCHOOL_LIST_SAMPLE_LATIN = `Direktor: Rahimova Nigora Alisherovna
+Zavuch: Karimov Akmal Tohirovich
+
+O‘qituvchilar:
+Ibragimova Shahnoza Ravshanovna — matematika, fizika
+Ahmedov Farruh Bahromovich — biologiya
+
+7-A
+Karimova Aziza Rustamovna  +998 90 123 45 67  Karimov Rustam
+Yusupov Bekzod Aliyevich
+
+7-B
+Tursunov Jasur Baxtiyorovich`;
+
+/** The example in the letters the reader uses: Cyrillic in Russian, Latin in Uzbek and English. */
+export const schoolListSample = (language: string) => (language === 'Русский' ? SCHOOL_LIST_SAMPLE : SCHOOL_LIST_SAMPLE_LATIN);

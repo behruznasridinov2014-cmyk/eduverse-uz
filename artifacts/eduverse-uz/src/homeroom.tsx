@@ -4,8 +4,11 @@ import { CalendarCheck2, Check, KeyRound, Lightbulb, Plus, Undo2, UserPlus, User
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
 import { Select } from './ui/select';
+import { DateField } from './ui/date-field';
 import { subjectLabel } from './ui/config';
 import { CredentialCard } from './ui/credentials';
+import { ClassReportCards } from './report-card';
+import { AbsenceInbox } from './absence-notice';
 import './class-setup.css';
 
 /*
@@ -59,15 +62,17 @@ export function HomeroomPanel({ language }: { language: Language }) {
 }
 
 function HomeroomBody({ klass, language, reload }: { klass: HomeClass; language: Language; reload: () => void }) {
-  const [tab, setTab] = useState<'people' | 'absences'>('people');
+  const [tab, setTab] = useState<'people' | 'absences' | 'cards'>('people');
   const waiting = klass.absences.filter((item) => item.status === 'absent').length;
   return (
     <>
-      <div className="cw-segment" role="tablist">
+      <AbsenceInbox language={language} classId={klass.id} onAnswered={reload} />
+      <div className="cw-segment cw-segment-3" role="tablist">
         <button type="button" role="tab" aria-selected={tab === 'people'} className={tab === 'people' ? 'on' : ''} onClick={() => setTab('people')}>{t(language, 'O‘quvchi va ota-ona', 'Ученики и родители', 'Pupils and parents')}</button>
         <button type="button" role="tab" aria-selected={tab === 'absences'} className={tab === 'absences' ? 'on' : ''} onClick={() => setTab('absences')}>{t(language, 'Qoldirishlar', 'Пропуски', 'Absences')}{waiting > 0 && <span className="cw-count">{waiting}</span>}</button>
+        <button type="button" role="tab" aria-selected={tab === 'cards'} className={tab === 'cards' ? 'on' : ''} onClick={() => setTab('cards')}>{t(language, 'Tabellar', 'Табели', 'Report cards')}</button>
       </div>
-      {tab === 'people' ? <People klass={klass} language={language} reload={reload} /> : <Absences klass={klass} language={language} reload={reload} />}
+      {tab === 'people' ? <People klass={klass} language={language} reload={reload} /> : tab === 'cards' ? <ClassReportCards classId={klass.id} language={language} /> : <Absences klass={klass} language={language} reload={reload} />}
     </>
   );
 }
@@ -208,7 +213,7 @@ function Absences({ klass, language, reload }: { klass: HomeClass; language: Lan
       {ahead ? (
         <div className="cw-form">
           <Select className="input" value={aheadPupil} onChange={(_event, value) => setAheadPupil(value)} options={[{ value: '', label: t(language, 'O‘quvchini tanlang', 'Выберите ученика', 'Choose a pupil') }, ...klass.pupils.map((pupil) => ({ value: pupil.id, label: pupil.name }))]} />
-          <input className="input" type="date" value={aheadDate} onChange={(event) => setAheadDate(event.target.value)} />
+          <DateField className="input" type="date" value={aheadDate} onChange={(event) => setAheadDate(event.target.value)} />
           {aheadPupil && aheadDate && reasonPicker(() => void excuse(aheadPupil, aheadDate))}
         </div>
       ) : (

@@ -281,6 +281,19 @@ router.post("/topics", requireAuthenticatedRole("teacher", "school_director", "s
   res.status(201).json({ topic: created, aiConfigured: isAiConfigured() });
 });
 
+/**
+ * A topic is either published for everybody or bound to a class. Members of the class read a
+ * published topic (it is shown in their online lesson); drafts are for its managers only.
+ */
+async function canReadTopic(viewer: { id: string; role: AccountRole }, topic: { status: string; classId: string | null; createdBy: string }): Promise<boolean> {
+  if (topic.status === "published" && !topic.classId) return true;
+  if (topic.createdBy === viewer.id || isGlobalAdminRole(viewer.role)) return true;
+  if (!topic.classId) return false;
+  return topic.status === "published"
+    ? canViewClass(viewer.id, viewer.role, topic.classId)
+    : canManage(viewer.id, viewer.role, topic.classId);
+}
+
 router.get(
   "/topics/:topicId",
   requireAuthenticatedRole(
@@ -302,23 +315,9 @@ router.get(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    // A topic is either published for everybody or bound to a class. Drafts
-    // and topics of other classes stay hidden.
-    if (topic.status !== "published" || topic.classId) {
-      const allowed =
-        topic.createdBy === viewer.id ||
-        isGlobalAdminRole(viewer.role) ||
-        (topic.classId
-          ? topic.status === "published"
-            // Members of the class read the published topic (it is shown in
-            // their online lesson); only managers see drafts.
-            ? await canViewClass(viewer.id, viewer.role, topic.classId)
-            : await canManage(viewer.id, viewer.role, topic.classId)
-          : false);
-      if (!allowed) {
-        res.status(403).json({ error: "You cannot read this topic." });
-        return;
-      }
+    if (!(await canReadTopic(viewer, topic))) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     res.json({ topic });
   },
@@ -342,23 +341,9 @@ router.post(
       res.status(404).json({ error: "Topic not found." });
       return;
     }
-    let studentName = readString(req.body, "studentName", 80);
-    const studentId = readString(req.body, "studentId", 64);
-    if (!studentName && studentId && isValidUuid(studentId)) {
-      const [row] = await db
-        .select({ username: usersTable.username })
-        .from(usersTable)
-        .where(eq(usersTable.id, studentId))
-        .limit(1);
-      studentName = row?.username;
-    }
-    if (!studentName && viewer.role === "student") {
-      const [row] = await db
-        .select({ username: usersTable.username })
-        .from(usersTable)
-        .where(eq(usersTable.id, viewer.id))
-        .limit(1);
-      studentName = row?.username ?? "Ученик";
+    if (!(await canReadTopic(viewer, topic))) {
+      res.status(403).json({ error: "You cannot read this topic." });
+      return;
     }
     const difficultyRaw = readString(req.body, "difficulty", 20);
     const difficulty = difficultyRaw === "support" || difficultyRaw === "challenge" ? difficultyRaw : "core";
@@ -369,7 +354,6 @@ router.post(
     const question = await generateStudentQuestion(
       topic.subject,
       topic.title,
-      studentName ?? "Ученик",
       { weakAreas, difficulty },
     );
     res.json({ question });
@@ -875,6 +859,12 @@ router.get(
       .from(attendanceTable)
       .where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date), eq(attendanceTable.subject, subject)));
     const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+    // Known in advance (a note, or the parent's «ребёнка не будет»): the lesson opens with «excused» already set.
+    if (subject) {
+      const wholeDay = await db.select().from(attendanceTable)
+        .where(and(eq(attendanceTable.classId, classId), eq(attendanceTable.attendanceDate, date), eq(attendanceTable.subject, ""), eq(attendanceTable.status, "excused")));
+      for (const mark of wholeDay) if (!byStudent.has(mark.studentId)) byStudent.set(mark.studentId, mark);
+    }
 
     const mayManage = await canManage(viewer.id, viewer.role, classId);
     res.json({
@@ -1133,7 +1123,7 @@ router.post("/classes/:classId/announcements", requireAuthenticatedRole(...staff
   const parentRows = studentIds.length ? await db.select({ parentId: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, studentIds)) : [];
   const [ctx] = await db.select({ name: classesTable.name }).from(classesTable).where(eq(classesTable.id, classId)).limit(1);
   await notifyUsers([...studentIds, ...parentRows.map((row) => row.parentId)], (lang) => `📢 <b>${tl(lang, "E’lon", "Объявление", "Announcement")} · ${escapeHtml(ctx?.name ?? "")}</b>\n\n${escapeHtml(body)}`);
-  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", `Объявление · ${ctx?.name ?? ""}`, body, "/dashboard");
+  await pushNotice([...studentIds, ...parentRows.map((row) => row.parentId)], "announcements", (lang) => `${tl(lang, "E’lon", "Объявление", "Notice")} · ${ctx?.name ?? ""}`, body, "/dashboard");
   res.status(201).json({ announcement: created });
 });
 

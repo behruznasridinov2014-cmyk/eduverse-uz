@@ -168,13 +168,21 @@ const STATUS_TEXT: Record<string, [string, string, string]> = {
   school_admin: ['Администратор школы', 'Maktab ma’muri', 'School admin'],
 };
 
+/* "30-noy, 18:59": browsers often have no Uzbek month names, so they are written here. */
+const UZ_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+export function uzDate(date: Date, withTime = false): string {
+  const day = `${date.getDate()}-${UZ_SHORT[date.getMonth()]}`;
+  return withTime ? `${day}, ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` : day;
+}
+
 export function formatDue(value: string | null | undefined): string {
   const lang = uiLanguage();
   const none = lang === 'ru' ? 'Без срока' : lang === 'en' ? 'No due date' : 'Muddatsiz';
   if (!value) return none;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return none;
-  return date.toLocaleString(lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-GB' : 'ru-RU', {
+  if (lang === 'uz') return uzDate(date, true);
+  return date.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',

@@ -104,10 +104,19 @@ export function Select({ value, onChange, options, children, placeholder, id, cl
         ? { left, minWidth: Math.min(trigger.width, viewW - edge * 2), maxWidth: viewW - edge * 2, bottom: viewH - trigger.top + gap, maxHeight, transformOrigin: 'bottom center' }
         : { left, minWidth: Math.min(trigger.width, viewW - edge * 2), maxWidth: viewW - edge * 2, top: trigger.bottom + gap, maxHeight });
     };
+    // The page moved so far that the field went under the header (or off the screen): the list closes with it.
+    const onScroll = (event: Event) => {
+      if (listRef.current && event.target instanceof Node && listRef.current.contains(event.target)) return;
+      const trigger = buttonRef.current?.getBoundingClientRect();
+      const inModal = Boolean(buttonRef.current?.closest('[role="dialog"]'));
+      const header = inModal ? 0 : document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0;
+      if (trigger && (trigger.top < header || trigger.top > window.innerHeight)) setOpen(false);
+      else update();
+    };
     update();
     window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+    window.addEventListener('scroll', onScroll, true);
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', onScroll, true); };
   }, [open, items.length]);
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
   useEffect(() => { if (open) setActive(selectedIndex >= 0 ? selectedIndex : Math.max(0, items.findIndex((item) => !item.disabled))); }, [open, selectedIndex, items]);

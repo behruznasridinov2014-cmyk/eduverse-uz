@@ -3,7 +3,7 @@ import { assignmentsTable, classesTable, classMembersTable, courseProgressTable,
 import { sameSubject, type PlanTopic } from "./book-plan";
 import { lessonReader } from "../routes/timetable";
 import { pushNotice, withParents } from "./inbox";
-import { escapeHtml, notifyUsers, subjectText, tl } from "./notify";
+import { escapeHtml, notifyUsers, subjectPlain, subjectText, tl } from "./notify";
 import BOOKS from "./book-topics.json";
 import { logger } from "./logger";
 
@@ -129,7 +129,7 @@ async function pupilsAndParents(classId: string): Promise<string[]> {
 async function bellHomework(classId: string, title: string, homework: string, subject: string): Promise<void> {
   try {
     const people = await pupilsAndParents(classId);
-    if (people.length) await pushNotice(people, "homework", `Домашнее задание: ${subject}`, `${title} — ${homework}`, "/classes");
+    if (people.length) await pushNotice(people, "homework", (lang) => `${tl(lang, "Uy vazifasi", "Домашнее задание", "Homework")}: ${subjectPlain(lang, subject)}`, `${title} — ${homework}`, "/classes");
   } catch (error) {
     logger.warn({ err: error }, "homework notice was not sent");
   }

@@ -36,6 +36,7 @@ import type { AppLanguage } from './localization';
 import { ForgotPassword } from './forgot-password';
 import { getAuthErrorMessage, useAuth } from './auth-context';
 import { QrApprovePanel, QrSignInPanel, QR_COPY } from './qr-login';
+import { RightsLine } from './legal';
 import { QrScannerButton } from './qr-scanner';
 import { UserAvatar, useMustChangePassword } from './school-tools';
 import { ProfileSections } from './account';
@@ -274,7 +275,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'Maktab administratori',
     education_admin: 'Ta’lim boshqaruvi vakili',
     ministry_admin: 'Vazirlik administratori',
-    platform_superadmin: 'Platforma superadministratori',
+    platform_superadmin: 'Platforma egasi',
   },
   Русский: {
     student: 'Ученик',
@@ -284,7 +285,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'Администратор школы',
     education_admin: 'Представитель управления образования',
     ministry_admin: 'Администратор министерства',
-    platform_superadmin: 'Суперадминистратор платформы',
+    platform_superadmin: 'Владелец платформы',
   },
   English: {
     student: 'Student',
@@ -294,7 +295,7 @@ const ROLE_LABELS: Record<AppLanguage, Record<User['role'], string>> = {
     school_admin: 'School administrator',
     education_admin: 'Education authority representative',
     ministry_admin: 'Ministry administrator',
-    platform_superadmin: 'Platform superadministrator',
+    platform_superadmin: 'Platform owner',
   },
 };
 
@@ -867,7 +868,7 @@ function AuthFrame({
         </aside>
         <section className="auth-panel">{children}</section>
       </main>
-      <footer className="auth-footer">EDUVERSE-UZ <span>·</span> {copy.openMaterials}</footer>
+      <footer className="auth-footer"><RightsLine language={language} /></footer>
     </div>
   );
 }
@@ -1126,6 +1127,7 @@ export function ProfilePage({
           {copy.logout}
         </button>
       </div>
+      <RightsLine language={language} />
     </section>
   );
 }

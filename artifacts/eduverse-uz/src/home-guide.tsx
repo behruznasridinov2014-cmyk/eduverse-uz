@@ -45,8 +45,8 @@ const GUIDES: Record<string, Guide> = {
   school_director: {
     need: ['Sizdan: sinflarni yaratish, loginlarni tarqatish va jadvalni to‘ldirish. Qolganini o‘qituvchilar qiladi.', 'От вас: создать классы, раздать логины и заполнить расписание. Остальное делают учителя.', 'From you: create the classes, hand out logins, fill in the timetable. Teachers do the rest.'],
     steps: [
-      step('/school?tab=classes', ['Sinflarni yarating', 'Создайте классы', 'Create the classes'], ['Sinf va til → sinf rahbari → o‘quvchilar → fan o‘qituvchilari. Yordamchi qadam-baqadam olib boradi.', 'Класс и язык → кл. руководитель → ученики → учителя по предметам. Мастер ведёт по шагам.', 'Class and language → class teacher → pupils → subject teachers, step by step.']),
-      step('/school?tab=classes', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Oxirgi qadamda «Loginlarni chop etish» — har biriga qog‘ozcha.', 'На последнем шаге «Распечатать логины» — каждому листочек.', 'On the last step, «Print logins» gives each person a slip.']),
+      step('/classes', ['Sinflarni yarating', 'Создайте классы', 'Create the classes'], ['Sinf va til → sinf rahbari → o‘quvchilar → fan o‘qituvchilari. Yordamchi qadam-baqadam olib boradi.', 'Класс и язык → кл. руководитель → ученики → учителя по предметам. Мастер ведёт по шагам.', 'Class and language → class teacher → pupils → subject teachers, step by step.']),
+      step('/classes', ['Loginlarni chop eting', 'Распечатайте логины', 'Print the logins'], ['Oxirgi qadamda «Loginlarni chop etish» — har biriga qog‘ozcha.', 'На последнем шаге «Распечатать логины» — каждому листочек.', 'On the last step, «Print logins» gives each person a slip.']),
       step('/schedule', ['Dars jadvalini to‘ldiring', 'Заполните расписание', 'Fill in the timetable'], ['O‘qituvchilar darslarini shu yerdan ko‘radi.', 'Учителя видят свои уроки отсюда.', 'Teachers see their lessons from here.']),
       step('/analytics', ['Natijalarni kuzating', 'Следите за результатами', 'Follow the results'], ['Davomat va baholar sinflar bo‘yicha.', 'Давомат и оценки по классам.', 'Attendance and marks by class.']),
     ],
@@ -56,16 +56,8 @@ const GUIDES: Record<string, Guide> = {
     steps: [
       step('/schedule', ['Dars jadvali', 'Расписание', 'Timetable'], ['Darslar va qo‘ng‘iroqlar.', 'Уроки и звонки.', 'Lessons and bells.']),
       step('/changes', ['Almashtirishlar', 'Замены', 'Substitutions'], ['O‘qituvchi kelmasa — kim almashtiradi.', 'Если учитель не пришёл — кто заменит.', 'Who covers an absent teacher.']),
-      step('/school?tab=add', ['O‘quvchi qo‘shing', 'Добавьте учеников', 'Add pupils'], ['«Qo‘shish» → «Ro‘yxat», keyin loginlarni chop eting.', '«Добавить» → «Списком», потом распечатайте логины.', '«Add» → «A list», then print the logins.']),
+      step('/school/people?add=1', ['O‘quvchi qo‘shing', 'Добавьте учеников', 'Add pupils'], ['«Qo‘shish» → «Ro‘yxat», keyin loginlarni chop eting.', '«Добавить» → «Списком», потом распечатайте логины.', '«Add» → «A list», then print the logins.']),
       step('/analytics', ['Natijalar', 'Результаты', 'Results'], ['Davomat va baholar sinflar bo‘yicha.', 'Давомат и оценки по классам.', 'Attendance and marks by class.']),
-    ],
-  },
-  platform_superadmin: {
-    need: ['Siz maktab va direktorni yaratasiz, qolganini maktab o‘zi qiladi.', 'Вы создаёте школу и директора, остальное школа делает сама.', 'You create the school and its director; the school does the rest.'],
-    steps: [
-      step('/admin?new=1', ['Maktab yarating', 'Создайте школу', 'Create a school'], ['«Yangi maktab» — nomi va hudud.', '«Новая школа» — название и регион.', '«New school»: name and region.']),
-      step('/admin?new=1', ['Direktorni qo‘shing', 'Добавьте директора', 'Add the director'], ['Keyingi qadamda: F.I.Sh. va telefon, login darhol chiqadi.', 'Следующий шаг: ФИО и телефон, логин появится сразу.', 'Next step: name and phone; the login appears at once.']),
-      step('/admin?new=1', ['Loginni direktorga bering', 'Отдайте логин директору', 'Give the director the login'], ['Qolganini (sinflar, o‘quvchilar, kurator) direktor o‘zi qiladi.', 'Остальное (классы, ученики, куратор) директор сделает сам.', 'The director does the rest (classes, pupils, class teacher).']),
     ],
   },
 };

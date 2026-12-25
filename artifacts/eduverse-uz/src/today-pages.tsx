@@ -49,7 +49,7 @@ function LessonActions({ lesson, topic, user, language, onOpen }: { lesson: Toda
       {staff && <button type="button" className="btn small" onClick={() => setAttendance(true)}><CalendarCheck2 size={14} /> {t(language, 'Davomat', 'Давомат', 'Attendance')}</button>}
       {user.role === 'teacher' && topic && book && <button type="button" className="btn small primary" onClick={() => requestClass3D(topic.key)}><Box size={14} /> {t(language, '3D sinfga', '3D классу', '3D for the class')}</button>}
       {user.role === 'teacher' && <button type="button" className="btn small" onClick={() => onOpen('/lesson')}><MonitorPlay size={14} /> {t(language, 'Onlayn dars', 'Онлайн-урок', 'Online lesson')}</button>}
-      {book && topic && <button type="button" className="btn small" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={14} /> {t(language, 'Darslik', 'Учебник', 'Textbook')}</button>}
+      {book && topic && <button type="button" className="btn small hide-in-test" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={14} /> {t(language, 'Darslik', 'Учебник', 'Textbook')}</button>}
       {attendance && (
         <Modal wide title={`${t(language, 'Davomat', 'Давомат', 'Attendance')} · ${lesson.className} · ${lessonSubjectName(lesson.subject, language)}`} onClose={() => setAttendance(false)}>
           <AttendancePage user={user} language={language} lesson={{ classId: lesson.classId, subject: lesson.subject }} onOpen3D={() => setAttendance(false)} />

@@ -481,7 +481,7 @@ router.post(
       .returning();
     if (host.role === "teacher") {
       const students = await studentsOfClasses(classId ? [classId] : await teacherClassIds(host.id));
-      await pushNotice(students, "lessons", `Начался онлайн-урок: ${room?.title ?? ""}`, `Код: ${room?.code ?? ""}`, "/lesson");
+      await pushNotice(students, "lessons", (lang) => `${tl(lang, "Onlayn dars boshlandi", "Начался онлайн-урок", "An online lesson has started")}: ${room?.title ?? ""}`, (lang) => `${tl(lang, "Kod", "Код", "Code")}: ${room?.code ?? ""}`, "/lesson");
       await notifyUsers(await withParents(students), (lang) => `🎥 <b>${tl(lang, "Onlayn dars boshlandi", "Начался онлайн-урок", "An online lesson has started")}</b>\n📖 ${escapeHtml(room?.title ?? "")}\n\n${tl(lang, "Kirish", "Войти на урок", "Join")}: https://eduverse-uz1.vercel.app/lesson`);
     }
     res.status(201).json({ room });
@@ -628,7 +628,7 @@ router.post(
       res.status(404).json({ error: "Lesson room not found." });
       return;
     }
-    await db
+    const left = await db
       .update(lessonRoomParticipantsTable)
       .set({ leftAt: new Date() })
       .where(
@@ -636,8 +636,10 @@ router.post(
           eq(lessonRoomParticipantsTable.roomId, room.id),
           eq(lessonRoomParticipantsTable.userId, viewer.id),
         ),
-      );
-    await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
+      )
+      .returning({ id: lessonRoomParticipantsTable.id });
+    // Only somebody who really was in the lesson can tell the others that they left.
+    if (left.length > 0) await appendSignal(room.id, { from: viewer.id, to: "all", kind: "control", payload: { event: "left" } });
     res.status(204).end();
   },
 );

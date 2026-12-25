@@ -556,8 +556,18 @@ html[data-theme="night"] .lesson-now-text small { color: #a9b3bb; }
 }
 
 /* Test questions can't be selected or copied; hidden while the pupil is in another window. */
-.protected { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: filter .2s var(--ease); }
-.protected.is-away { filter: blur(14px); }
+.protected { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.protected { position: relative; }
+/* Nothing of the question may stay readable under the cover: no fade, no see-through. */
+.protected.is-away > :not(.protected-cover) { visibility: hidden !important; }
+.protected.is-away > :not(.protected-cover) * { visibility: hidden !important; transition: none !important; }
+body.is-testing .hide-in-test { display: none; }
+.protected-cover { position: absolute; inset: 0; z-index: 6; display: grid; align-content: start; justify-content: center; padding-top: 48px !important; justify-items: center; gap: 6px; padding: 16px; border-radius: inherit; background: var(--surface, #fff); color: var(--text); text-align: center; }
+.protected-cover span { color: var(--text-2); font-size: 13px; }
+/* The pupil's name across the question: a photo of the screen shows whose it is. */
+.protected-mark { position: absolute; inset: 0; z-index: 5; display: flex; flex-wrap: wrap; align-content: space-around; justify-content: space-around; gap: 34px 44px; overflow: hidden; border-radius: inherit; pointer-events: none; opacity: .1; font-size: 13px; font-weight: 600; }
+.protected-mark i { font-style: normal; transform: rotate(-18deg); white-space: nowrap; }
+.protected-count { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: #b0442e; font-size: 13px; }
 @media print { .protected { display: none !important; } }
 .protected input, .protected textarea { -webkit-user-select: text; user-select: text; }
 
@@ -647,4 +657,12 @@ html[data-theme="night"] .pulse-ring { background: radial-gradient(closest-side,
   .pulse-grid { grid-template-columns: 1fr 1fr; }
   .pulse-hero { grid-column: 1 / -1; }
   .topics-ahead-item { grid-template-columns: 58px minmax(0, 1fr) auto; }
+}
+.journal-day-test { display: block; margin-top: 2px; color: var(--text-2); font-size: 12px; font-weight: 500; white-space: normal; }
+.journal-day-test .ls-left-test { display: inline; color: #b0442e; font-size: inherit; }
+/* The names stay on the left while the dates move under them: nothing may show through. */
+.class-journal-table .journal-name { background: #fbf8f1 !important; }
+html[data-theme="night"] .class-journal-table .journal-name { background: #18213a !important; }
+@media (max-width: 760px) {
+  .class-journal-table .journal-name { min-width: 128px; max-width: 138px; white-space: normal; font-size: 13px; line-height: 1.3; padding-right: 6px; }
 }

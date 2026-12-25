@@ -516,7 +516,7 @@ export function CoursePage({ user, school, language, onOpen, lesson, lessonActio
               {marks.has(topic.key) && <span className="tag green"><Users size={12} /> {t(language, `Sinfda o‘tildi: ${markDate(topic.key)}`, `Пройдено в классе: ${markDate(topic.key)}`, `Covered in class: ${markDate(topic.key)}`)}</span>}
             </div>}
             <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              {pdfPage && <button type="button" className="btn" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={15} /> {lesson ? t(language, 'Darslik', 'Учебник', 'Textbook') : t(language, `Darslikda ochish · ${topic.page}-bet`, `Открыть в учебнике · стр. ${topic.page}`, `Open in textbook · p. ${topic.page}`)}</button>}
+              {pdfPage && <button type="button" className="btn hide-in-test" onClick={() => openTextbook(book, topic, onOpen)}><BookOpen size={15} /> {lesson ? t(language, 'Darslik', 'Учебник', 'Textbook') : t(language, `Darslikda ochish · ${topic.page}-bet`, `Открыть в учебнике · стр. ${topic.page}`, `Open in textbook · p. ${topic.page}`)}</button>}
               {isTeacher && !lesson && <button type="button" className="btn primary" onClick={() => onOpen(`/lesson/course:${topic.key}`)}><MonitorPlay size={15} /> {t(language, 'Shu mavzuda dars', 'Урок по этой теме', 'Lesson on this topic')}</button>}
             </div>
           </header>}

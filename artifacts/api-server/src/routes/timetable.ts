@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, or, type SQL } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import {
   classMembersTable,
+  classSubjectTeachersTable,
   classesTable,
   db,
   lessonDayTopicsTable,
@@ -18,6 +19,7 @@ import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { writeAudit } from "../lib/audit";
 import { remindTrainer } from "./course";
+import { buildTimetable } from "../lib/auto-timetable";
 import { giveBookHomework } from "../lib/book-homework";
 import { retimeSchool } from "./school-books";
 
@@ -187,6 +189,34 @@ router.put("/schools/:schoolId/timetable", requireAuthenticatedRole(...MANAGERS)
   // Book plans that follow the timetable take its new number of lessons a week.
   await retimeSchool(schoolId).catch(() => { /* the timetable is saved anyway */ });
   res.json({ ...(await loadTimetable(schoolId)), canEdit: true });
+});
+
+/**
+ * A timetable made from the teachers chosen in the class wizard. Only classes without lessons are filled;
+ * nothing is saved here: the director looks at it, changes what is needed and saves it.
+ */
+router.post("/schools/:schoolId/timetable/auto", requireAuthenticatedRole(...MANAGERS), editLimiter, async (req, res) => {
+  const schoolId = String(req.params.schoolId);
+  if (!isValidUuid(schoolId)) { res.status(400).json({ error: "Invalid school." }); return; }
+  if (!(await canEdit(viewerOf(res), schoolId))) { res.status(403).json({ error: "Only the director or deputy changes the timetable." }); return; }
+  const days = isRecord(req.body) && Number(req.body.days) === 5 ? 5 : 6;
+  const [{ slots, bells, teachers }, classes, chosen] = await Promise.all([
+    loadTimetable(schoolId),
+    db.select({ id: classesTable.id, name: classesTable.name, grade: classesTable.grade, teachLanguage: classesTable.teachLanguage }).from(classesTable).where(eq(classesTable.schoolId, schoolId)).orderBy(asc(classesTable.name)),
+    db.select({ classId: classSubjectTeachersTable.classId, subject: classSubjectTeachersTable.subject, teacherId: classSubjectTeachersTable.teacherId }).from(classSubjectTeachersTable).where(eq(classSubjectTeachersTable.schoolId, schoolId)),
+  ]);
+  const known = new Set(teachers.map((item) => item.id));
+  const filled = new Set(slots.map((slot) => slot.classId));
+  const open = classes.filter((item) => !filled.has(item.id)).map((item) => ({ ...item, subjects: chosen.filter((row) => row.classId === item.id && known.has(row.teacherId)).map(({ subject, teacherId }) => ({ subject, teacherId })) }));
+  const ready = open.filter((item) => item.subjects.length > 0);
+  const result = buildTimetable(ready, { days, periods: bells.length, taken: slots });
+  res.json({
+    slots: result.slots,
+    missing: result.missing.map((item) => ({ className: item.className, subject: item.subject, lessons: item.lessons, teacher: teachers.find((teacher) => teacher.id === item.teacherId)?.name ?? "" })),
+    filled: ready.map((item) => item.name),
+    /** Classes with no subject teachers yet: the director opens them in «Классы». */
+    withoutTeachers: open.filter((item) => item.subjects.length === 0).map((item) => item.name),
+  });
 });
 
 /**

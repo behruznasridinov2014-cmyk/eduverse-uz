@@ -11,6 +11,7 @@ import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, ScanLine, ShieldCheck
 import { getAuthErrorMessage } from "./auth-context";
 import type { AppLanguage } from "./localization";
 import { encodeQr } from "./qr-encoder";
+import { copyText } from './ui/copy-text';
 
 const COPY: Record<AppLanguage, {
   title: string;
@@ -28,6 +29,7 @@ const COPY: Record<AppLanguage, {
   scanOrManual: string;
   secret: string;
   secretCopied: string;
+  copySecret: string;
   enable: string;
   disable: string;
   saveCodes: string;
@@ -47,7 +49,7 @@ const COPY: Record<AppLanguage, {
     description: "Hukumat parolidan keyin bir martalik kod bilan hisobni himoyalang. Kod telefoningiz tomoniga shu yerda ko‘rsatiladi; internet kerak emas.",
     enabled: "Ikki bosqichli himoya yoqilgan.",
     disabled: "Ikki bosqichli himoya o‘chirilgan.",
-    unavailable: "Telegram boti serverda sozlanmagan. Ammo Google Authenticator kabi ilova bilan ishlaydi.",
+    unavailable: "Telegram orqali kod hozircha yoqilmagan. Google Authenticator kabi ilovadan foydalaning.",
     authenticatorStep: "Google Authenticator / Authy / 1Password ilovasini ochib, «+» tugmasi bilan QR kodni skanerlang yoki kalitni qo‘lda kiriting.",
     manualStep: "Kalitni qo‘lda kiriting:",
     openTelegram: "Telegram boti orqali olish",
@@ -58,6 +60,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Skanerlang yoki kalitni qo‘lda kiriting",
     secret: "Kalit",
     secretCopied: "Nusxalandi",
+    copySecret: "Nusxalash",
     enable: "Himoyani yoqish",
     disable: "Himoyani o‘chirish",
     saveCodes: "Tushunarli",
@@ -77,7 +80,7 @@ const COPY: Record<AppLanguage, {
     description: "Защитите аккаунт одноразовым кодом после пароля. Коды генерируются на вашем телефоне — интернет не нужен.",
     enabled: "Двухфакторная защита включена.",
     disabled: "Двухфакторная защита выключена.",
-    unavailable: "Telegram-бот не настроен на сервере. Тем не менее, работает с приложением-аутентификатором (Google Authenticator и др.).",
+    unavailable: "Коды через Telegram пока не подключены. Используйте приложение Google Authenticator или похожее.",
     authenticatorStep: "Откройте приложение-аутентификатор (Google Authenticator, Authy или 1Password), нажмите «+» и отсканируйте QR-код или введите ключ вручную.",
     manualStep: "Или введите ключ вручную:",
     openTelegram: "Получить код через Telegram",
@@ -88,6 +91,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Сканируйте или введите ключ вручную",
     secret: "Ключ",
     secretCopied: "Скопировано",
+    copySecret: "Копировать",
     enable: "Включить защиту",
     disable: "Отключить защиту",
     saveCodes: "Понятно",
@@ -107,7 +111,7 @@ const COPY: Record<AppLanguage, {
     description: "Protect your account with a one-time code after your password. Codes are generated on your phone — no internet needed.",
     enabled: "Two-factor authentication is enabled.",
     disabled: "Two-factor authentication is disabled.",
-    unavailable: "The Telegram bot is not configured on the server. An authenticator app (Google Authenticator etc.) works instead.",
+    unavailable: "Codes by Telegram are not available yet. Use Google Authenticator or a similar app.",
     authenticatorStep: "Open an authenticator app (Google Authenticator, Authy or 1Password), tap «+» and scan the QR code, or enter the key manually.",
     manualStep: "Or enter the key manually:",
     openTelegram: "Get the code via Telegram",
@@ -118,6 +122,7 @@ const COPY: Record<AppLanguage, {
     scanOrManual: "Scan the QR or enter the key manually",
     secret: "Key",
     secretCopied: "Copied",
+    copySecret: "Copy",
     enable: "Enable protection",
     disable: "Disable protection",
     saveCodes: "Done",
@@ -337,13 +342,15 @@ export function TwoFactorSettings({ language }: { language: AppLanguage }) {
                   type="button"
                   className="btn small"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(secret);
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1500);
+                    void copyText(secret).then((ok) => {
+                      if (!ok) return;
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1500);
+                    });
                   }}
                 >
                   {copied ? <Check size={13} /> : <Copy size={13} />}
-                  {copied ? copy.secretCopied : "Copy"}
+                  {copied ? copy.secretCopied : copy.copySecret}
                 </button>
               </div>
             </div>

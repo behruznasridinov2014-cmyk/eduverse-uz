@@ -103,7 +103,7 @@ export function AddBook({ schoolId, language, onAdded, initial, heading }: {
   const [title, setTitle] = useState(initial?.title ?? '');
   const [subject, setSubject] = useState(initial?.subject ?? '');
   const [grade, setGrade] = useState(initial?.grade ? String(initial.grade) : '');
-  const [lang, setLang] = useState(initial?.lang ?? 'uz');
+  const [lang, setLang] = useState(initial?.lang ?? (language === 'Русский' ? 'ru' : language === 'English' ? 'en' : 'uz'));
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,7 +173,7 @@ export function AddBook({ schoolId, language, onAdded, initial, heading }: {
           </Select>
         </label>
         {mode === 'file'
-          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><span className="file-pick"><span className="btn small"><Upload size={14} /> {t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}</span><span className={file ? 'file-pick-name' : 'file-pick-name muted'}>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : t(language, 'Fayl tanlanmagan', 'Файл не выбран', 'No file chosen')}</span><input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></span></label>
+          ? <label className="wide"><span>{t(language, 'PDF fayl (40 MB gacha)', 'PDF-файл (до 40 МБ)', 'PDF file (up to 40 MB)')}</span><span className="file-pick"><span className="btn small"><Upload size={14} /> {t(language, 'Faylni tanlash', 'Выбрать файл', 'Choose a file')}</span><span className={file ? 'file-pick-name' : 'file-pick-name muted'}>{file ? `${file.name} · ${Math.max(0.1, file.size / 1048576).toFixed(1)} MB` : t(language, 'Fayl tanlanmagan', 'Файл не выбран', 'No file chosen')}</span><input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></span></label>
           : <label className="wide"><span>{t(language, 'Havola (Google Disk va boshqalar)', 'Ссылка (Google Диск и др.)', 'Link (Google Drive etc.)')}</span><input className="input" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" /></label>}
       </div>
       {error && <div className="notice" role="alert">{error}</div>}
@@ -267,7 +267,7 @@ export function SchoolBooks({ schoolId, language, manage = false }: { schoolId: 
               {book.cover ? <img className="school-book-cover" src={book.cover} alt="" loading="lazy" /> : <span className="school-book-icon"><BookOpen size={20} /></span>}
               <div className="school-book-text">
                 {editing === book.id ? <BookEdit schoolId={schoolId} book={book} language={language} onDone={() => { setEditing(null); void reload(); void reloadPlans(); }} /> : <b>{book.title}</b>}
-                <small className="muted">{[book.subject && subjectName(language, book.subject), book.grade ? t(language, `${book.grade}-sinf`, `${book.grade} класс`, `Grade ${book.grade}`) : t(language, 'hammaga', 'для всех', 'everyone'), LANGS.find(([value]) => value === book.language)?.[1][language === 'Русский' ? 1 : language === 'English' ? 2 : 0], book.kind === 'file' ? `${(book.size / 1048576).toFixed(1)} MB` : t(language, 'havola', 'ссылка', 'link')].filter(Boolean).join(' · ')}</small>
+                <small className="muted">{[book.subject && subjectName(language, book.subject), book.grade ? t(language, `${book.grade}-sinf`, `${book.grade} класс`, `Grade ${book.grade}`) : t(language, 'hammaga', 'для всех', 'everyone'), LANGS.find(([value]) => value === book.language)?.[1][language === 'Русский' ? 1 : language === 'English' ? 2 : 0], book.kind === 'file' ? `${Math.max(0.1, book.size / 1048576).toFixed(1)} MB` : t(language, 'havola', 'ссылка', 'link')].filter(Boolean).join(' · ')}</small>
                 {book.status !== 'ready' && <small className="tag gold">{t(language, 'Yuborilmagan — o‘chirib, qayta qo‘shing', 'Не догрузилась — удалите и добавьте снова', 'Not fully sent: delete and add again')}</small>}
               </div>
               <div className="school-book-actions">

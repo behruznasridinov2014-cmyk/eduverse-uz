@@ -13,6 +13,7 @@ import { GoogleLinkPanel } from './google-auth';
 import { QrScannerButton } from './qr-scanner';
 import { GlassSwitch, GlassTabs, useSwipeTabs } from './glass-nav';
 import { friendlyError } from './errors';
+import { uzDate } from './school-data';
 import { TEACHER_SUBJECTS, subjectLabel } from './ui/config';
 import { useDismiss } from './ui/dismiss';
 import { LoadingBlock } from './ui/loading';
@@ -20,7 +21,10 @@ import { LoadingBlock } from './ui/loading';
 const tx = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
 const locale = (language: Language) => (language === 'English' ? 'en-GB' : 'ru-RU');
 const when = (value: string | null | undefined, language: Language) =>
-  value ? new Date(value).toLocaleString(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+  value ? language === 'Uzbek' ? uzDate(new Date(value), true) : new Date(value).toLocaleString(locale(language), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+// An unusual browser is stored under a Russian name.
+const deviceText = (device: string, language: Language) =>
+  device.replace('Браузер', tx(language, 'Brauzer', 'Браузер', 'Browser')).replace('Неизвестно', tx(language, 'Noma’lum', 'Неизвестно', 'Unknown'));
 function ago(value: string, language: Language) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
   if (minutes < 2) return tx(language, 'hozir', 'сейчас', 'now');
@@ -147,7 +151,7 @@ function SecuritySection({ language }: { language: Language }) {
           {active.map((item) => (
             <div key={item.id} className={`device-row ${item.current ? 'current' : ''}`}>
               <MonitorSmartphone size={18} />
-              <span><b>{item.device}</b><small>{ago(item.lastSeenAt, language)}</small></span>
+              <span><b>{deviceText(item.device, language)}</b><small>{ago(item.lastSeenAt, language)}</small></span>
               {item.current ? <span className="tag green">{tx(language, 'Shu qurilma', 'Это устройство', 'This device')}</span> : <button type="button" className="btn small" onClick={() => void revoke(item.id)}>{tx(language, 'Chiqish', 'Выйти', 'Sign out')}</button>}
             </div>
           ))}
@@ -157,7 +161,7 @@ function SecuritySection({ language }: { language: Language }) {
         <details className="login-history">
           <summary>{tx(language, 'Kirishlar tarixi', 'История входов', 'Sign-in history')} · {sessions.length}</summary>
           <div className="device-list">
-            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{item.device}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
+            {sessions.map((item) => <div key={item.id} className="device-row"><CalendarClock size={16} /><span><b>{when(item.createdAt, language)}</b><small>{deviceText(item.device, language)}</small></span><span className={`tag ${item.active ? 'green' : ''}`}>{item.active ? tx(language, 'faol', 'активен', 'active') : tx(language, 'yakunlangan', 'завершён', 'ended')}</span></div>)}
           </div>
         </details>
         <div className="profile-buttons"><QrScannerButton language={language} className="btn" /></div>
@@ -299,11 +303,11 @@ const FAQ: Faq[] = [
   { roles: ['teacher'], q: ['Uy vazifasini qanday berish kerak?', 'Как выдать домашнее задание?', 'How do I set homework?'],
     a: ['«O‘qituvchi kabineti» → «Vazifalar»: bugungi dars mavzusidan topshiriqlarni belgilang va «Sinfga yuborish»ni bosing. Ertangi mavzu ertaga ochiladi.', '«Кабинет учителя» → «Задания»: отметьте задания по теме сегодняшнего урока и нажмите «Отправить классу». Тема завтрашнего урока откроется завтра.', 'Teacher workspace → Homework: tick tasks from today’s lesson topic and press “Send to class”. Tomorrow’s topic opens tomorrow.'] },
   { roles: ['school_director', 'school_admin'], q: ['O‘quvchi va o‘qituvchilarni qanday qo‘shish kerak?', 'Как добавить учеников и учителей?', 'How do I add students and teachers?'],
-    a: ['Direktor yoki zavuch: «Maktab boshqaruvi» → «O‘zgarishlar» → o‘quvchi yoki o‘qituvchi qo‘shish (Excel’dan ham bo‘ladi). Login va parollar darhol chiqadi — chop eting va tarqating.', 'Директор или завуч: «Управление школой» → «Изменения» → добавить ученика или учителя (можно из Excel). Логины и пароли появятся сразу — распечатайте и раздайте.', 'Director or deputy: School management → Changes → add a student or teacher (Excel works too). Logins and passwords appear at once — print and hand them out.'] },
+    a: ['Direktor yoki zavuch: «Odamlar» → «Qo‘shish» (Excel’dan ham bo‘ladi). Login va parollar darhol chiqadi — chop eting va tarqating.', 'Директор или завуч: «Люди» → «Добавить» (можно из Excel). Логины и пароли появятся сразу — распечатайте и раздайте.', 'Director or deputy: People → Add (Excel works too). Logins and passwords appear at once — print and hand them out.'] },
   { roles: ['school_director', 'school_admin'], q: ['Dars jadvalini qanday to‘ldirish kerak?', 'Как заполнить расписание?', 'How do I fill in the timetable?'],
-    a: ['«Maktab boshqaruvi» → «Dars jadvali»: har bir katakda fan va o‘qituvchi. Excel’dan qo‘yish yoki namuna bilan to‘ldirish mumkin. Saqlagach, hamma bugungi darslarini ko‘radi.', '«Управление школой» → «Расписание уроков»: в каждой клетке предмет и учитель. Можно вставить из Excel или заполнить примером. После сохранения все видят свои уроки на сегодня.', 'School management → Timetable: a subject and a teacher in each cell. Paste from Excel or fill with an example. After saving everyone sees today’s lessons.'] },
+    a: ['«Jadval» → «Avtomatik tuzish»: sayt darslarni sinflardagi fan o‘qituvchilari bo‘yicha o‘zi joylaydi, siz tekshirib saqlaysiz. Excel’dan ham qo‘yish mumkin. Saqlagach, hamma bugungi darslarini ko‘radi.', '«Расписание» → «Составить автоматически»: сайт сам расставит уроки по учителям, выбранным в классах, вы проверяете и сохраняете. Можно и вставить из Excel. После сохранения все видят свои уроки на сегодня.', 'Timetable → “Make it automatically”: the site places the lessons from the teachers chosen in the classes, you check and save. Pasting from Excel works too. After saving everyone sees today’s lessons.'] },
   { roles: ['school_director', 'school_admin', 'teacher'], q: ['O‘quvchi parolni unutdi', 'Ученик забыл пароль', 'A student forgot the password'],
-    a: ['Direktor yoki zavuch: «Maktab boshqaruvi» → odamlar ro‘yxati → «Yangi parol». Birinchi kirishda o‘quvchi o‘z parolini qo‘yadi.', 'Директор или завуч: «Управление школой» → список людей → «Новый пароль». При первом входе ученик поставит свой.', 'Director or deputy: School management → people → “New password”. The student sets their own at first sign-in.'] },
+    a: ['Direktor yoki zavuch: «Odamlar» → «Yangi parol». Birinchi kirishda o‘quvchi o‘z parolini qo‘yadi.', 'Директор или завуч: «Люди» → «Новый пароль». При первом входе ученик поставит свой.', 'Director or deputy: People → “New password”. The student sets their own at first sign-in.'] },
   { roles: ['student'], q: ['Darsga qanday kiraman?', 'Как войти на урок?', 'How do I join a lesson?'],
     a: ['O‘qituvchi darsni boshlaganda, u «Umumiy ko‘rinish»da va «Onlayn dars»da chiqadi. «Kirish»ni bosing.', 'Когда учитель начнёт урок, он появится на главной и в «Онлайн-уроке». Нажмите «Войти».', 'When the teacher starts, the lesson appears on the overview and in “Online lesson”. Press “Join”.'] },
   { roles: ['student'], q: ['Uy vazifasini qanday topshiraman?', 'Как сдать домашку?', 'How do I hand in homework?'],
@@ -481,7 +485,7 @@ export function NotificationsBell({ userId, language, onOpen }: { userId: string
     return () => window.removeEventListener('eduverse:prefs-changed', loadPrefs);
   }, [userId]);
   const load = useCallback(() => {
-    void customFetch<{ items: Notice[]; unread: number }>('/api/me/notifications', { method: 'GET' }).then((r) => {
+    void customFetch<{ items: Notice[]; unread: number }>(`/api/me/notifications?lang=${tx(language, 'uz', 'ru', 'en')}`, { method: 'GET' }).then((r) => {
       setItems(r.items); setUnread(r.unread);
       const newest = r.items[0];
       if (newest && seen.current && newest.id !== seen.current && !newest.readAt && push.current && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
@@ -489,7 +493,7 @@ export function NotificationsBell({ userId, language, onOpen }: { userId: string
       }
       seen.current = newest?.id ?? '';
     }).catch(() => {});
-  }, []);
+  }, [language]);
   useEffect(() => {
     load();
     const timer = window.setInterval(load, 45000);

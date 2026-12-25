@@ -12,6 +12,9 @@ import {
   lessonStageProgressTable,
   schoolMembersTable,
   schoolsTable,
+  summativePointsTable,
+  summativeWorksTable,
+  timetableSlotsTable,
   trainerResultsTable,
   usersTable,
   type AccountRole,
@@ -21,6 +24,7 @@ import { importPeople, type ImportRow } from "./school-tools";
 import { isValidUuid } from "../lib/school-access";
 import { fillDemoTimetable } from "./timetable";
 import { writeAudit } from "../lib/audit";
+import { quarterAt, quartersOf, schoolYearOf } from "../lib/report-card";
 
 /*
  * A demo school for showing EDUVERSE to a school. The owner creates it with one
@@ -141,6 +145,22 @@ router.post("/admin/demo-school", requireAuthenticatedRole(...OWNER_ROLES), asyn
 
   // A ready timetable, so "today's lessons" work at once.
   await fillDemoTimetable(schoolId);
+
+  // Points for the report card: finished quarters in full, one work in the quarter that runs now.
+  const day = isoDay(0);
+  const year = schoolYearOf(day);
+  const quarters = quartersOf(year);
+  const now = quarterAt(quarters, day);
+  for (const classId of [classA, classB]) {
+    const classPupils = pupils.filter((pupil) => (pupil.className === "7-А" ? classA : classB) === classId);
+    const subjects = (await db.selectDistinct({ subject: timetableSlotsTable.subject }).from(timetableSlotsTable).where(eq(timetableSlotsTable.classId, classId))).map((row) => row.subject);
+    const works = subjects.flatMap((subject) => Array.from({ length: now }, (_, index) => index + 1).flatMap((quarter) => (["bsb", "chsb"] as const)
+      .filter((kind) => kind === "bsb" || quarter < now)
+      .map((kind) => ({ classId, subject, year, quarter, kind, number: 1, title: "", maxPoints: kind === "bsb" ? 50 : 40, createdBy: physicsTeacher }))));
+    if (!works.length) continue;
+    const saved = await db.insert(summativeWorksTable).values(works).returning({ id: summativeWorksTable.id, max: summativeWorksTable.maxPoints });
+    await db.insert(summativePointsTable).values(saved.flatMap((work, at) => classPupils.map((pupil, index) => ({ workId: work.id, studentId: pupil.userId, points: Math.round((work.max * (62 + ((index * 7 + at * 5) % 37))) / 100), markedBy: physicsTeacher }))));
+  }
 
   await writeAudit(schoolId, viewer.id, "demo-create", null, { people: created.length });
   res.status(201).json({ school, created: created.map(({ userId: _id, ...rest }) => rest) });

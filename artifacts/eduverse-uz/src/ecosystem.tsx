@@ -19,6 +19,8 @@ import { ClassPupilsModal, PupilModal } from './school-panels';
  * EDUVERSE as one school system: the director's analytics, the teacher's day,
  * parent ↔ teacher messages, the parent's weekly report, tuition payments and timetable changes.
  */
+/** «8-A · Физика · Химия» from the server → subject names in the reader's language. */
+const subjLine = (text: string, language: Language) => text.split(' · ').map((part) => lessonSubjectName(part, language)).join(' · ');
 const subj = (subject: string, language: Language) => (subject ? lessonSubjectName(subject, language) : '');
 import { MediaRecorderBar, ReadTicks, VideoNote, VoiceBubble, rememberMedia, type MediaKind } from './chat-media';
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
@@ -467,7 +469,7 @@ export function MessagesPage({ user, language }: { user: User; language: Languag
                   <span className="eco-avatar">{item.otherName.slice(0, 1).toUpperCase()}</span>
                   <span className="eco-thread-text">
                     <b>{item.otherName}</b>
-                    <small>{isParent ? `${item.studentName} · ${item.subtitle}` : `${t(language, 'O‘quvchi', 'Ученик', 'Pupil')}: ${item.studentName} · ${item.subtitle}`}</small>
+                    <small>{isParent ? `${item.studentName} · ${subjLine(item.subtitle, language)}` : `${t(language, 'O‘quvchi', 'Ученик', 'Pupil')}: ${item.studentName} · ${subjLine(item.subtitle, language)}`}</small>
                     {item.last && <small className="muted eco-last">{item.last.mine && <ReadTicks read={Boolean(item.last.read)} language={language} />}{item.last.kind === 'voice' ? `🎤 ${t(language, 'Ovozli xabar', 'Голосовое сообщение', 'Voice message')}` : item.last.kind === 'video' ? `📹 ${t(language, 'Videoxabar', 'Видеосообщение', 'Video message')}` : item.last.body}</small>}
                   </span>
                   {item.unread > 0 && <span className="eco-unread">{item.unread}</span>}
@@ -530,7 +532,7 @@ function Conversation({ thread, language, onBack, onSent }: { thread: Thread; la
       <header className="eco-conv-head">
         <button type="button" className="btn small eco-back" onClick={onBack} aria-label={t(language, 'Orqaga', 'Назад', 'Back')}><X size={14} /></button>
         <span className="eco-avatar">{thread.otherName.slice(0, 1).toUpperCase()}</span>
-        <div><b>{thread.otherName}</b><small className="muted">{thread.studentName} · {thread.subtitle}</small></div>
+        <div><b>{thread.otherName}</b><small className="muted">{thread.studentName} · {subjLine(thread.subtitle, language)}</small></div>
       </header>
       <div className="eco-messages" aria-live="polite">
         {error ? <ErrorNote error={error} language={language} /> : !data ? <LoadingBlock language={language} /> : data.messages.length === 0
@@ -570,9 +572,8 @@ type Payments = { plan: { monthlyFee: number; discountPercent: number; due: numb
 /** Parents do not pay through the platform any more, so the tuition block is hidden (code kept). */
 const SHOW_TUITION = false as boolean;
 
-export function ParentWeekPanel({ language, onOpen }: { language: Language; onOpen: (path: string) => void }) {
+export function ParentWeekPanel({ language, onOpen, active, more }: { language: Language; onOpen: (path: string) => void; active: number; more?: (child: { id: string; name: string }) => ReactNode }) {
   const children = useLoad<{ children: Array<{ id: string; name: string }> }>('/api/me/children');
-  const [active, setActive] = useState(0);
   const child = children.data?.children[Math.min(active, (children.data?.children.length ?? 1) - 1)];
   const report = useLoad<WeekReport>(child ? `/api/me/children/${child.id}/report` : null);
   const payments = useLoad<Payments>(SHOW_TUITION && child ? `/api/students/${child.id}/payments` : null);
@@ -580,9 +581,6 @@ export function ParentWeekPanel({ language, onOpen }: { language: Language; onOp
   const r = report.data;
   return (
     <div className="eco">
-      {children.data.children.length > 1 && (
-        <LensRow>{children.data.children.map((item, index) => <button key={item.id} type="button" className={index === active ? 'on' : ''} onClick={() => setActive(index)}>{item.name}</button>)}</LensRow>
-      )}
       <Section icon={<CalendarCheck2 size={16} />} title={children.data.children.length > 1 ? t(language, `Bu hafta · ${child.name}`, `Эта неделя · ${child.name}`, `This week · ${child.name}`) : t(language, 'Bu hafta', 'Эта неделя', 'This week')} actions={<button type="button" className="btn small" onClick={() => onOpen('/messages')}><MessageCircle size={14} /> {t(language, 'O‘qituvchiga yozish', 'Написать учителю', 'Write to a teacher')}</button>}>
         {report.error ? <ErrorNote error={report.error} language={language} /> : !r ? <LoadingBlock language={language} /> : <>
           <div className="eco-stats compact">
@@ -600,6 +598,7 @@ export function ParentWeekPanel({ language, onOpen }: { language: Language; onOp
           {r.subjects.length === 0 && r.absences.length === 0 && <p className="muted">{t(language, 'Bu haftada jurnalda yozuv yo‘q.', 'За эту неделю в журнале нет записей.', 'No journal entries this week.')}</p>}
         </>}
       </Section>
+      {more?.(child)}
       {SHOW_TUITION && payments.data?.plan && (
         <Section icon={<Wallet size={16} />} title={t(language, 'O‘qish to‘lovi', 'Оплата обучения', 'Tuition')}>
           <div className="eco-stats compact">

@@ -3,6 +3,7 @@ import { ArrowRight, BookOpenCheck, Box, CalendarCheck2, LogIn, MessageCircle, M
 import type { AppLanguage } from './localization';
 import { LANGUAGES } from './ui/config';
 import { Select } from './ui/select';
+import { RightsLine } from './legal';
 
 /*
  * The home page for people who are not signed in (the «Home» button on the sign-in page).
@@ -57,6 +58,7 @@ export function PublicLanding({ language, onLanguageChange, signedIn }: { langua
           <span>{t(language, 'Maktabingizni ulamoqchimisiz? Direktor biz bilan bog‘lanadi — hammasini o‘zimiz sozlab beramiz.', 'Хотите подключить школу? Директор связывается с нами — всё настроим сами.', 'Want to connect your school? The director contacts us and we set everything up.')}</span>
           <MessageCircle size={18} />
         </section>
+        <RightsLine language={language} />
       </main>
     </div>
   );

@@ -21,7 +21,7 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - Vercel loyiha **eduverse-uz1** (ish sayti: https://eduverse-uz1.vercel.app) `newrepo` remote'ning `main` branch'idan quriladi. Ish branch: `claude/eduverse-audit-fixes-90b31c` (remote `origin`). Har versiyani commit + push qiling: `git push newrepo HEAD:main && git push origin HEAD`.
 - Alohida **demo sayt**: loyiha `eduverse-demo`, https://eduverse-demo-two.vercel.app, o'z Neon branch'i `demo-show` (to'qima ma'lumotlar). Ish saytiga aloqasi yo'q.
 - Neon loyiha `floral-math-69766457`: `production` (default), zaxira branch'lar `backup-*`, `check-*`. **Katta o'zgarishdan oldin zaxira branch yarating.**
-- Yig'ish/tekshirish: `pnpm run build`, API testlari `cd artifacts/api-server && pnpm test` (32 ta).
+- Yig'ish/tekshirish: `pnpm run build`, API testlari `cd artifacts/api-server && pnpm test` (67 ta).
 
 ## Rollar va huquqlar (buzmang)
 - `platform_superadmin` (ega) → maktab/odam yaratadi, arizani tasdiqlaydi, tarif qo'yadi.
@@ -33,9 +33,18 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - Maktab darsliklari: direktor/zavuch «Школа → Учебники»da PDF (40 MB gacha, 2.5 MB bo'laklarda `school_book_parts`) yoki havola qo'shadi; maktabdagi hamma «Darsliklar»da ko'radi (`routes/school-books.ts`).
 - «Darslarni tayyorlash» (8-dek): direktor yuklagan PDF darslikni Gemini (`GEMINI_API_KEY`) o'qiydi — mundarija → mavzular choraklar bo'yicha (haftasiga N dars), har mavzuga mohiyat, savollar, 5 savollik test, uy vazifasi va bizning 3D sahna (`lib/book-plan.ts` katalogi). Jadval `school_book_plans`; qadamlar qisqa (Vercel 60 s): `POST …/plan` → `POST …/plan/step` takror. Front: `book-plan.tsx`, `school-course.ts` (maktab kitoblari `SCHOOL_COURSE`ga qo'shiladi va `bookForLesson` avval ularni oladi). Lokal sinov: `GEMINI_API_KEY=… node artifacts/api-server/try-book-plan.ts <pdf>`.
 - «Подключение школы» kartasi (`school-path.tsx`, `GET /schools/:id/setup-path`): EDUVERSE maktab+direktor → o'qituvchilar → sinflar+rahbar → o'quvchilar → fan o'qituvchilari → jadval → ota-onalar (sinf rahbari).
+- Menyu (24-dek): ega — «Школы» (`/dashboard`), «Новая школа» (`/admin/new`), «История изменений» (`/admin/history`), maktab sahifasi `/admin/school/:id` (holati, direktor, «Новый пароль»). Direktor/zavuch — Главная, Классы, Люди, Расписание, Учебники, Давомат, Замены, Аналитика; eski `/school?tab=…` havolalar yangisiga o'tadi (`pathOf`).
+- Avtomatik jadval: «Расписание → Составить автоматически» (`POST /schools/:id/timetable/auto`, `lib/auto-timetable.ts`, soatlar — 2026–2027 tayanch o'quv reja); faqat taklif qaytaradi, direktor «Сохранить расписание»ni bosmaguncha saqlanmaydi, jadvali bor sinflarga tegmaydi.
+- Sinf testi: noto'g'ri variantlar to'g'risiga o'xshash bo'lishi kerak (`lesson-engine.ts`: `numberChoices`, `wrongAnswers`); javoblar bittalab saqlanadi, sahifa yangilansa test davom etadi.
+- Test himoyasi (24-dek, `ui/protect.tsx`): nusxa olish/menyu/chop etish yopiq, oynadan chiqsa savol yashiriladi, ustida o'quvchi ismi; `leaves` (testdan chiqishlar) o'qituvchida ko'rinadi. Sinf testida birinchi tugatilgan natija rasmiy, har o'quvchida savol tartibi o'zgacha.
+- Chorak tabeli (25-dek, 100 ballik tizim, 5–11-sinf, buyruq 1-mh / 2117-2): 10 — jurnal va uy vazifasi baholari o'rtachasi (saqlanmaydi, hisoblanadi), 50 — BSB (chorakda 1–3 ta, birga 50 ballga o'tkaziladi), 40 — ChSB; 86/66/30 → 5/4/3. Hisob `lib/report-card.ts` (toza funksiyalar, testlari bor), marshrutlar `routes/report-cards.ts`, jadvallar `summative_works`, `summative_points`. Ballni faqat fan o'qituvchisi (yoki rahbariyat) qo'yadi; butun sinf tabelini sinf rahbari va rahbariyat, o'quvchi/ota-ona faqat o'zinikini ko'radi. Sababsiz qayta topshirish ko'pi 65%. Front: `summative.tsx` (o'qituvchi «БСБ и ЧСБ»), `report-card.tsx` (tabel, prognoz, chop etish), `quarter-control.tsx` (direktor «Аналитика → Четверть», «Напомнить»).
+- «Ребёнка не будет» (`absence_notices`, `absence-notice.tsx`): ota-ona oldindan yozadi (14 kungacha), sinf rahbari (yo'q bo'lsa rahbariyat) qabul qilsa, kunlar davomatda «sababli» bo'ladi va o'qituvchida dars davomati shu belgi bilan ochiladi.
 - Har bir maktab ma'lumoti izolyatsiya qilingan (ikki maktab bilan 42 ta so'rov tekshirilgan).
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
 - Tarif/to'lov yo'q (egasi 8-dek qarori): hamma bo'lim hamma maktabga ochiq, narxni egasi direktor bilan telefonda kelishadi. `plans.ts` doim `pro` qaytaradi; eski ustunlar (plan, billing_*) bazada tegilmagan. Egasining «Обзор»i — `GET /api/admin/overview` (pulsiz).
+- Qo'ng'iroqcha xabarlari uch tilda (25-dek, `lib/inbox.ts`): `pushNotice`ga `(lang) => matn` bering, `GET /me/notifications?lang=` o'quvchi tilida qaytaradi.
+- `/privacy` «Политика конфиденциальности» va `/copyright` «Авторские права» (`legal.tsx`, kirishsiz; eski `/legal` → copyright), havolalar pastda «© 2026 EDUVERSE-UZ» qatorida. Yangi ma'lumot yoki tashqi xizmat qo'shilsa, `/privacy`ni ham yangilang; ИИga o'quvchi ismi yuborilmaydi.  ildizda `LICENSE` (barcha huquqlar himoyalangan) va `THIRD-PARTY.md`. 7-sinf PDF darsliklari nashriyotniki: yozma ruxsatsiz ko'chirish taqiqlangan.
+- O'zbekcha sanani brauzer to'g'ri yozmaydi: `uzDate` (`school-data.tsx`) ishlating.
 - Maktab yaratish (`owner-setup.tsx`): Maktab → Direktor → Zavuch (ixtiyoriy) → Loginlar; bor narsa qayta so'ralmaydi. Direktor «Классы»: bir nechta sinf birdan (7-Б, 7-Е) → o'quvchilar (loginlar darhol) → sinf rahbari → fanlar.
 
 ## Xavfsizlik qoidalari
@@ -52,7 +61,7 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 4. Avval tsc (`pnpm exec tsc --noEmit -p .`), keyin build va testlar, so'ng commit/push.
 
 ## Ma'lum cheklovlar
-- Darsliklar faqat 7-sinf, PDF to'liq emas (fizika 43 bet, kimyo 49, biologiya 60, matematika 150).
+- Tayyor 122 mavzu matni faqat rus tilida (interfeys 3 tilda). Darsliklar faqat 7-sinf, PDF to'liq emas (fizika 43 bet, kimyo 49, biologiya 60, matematika 150).
 - TURN kalitlari (video maktab tarmog'ida), Telegram bot tokeni, domen, fayl ombori (Vercel Blob) — hali ulanmagan.
 - ИИ-yordamchi olib tashlangan; faqat uy vazifasini «o'zi yozganmi» tekshiruvi (Gemini) qoldi.
 - Maktab ichida FIO noyob bo'lishi kerak (takror bo'lsa nomga raqam qo'shiladi).

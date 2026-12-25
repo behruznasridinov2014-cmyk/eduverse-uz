@@ -23,6 +23,7 @@ import {
 import { createRateLimiter, requireAuthenticatedRole } from "./auth";
 import { isGlobalAdminRole, isValidUuid } from "../lib/school-access";
 import { pushNotice } from "../lib/inbox";
+import { subjectPlain, tl, type NoticeLang } from "../lib/notify";
 import { writeAudit } from "../lib/audit";
 import { gradeOf } from "../lib/grade";
 import { tashkentNow } from "./timetable";
@@ -456,8 +457,8 @@ router.post("/family-threads/:studentId/:otherId", requireAuthenticatedRole("par
   const [row] = await db.insert(familyMessagesTable).values({ schoolId: allowed.schoolId, studentId, parentId, teacherId, fromId: viewer.id, body, kind, duration }).returning();
   if (kind !== "text") await db.insert(familyMessageMediaTable).values({ messageId: row!.id, data: media });
   const [me] = await db.select({ name: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-  const preview = kind === "voice" ? `🎤 Голосовое сообщение · ${duration} с` : kind === "video" ? `📹 Видеосообщение · ${duration} с` : body.slice(0, 200);
-  await pushNotice([otherId], "messages", `Сообщение · ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
+  const preview = (lang: NoticeLang) => kind === "voice" ? `🎤 ${tl(lang, "Ovozli xabar", "Голосовое сообщение", "Voice message")} · ${duration} ${tl(lang, "s", "с", "s")}` : kind === "video" ? `📹 ${tl(lang, "Video xabar", "Видеосообщение", "Video message")} · ${duration} ${tl(lang, "s", "с", "s")}` : body.slice(0, 200);
+  await pushNotice([otherId], "messages", (lang) => `${tl(lang, "Xabar", "Сообщение", "Message")} · ${me?.name ?? ""}`, preview, "/messages", { telegram: true });
   res.status(201).json({ message: { id: row!.id, body: row!.body, fromId: row!.fromId, createdAt: row!.createdAt, kind, duration, readAt: null, mine: true } });
 });
 
@@ -641,7 +642,7 @@ router.post("/schools/:schoolId/finance/payments", requireAuthenticatedRole(...M
       const [row] = await db.insert(tuitionPaymentsTable).values({ schoolId, studentId, amount, month, method, paidOn, receiptNo, note: str(body.note, 300), createdBy: viewer.id }).returning();
       await writeAudit(schoolId, viewer.id, "tuition.payment", studentId, { amount, month, receiptNo });
       const parents = await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(eq(parentLinksTable.studentId, studentId));
-      await pushNotice(parents.map((item) => item.id), "announcements", `Оплата получена · № ${receiptNo}`, `${amount.toLocaleString("ru-RU")} сум за ${month}`, "/parent", { telegram: true });
+      await pushNotice(parents.map((item) => item.id), "announcements", (lang) => `${tl(lang, "To‘lov qabul qilindi", "Оплата получена", "Payment received")} · № ${receiptNo}`, (lang) => { const sum = amount.toLocaleString("ru-RU"); return tl(lang, `${month} uchun ${sum} so‘m`, `${sum} сум за ${month}`, `${sum} UZS for ${month}`); }, "/parent", { telegram: true });
       res.status(201).json({ payment: row });
       return;
     } catch (error) {
@@ -748,15 +749,15 @@ router.put("/schools/:schoolId/timetable-changes", requireAuthenticatedRole(...M
     .where(and(eq(timetableSlotsTable.classId, classId), eq(timetableSlotsTable.weekday, weekday), eq(timetableSlotsTable.period, period))).limit(1);
   const pupils = await db.select({ id: classMembersTable.userId }).from(classMembersTable).where(and(eq(classMembersTable.classId, classId), eq(classMembersTable.role, "student")));
   const parents = pupils.length ? await db.select({ id: parentLinksTable.parentId }).from(parentLinksTable).where(inArray(parentLinksTable.studentId, pupils.map((item) => item.id))) : [];
-  const text = kind === "cancelled" ? "урок отменён" : kind === "room" ? `урок в кабинете ${room}` : "замена учителя";
+  const text = (lang: NoticeLang) => kind === "cancelled" ? tl(lang, "dars bekor qilindi", "урок отменён", "the lesson is cancelled") : kind === "room" ? tl(lang, `dars ${room}-xonada`, `урок в кабинете ${room}`, `the lesson is in room ${room}`) : tl(lang, "o‘qituvchi almashadi", "замена учителя", "a substitute teacher");
   const day = date.split("-").reverse().join(".");
-  const what = `${day}, ${period}-й урок${slot?.subject ? ` (${slot.subject})` : ""}`;
+  const what = (lang: NoticeLang) => `${day}, ${tl(lang, `${period}-dars`, `${period}-й урок`, `lesson ${period}`)}${slot?.subject ? ` (${subjectPlain(lang, slot.subject)})` : ""}`;
   const note = values.note ? `. ${values.note}` : "";
   await pushNotice([...pupils.map((item) => item.id), ...parents.map((item) => item.id), ...(slot?.teacherId && slot.teacherId !== teacherId ? [slot.teacherId] : [])],
-    "lessons", `Изменение расписания · ${klass.name}`, `${what}: ${text}${note}`, "/schedule", { telegram: true });
+    "lessons", (lang) => `${tl(lang, "Jadval o‘zgardi", "Изменение расписания", "Timetable change")} · ${klass.name}`, (lang) => `${what(lang)}: ${text(lang)}${note}`, "/schedule", { telegram: true });
   // The substitute gets a message of their own: which class, day and lesson they take.
   if (kind === "substitute" && teacherId) {
-    await pushNotice([teacherId], "lessons", `Вы заменяете урок · ${klass.name}`, `${what}${room ? `, каб. ${room}` : ""}${note}`, "/schedule", { telegram: true });
+    await pushNotice([teacherId], "lessons", (lang) => `${tl(lang, "Siz darsni almashtirasiz", "Вы заменяете урок", "You take a lesson")} · ${klass.name}`, (lang) => `${what(lang)}${room ? `, ${tl(lang, `${room}-xona`, `каб. ${room}`, `room ${room}`)}` : ""}${note}`, "/schedule", { telegram: true });
   }
   res.json({ change: row });
 });

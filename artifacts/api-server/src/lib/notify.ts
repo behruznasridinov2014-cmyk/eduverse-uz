@@ -16,17 +16,32 @@ export type NoticeLang = "uz" | "ru" | "en";
 export type Notice = string | ((lang: NoticeLang) => string);
 export const tl = (lang: NoticeLang, uz: string, ru: string, en: string) => (lang === "ru" ? ru : lang === "en" ? en : uz);
 
-const SUBJECTS: Array<[string[], [string, string, string]]> = [
-  [["physics", "физика", "fizika"], ["Fizika", "Физика", "Physics"]],
-  [["chemistry", "химия", "kimyo"], ["Kimyo", "Химия", "Chemistry"]],
-  [["biology", "биология", "biologiya"], ["Biologiya", "Биология", "Biology"]],
-  [["math", "mathematics", "математика", "matematika"], ["Matematika", "Математика", "Maths"]],
+/** Every school subject as it can be stored (the key or a name in any language) → [uz, ru, en]. */
+const SUBJECTS: Array<[string, string, string, string?]> = [
+  ["Fizika", "Физика", "Physics"],
+  ["Kimyo", "Химия", "Chemistry"],
+  ["Biologiya", "Биология", "Biology"],
+  ["Matematika", "Математика", "Maths", "math"],
+  ["Algebra", "Алгебра", "Algebra"],
+  ["Geometriya", "Геометрия", "Geometry"],
+  ["Informatika", "Информатика", "Computer science", "informatics"],
+  ["Geografiya", "География", "Geography"],
+  ["Tarix", "История", "History"],
+  ["Ingliz tili", "Английский язык", "English", "english language"],
+  ["Ona tili", "Родной язык", "Native language"],
+  ["O‘zbek tili", "Узбекский язык", "Uzbek language", "uzbek"],
+  ["Rus tili", "Русский язык", "Russian language", "russian"],
+  ["Adabiyot", "Литература", "Literature"],
+  ["Jismoniy tarbiya", "Физкультура", "Physical education"],
 ];
-/** A subject name (key or Russian name) in the reader's language. */
-export function subjectText(lang: NoticeLang, value: string): string {
-  const found = SUBJECTS.find(([names]) => names.includes(value.trim().toLowerCase()));
-  return found ? tl(lang, ...found[1]) : escapeHtml(value);
+const SUBJECT_BY_NAME = new Map(SUBJECTS.flatMap((item) => item.filter(Boolean).map((name) => [name!.toLowerCase(), item] as const)));
+/** A stored subject in the reader's language, as plain text (not escaped). */
+export function subjectPlain(lang: NoticeLang, value: string): string {
+  const found = SUBJECT_BY_NAME.get(value.trim().toLowerCase());
+  return found ? tl(lang, found[0], found[1], found[2]) : value;
 }
+/** The same for a Telegram message (HTML-safe). */
+export const subjectText = (lang: NoticeLang, value: string): string => escapeHtml(subjectPlain(lang, value));
 export const dateText = (iso: string) => iso.slice(0, 10).split("-").reverse().join(".");
 
 export async function notifyUsers(userIds: string[], notice: Notice): Promise<number> {

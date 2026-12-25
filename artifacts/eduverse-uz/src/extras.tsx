@@ -3,6 +3,7 @@ import { Select } from './ui/select';
 import { customFetch, type User } from '@workspace/api-client-react';
 import { Bot, CalendarCheck2, Megaphone, RefreshCw, Send, TableProperties, Trash2 } from 'lucide-react';
 import type { Language, SchoolData } from './school-data';
+import { uzDate } from './school-data';
 import { friendlyError } from './errors';
 import { SubmissionReviewDialog } from './school-panels';
 import { MARKS, markBand, scoreOf } from './marks';
@@ -111,7 +112,7 @@ export function AnnouncementsPanel({ school, user, language }: { school: SchoolD
             <article className="announce-item" key={item.id}>
               <div>
                 <p>{item.body}</p>
-                <small>{item.authorName} · {item.className} · {new Date(item.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
+                <small>{item.authorName} · {item.className} · {language === 'Uzbek' ? uzDate(new Date(item.createdAt)) : new Date(item.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</small>
               </div>
               {canPost && (item.authorId === user.id) && (
                 <button type="button" className="btn small" onClick={() => void remove(item.id)} aria-label={t(language, 'O‘chirish', 'Удалить', 'Delete')}>
@@ -147,7 +148,7 @@ export function GradeJournal({ school, language }: { school: SchoolData; languag
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [tests, setTests] = useState<Record<string, { score: number; total: number; day: string; subject: string }>>({});
+  const [tests, setTests] = useState<Record<string, { score: number; total: number; day: string; subject: string; leaves?: number }>>({});
   async function grade(assignmentId: string, studentId: string, mark: number) {
     setSaving(true); setError('');
     try {
@@ -166,8 +167,8 @@ export function GradeJournal({ school, language }: { school: SchoolData; languag
     setError('');
     try {
       setJournal(await customFetch<Journal>(`/api/classes/${classId}/journal`, { method: 'GET' }));
-      const trainer = await customFetch<{ tests: Array<{ userId: string; score: number; total: number; day: string; subject: string }> }>(`/api/trainer/class/${classId}`, { method: 'GET' }).catch(() => ({ tests: [] }));
-      const latest: Record<string, { score: number; total: number; day: string; subject: string }> = {};
+      const trainer = await customFetch<{ tests: Array<{ userId: string; score: number; total: number; day: string; subject: string; leaves?: number }> }>(`/api/trainer/class/${classId}`, { method: 'GET' }).catch(() => ({ tests: [] }));
+      const latest: Record<string, { score: number; total: number; day: string; subject: string; leaves?: number }> = {};
       for (const row of trainer.tests) if (!latest[row.userId]) latest[row.userId] = row;
       setTests(latest);
     } catch (requestError) {
@@ -239,7 +240,7 @@ export function GradeJournal({ school, language }: { school: SchoolData; languag
                   <td>{row.average !== null ? <b className="journal-average">{row.average.toFixed(1)}</b> : '—'}</td>
                   <td>{row.attendancePercent !== null ? `${row.attendancePercent}%` : '—'}</td>
                   <td>{tests[row.studentId]
-                    ? <span className={`tag ${tests[row.studentId].score / tests[row.studentId].total >= 0.75 ? 'green' : 'gold'}`} title={`${tests[row.studentId].day.split('-').reverse().join('.')}`}>{tests[row.studentId].score}/{tests[row.studentId].total}</span>
+                    ? <><span className={`tag ${tests[row.studentId].score / tests[row.studentId].total >= 0.75 ? 'green' : 'gold'}`} title={`${tests[row.studentId].day.split('-').reverse().join('.')}`}>{tests[row.studentId].score}/{tests[row.studentId].total}</span>{(tests[row.studentId].leaves ?? 0) > 0 && <small className="ls-left-test">{t(language, 'testdan chiqdi', 'выходы из теста', 'left the test')}: {tests[row.studentId].leaves}</small>}</>
                     : <span className="muted">—</span>}</td>
                 </tr>
               ))}

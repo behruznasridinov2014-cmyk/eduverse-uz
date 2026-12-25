@@ -45,7 +45,9 @@ export function PracticeTest({ userId, language }: { userId: string; language: L
       setSaved({ topics: data.topics, questions: data.questions, answers: [], day: today(), picked: null, revealed: false, subject });
       setHint(false);
     } catch (requestError) {
-      setError(friendlyError(requestError, language));
+      setError((requestError as { status?: number })?.status === 404
+        ? t(language, 'Bu yerda darsda o‘tilgan mavzular chiqadi. Hozircha bunday mavzu yo‘q.', 'Здесь будут темы, которые вы уже прошли на уроке. Пока таких нет.', 'Topics you have covered in class will be here. There are none yet.')
+        : friendlyError(requestError, language));
     } finally {
       setBusy(false);
     }
@@ -63,7 +65,7 @@ export function PracticeTest({ userId, language }: { userId: string; language: L
   const next = () => { if (!saved) return; setHint(false); setSaved({ ...saved, revealed: false }); };
 
   return (
-    <Protected className="panel practice-test">
+    <Protected className="panel practice-test" language={language} active={Boolean(question) && !revealed}>
       <div className="section-head">
         <h2><Sparkles size={16} /> {t(language, 'Mening testim', 'Мой тест', 'My test')}</h2>
         {saved && <button type="button" className="btn small" onClick={() => setSaved(null)} aria-label={t(language, 'Yangi test', 'Новый тест', 'New test')}><RotateCcw size={14} /></button>}

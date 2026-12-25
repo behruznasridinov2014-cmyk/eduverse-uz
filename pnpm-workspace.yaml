@@ -78,6 +78,9 @@ overrides:
   "proxy-addr@^2": "^2.0.8"
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.8"
+  # denial-of-service fixes (checked with pnpm audit on 25 Dec 2026)
+  "body-parser@^2": "^2.4.0"
+  "qs@^6": "^6.16.1"
   "brace-expansion@^5": "^5.0.12"
   # Replit targets linux-x64; keep Windows x64 binaries for local VS Code development.
   "esbuild>@esbuild/darwin-arm64": "-"

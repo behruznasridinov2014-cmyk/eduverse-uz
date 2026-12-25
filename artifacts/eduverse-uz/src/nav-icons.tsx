@@ -225,8 +225,41 @@ export function IconSchedule(props: IconProps) {
   );
 }
 
+export function IconAdd(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5" fill="currentColor" opacity={SOFT} />
+      <path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function IconHistory(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9.4" fill="currentColor" opacity={SOFT} />
+      <path d="M12 6.6V12l3.6 2.4" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function IconAnalytics(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="12" width="4.6" height="9" rx="1.6" fill="currentColor" opacity={SOFT} />
+      <rect x="9.7" y="3" width="4.6" height="18" rx="1.6" fill="currentColor" />
+      <rect x="16.4" y="8" width="4.6" height="13" rx="1.6" fill="currentColor" opacity={0.7} />
+    </Svg>
+  );
+}
+
 export const NAV_ICON: Record<string, (props: IconProps) => ReactElement> = {
   Overview: IconHome,
+  Schools: IconSchool,
+  'New school': IconAdd,
+  'School log': IconHistory,
+  People: IconFamily,
+  'School books': IconBooks,
   Schedule: IconSchedule,
   'Check homework': IconHomework,
   'Lesson room': IconLesson,
@@ -238,15 +271,13 @@ export const NAV_ICON: Record<string, (props: IconProps) => ReactElement> = {
   'Teacher workspace': IconCabinet,
   'Interactive board': IconBoard,
   'Family view': IconFamily,
-  'School insights': IconSchool,
   Classes: IconClasses,
   'My grades': IconJournal,
   Trainer: IconTrainer,
-  Administration: IconAdmin,
   Support: IconChat,
   Messages: IconChat,
   'My day': IconSchedule,
-  Analytics: IconSchool,
+  Analytics: IconAnalytics,
   Changes: IconSchedule,
   Finance: IconJournal,
 };

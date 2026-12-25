@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { Router, type IRouter, type Response } from "express";
 import {
   auditLogTable,
@@ -12,6 +12,7 @@ import {
   schoolRequestsTable,
   schoolsTable,
   sessionsTable,
+  timetableSlotsTable,
   usersTable,
   type AccountRole,
 } from "@workspace/db";
@@ -203,8 +204,12 @@ router.post("/schools/:schoolId/requests", requireAuthenticatedRole(...SCHOOL_ST
   // A quiet note for the owner in the bell only (no Telegram), so nobody is disturbed.
   const owners = await ownerIds();
   const name = await schoolName(schoolId);
-  const what: Record<Kind, string> = { enroll: "приняли учеников", expel: "отчислили / отключили", transfer: "перевели в другую школу", graduate: "выпуск", restore: "восстановили", edit: "исправили данные" };
-  await pushNotice(owners, "messages", `Школа: ${what[kind]}`, `${name}${reason ? ` · ${reason}` : ""}`, "/admin");
+  const what: Record<Kind, [string, string, string]> = {
+    enroll: ["o‘quvchilar qabul qilindi", "приняли учеников", "pupils admitted"], expel: ["chiqarildi / o‘chirildi", "отчислили / отключили", "expelled / switched off"],
+    transfer: ["boshqa maktabga o‘tkazildi", "перевели в другую школу", "moved to another school"], graduate: ["bitiruv", "выпуск", "graduation"],
+    restore: ["tiklandi", "восстановили", "restored"], edit: ["ma’lumotlar tuzatildi", "исправили данные", "details corrected"],
+  };
+  await pushNotice(owners, "messages", (lang) => `${tl(lang, "Maktab", "Школа", "School")}: ${tl(lang, ...what[kind])}`, `${name}${reason ? ` · ${reason}` : ""}`, "/admin/history");
   res.status(201).json({ id: row!.id, status: "approved", result });
 });
 
@@ -351,8 +356,7 @@ router.post("/admin/requests/:id/:decision", requireAuthenticatedRole(...OWNER_R
     await writeAudit(request.schoolId, viewer.id, `reject:${request.kind}`, request.targetUserId, { requestId: id, note });
   }
   if (request.authorId) {
-    const verdict = decision === "approve" ? "подтверждена" : "отклонена";
-    await pushNotice([request.authorId], "messages", `Заявка ${verdict}`, note, "/school");
+    await pushNotice([request.authorId], "messages", (lang) => decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "Заявка подтверждена", "Request approved") : tl(lang, "Ariza rad etildi", "Заявка отклонена", "Request rejected"), note, "/school/people");
     await notifyUsers([request.authorId], (lang) => `${decision === "approve" ? "✅" : "❌"} <b>${decision === "approve" ? tl(lang, "Ariza tasdiqlandi", "Заявка подтверждена", "Request approved") : tl(lang, "Ariza rad etildi", "Заявка отклонена", "Request rejected")}</b>${note ? `\n${escapeHtml(note)}` : ""}`);
   }
   res.json({ status: request.status, result });
@@ -433,10 +437,11 @@ router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_
   const schools = await db.select({ id: schoolsTable.id, name: schoolsTable.name, region: schoolsTable.region, district: schoolsTable.district, isDemo: schoolsTable.isDemo, lessonsAnyTime: schoolsTable.lessonsAnyTime, disabledAt: schoolsTable.disabledAt, createdAt: schoolsTable.createdAt }).from(schoolsTable);
   const ids = schools.map((school) => school.id);
   const members = ids.length
-    ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, name: usersTable.username, phone: usersTable.phone, status: usersTable.status })
+    ? await db.select({ schoolId: schoolMembersTable.schoolId, role: schoolMembersTable.role, id: usersTable.id, login: usersTable.login, name: usersTable.username, phone: usersTable.phone, status: usersTable.status })
       .from(schoolMembersTable).innerJoin(usersTable, eq(usersTable.id, schoolMembersTable.userId)).where(inArray(schoolMembersTable.schoolId, ids))
     : [];
   const classes = ids.length ? await db.select({ schoolId: classesTable.schoolId }).from(classesTable).where(inArray(classesTable.schoolId, ids)) : [];
+  const lessons = ids.length ? await db.select({ schoolId: timetableSlotsTable.schoolId, count: count() }).from(timetableSlotsTable).where(inArray(timetableSlotsTable.schoolId, ids)).groupBy(timetableSlotsTable.schoolId) : [];
   const rows = schools.map((school) => {
     const own = members.filter((row) => row.schoolId === school.id && (row.status ?? "active") === "active");
     const director = own.find((row) => row.role === "school_director") ?? null;
@@ -444,11 +449,13 @@ router.get("/admin/overview", requireAuthenticatedRole(...OWNER_ROLES), async (_
       id: school.id, name: school.name, region: school.region, district: school.district, isDemo: school.isDemo, lessonsAnyTime: school.lessonsAnyTime,
       disabledAt: school.disabledAt ? school.disabledAt.toISOString() : null,
       createdAt: school.createdAt ? school.createdAt.toISOString() : null,
-      director: director ? { name: director.name, phone: director.phone ?? null } : null,
+      director: director ? { id: director.id, name: director.name, login: director.login, phone: director.phone ?? null } : null,
       deputies: own.filter((row) => row.role === "school_admin").length,
       teachers: own.filter((row) => row.role === "teacher").length,
       students: own.filter((row) => row.role === "student").length,
       classes: classes.filter((row) => row.schoolId === school.id).length,
+      /** Lessons a week in the timetable: without them no lesson opens. */
+      lessons: Number(lessons.find((row) => row.schoolId === school.id)?.count ?? 0),
     };
   }).sort((a, b) => Number(a.isDemo) - Number(b.isDemo) || (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   res.setHeader("Cache-Control", "private, no-store");

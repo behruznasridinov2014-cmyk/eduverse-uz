@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createSchool, customFetch } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, GraduationCap, Lightbulb, Phone, Plus, Printer, School, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, FileSpreadsheet, GraduationCap, History, KeyRound, Lightbulb, MonitorPlay, Phone, Plus, Power, Printer, School, Trash2, UserPlus, Users } from 'lucide-react';
 import { DeleteSchoolButton, DeleteSchoolDialog } from './ui/delete-school';
 import { GlassSwitch } from './glass-nav';
 import './account.css';
 import type { Language } from './school-data';
 import { friendlyError } from './errors';
-import { CredentialList } from './ui/credentials';
+import { CredentialCard, CredentialList } from './ui/credentials';
+import { SchoolSetupPath } from './school-path';
+import { AuditPanel, SchoolPeoplePanel } from './school-requests';
+import { SchoolImport } from './school-tools';
 import { printLogins } from './ui/print-logins';
 import { LoadingBlock } from './ui/loading';
 import './class-setup.css';
@@ -14,7 +17,7 @@ import './class-setup.css';
 /*
  * The owner connects a school in one line of steps (owner, 8 Dec 2026):
  *   1. the school  →  2. the director  →  3. deputies (can be skipped)  →  4. logins to hand over.
- * After that the director does the rest in «Школа → Классы»: classes (7-Б, 7-Е) → pupils → class teacher.
+ * After that the director does the rest in «Классы»: classes (7-Б, 7-Е) → pupils → class teacher.
  * What already exists is never asked again: once the director is there, step 2 only shows a tick.
  * There is no money anywhere here: the price is agreed with the director by phone.
  */
@@ -30,11 +33,12 @@ function Hint({ children }: { children: React.ReactNode }) {
 }
 
 /** The owner's school wizard. `school` is null while the school is not created yet. */
-export function OwnerSchoolWizard({ school, language, onCreated, onPeople }: {
+export function OwnerSchoolWizard({ school, language, onCreated, onPeople, peopleLabel }: {
   school: { id: string; name: string } | null;
   language: Language;
   onCreated: (school: { id: string; name: string }) => void;
   onPeople?: () => void;
+  peopleLabel?: string;
 }) {
   const [people, setPeople] = useState<Person[] | null>(school ? null : []);
   const [step, setStep] = useState<StepNo>(school ? 2 : 1);
@@ -118,7 +122,7 @@ export function OwnerSchoolWizard({ school, language, onCreated, onPeople }: {
             onNext={() => { setDeputiesDone(true); go(4); }}
           />
         )}
-        {step === 4 && school && <StepLogins school={school} language={language} created={created} director={director} onBack={() => go(3)} onPeople={onPeople} />}
+        {step === 4 && school && <StepLogins school={school} language={language} created={created} director={director} onBack={() => go(3)} onPeople={onPeople} peopleLabel={peopleLabel} />}
       </div>
     </section>
   );
@@ -181,7 +185,7 @@ function StepSchool({ language, onCreated }: { language: Language; onCreated: (s
 /* Steps 2 and 3 — the director (one) and deputies (any number). Who is there already shows with a tick. */
 function StepPerson({ schoolId, language, role, existing, single = false, onCreated, onBack, onNext }: {
   schoolId: string; language: Language; role: 'school_director' | 'school_admin'; existing: Person[]; single?: boolean;
-  onCreated: (rows: Created[]) => void; onBack?: () => void; onNext: () => void;
+  onCreated: (rows: Created[]) => void; onBack?: () => void; onNext?: () => void;
 }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -225,6 +229,7 @@ function StepPerson({ schoolId, language, role, existing, single = false, onCrea
       <h3><UserPlus size={18} /> {isDirector ? t(language, 'Maktab direktori', 'Директор школы', 'School director') : t(language, 'Zavuchlar (ixtiyoriy)', 'Завучи (необязательно)', 'Deputies (optional)')}</h3>
       <Hint>{isDirector
         ? t(language, 'Direktor bilan kelishgansiz — uning F.I.Sh. va telefonini yozing. Login va parol darhol chiqadi.', 'Вы договорились с директором — впишите его ФИО и телефон. Логин и пароль появятся сразу.', 'You agreed with the director: enter their name and phone. The login appears at once.')
+        : !onNext ? t(language, 'F.I.Sh. va telefonini yozing — login darhol chiqadi.', 'Впишите ФИО и телефон: логин появится сразу.', 'Enter the name and phone; the login appears at once.')
         : t(language, 'Zavuch bo‘lmasa yoki direktor o‘zi qo‘shsa — «Keyingisi»ni bosing.', 'Если завуча нет или директор добавит сам — нажмите «Дальше».', 'No deputy, or the director adds them later? Press “Next”.')}</Hint>
       {existing.length > 0 && (
         <ul className="owner-people">
@@ -238,11 +243,11 @@ function StepPerson({ schoolId, language, role, existing, single = false, onCrea
         <form className="owner-person-form" onSubmit={(event) => void submit(event)} noValidate>
           <label className={`cw-field ${tried && !name.trim() ? 'is-missing' : ''}`}>
             <span className="cw-label">{t(language, 'F.I.Sh.', 'Фамилия Имя Отчество', 'Full name')}</span>
-            <input className="input" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder={isDirector ? 'Рахимова Нигора Алишеровна' : 'Каримов Акмал Тохирович'} autoFocus />
+            <input className="input" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} placeholder={isDirector ? t(language, 'Rahimova Nigora Alisherovna', 'Рахимова Нигора Алишеровна', 'Rahimova Nigora Alisherovna') : t(language, 'Karimov Akmal Tohirovich', 'Каримов Акмал Тохирович', 'Karimov Akmal Tohirovich')} autoFocus />
             {tried && !name.trim() && <small className="field-error">{t(language, 'F.I.Sh. yozing', 'Впишите ФИО', 'Enter the name')}</small>}
           </label>
           <label className="cw-field">
-            <span className="cw-label"><Phone size={13} /> {t(language, 'Telefon', 'Телефон', 'Phone')}</span>
+            <span className="cw-label">{t(language, 'Telefon', 'Телефон', 'Phone')}</span>
             <input className="input" type="tel" inputMode="tel" value={phone} maxLength={24} onChange={(event) => setPhone(event.target.value.replace(/[^\d+ ()-]/g, ''))} placeholder="+998 90 123 45 67" />
           </label>
           <button type="submit" className="btn primary" disabled={busy}><UserPlus size={15} /> {busy ? '…' : t(language, `${who}ni qo‘shish`, `Добавить: ${who.toLowerCase()}`, `Add ${who.toLowerCase()}`)}</button>
@@ -250,18 +255,18 @@ function StepPerson({ schoolId, language, role, existing, single = false, onCrea
       )}
       {!full && !formOpen && !isDirector && <button type="button" className="btn small" onClick={() => setFormOpen(true)}><Plus size={14} /> {t(language, 'Yana zavuch', 'Ещё завуч', 'Another deputy')}</button>}
       {error && <div className="notice" role="alert">{error}</div>}
-      <div className="cw-nav">
+      {onNext && <div className="cw-nav">
         {onBack ? <button type="button" className="btn" onClick={onBack}><ArrowLeft size={15} /> {t(language, 'Orqaga', 'Назад', 'Back')}</button> : <span />}
         <button type="button" className="btn primary" disabled={isDirector && existing.length === 0} onClick={onNext}>
           {!isDirector && existing.length === 0 ? t(language, 'O‘tkazib yuborish', 'Пропустить', 'Skip') : t(language, 'Keyingisi', 'Дальше', 'Next')} <ArrowRight size={15} />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
 
 /* Step 4 — logins to hand over, and what the director does next. */
-function StepLogins({ school, language, created, director, onBack, onPeople }: { school: { id: string; name: string }; language: Language; created: Created[]; director: Person | null; onBack: () => void; onPeople?: () => void }) {
+function StepLogins({ school, language, created, director, onBack, onPeople, peopleLabel }: { school: { id: string; name: string }; language: Language; created: Created[]; director: Person | null; onBack: () => void; onPeople?: () => void; peopleLabel?: string }) {
   const [error, setError] = useState('');
   const roleText = (role: string) => role === 'school_director' ? t(language, 'Direktor', 'Директор', 'Director') : t(language, 'Zavuch', 'Завуч', 'Deputy');
   const print = () => {
@@ -287,9 +292,9 @@ function StepLogins({ school, language, created, director, onBack, onPeople }: {
         </>
       ) : (
         <Hint>{t(language,
-          `Direktor: ${director?.name ?? '—'}. Parolni yo‘qotgan bo‘lsa — «Maktab odamlari»da «Yangi parol».`,
-          `Директор: ${director?.name ?? '—'}. Если пароль потерян — «Люди школы» → «Новый пароль».`,
-          `Director: ${director?.name ?? '—'}. Lost password? «People of the school» → «New password».`)}</Hint>
+          `Direktor: ${director?.name ?? '—'}. Parolni yo‘qotgan bo‘lsa — maktab sahifasida «Yangi parol».`,
+          `Директор: ${director?.name ?? '—'}. Если пароль потерян — на странице школы «Новый пароль».`,
+          `Director: ${director?.name ?? '—'}. Lost password? «New password» on the school’s page.`)}</Hint>
       )}
       {error && <div className="notice" role="alert">{error}</div>}
       <div className="owner-next">
@@ -298,13 +303,24 @@ function StepLogins({ school, language, created, director, onBack, onPeople }: {
       </div>
       <div className="cw-nav">
         <button type="button" className="btn" onClick={onBack}><ArrowLeft size={15} /> {t(language, 'Orqaga', 'Назад', 'Back')}</button>
-        {onPeople && <button type="button" className="btn primary" onClick={onPeople}><Users size={15} /> {t(language, 'Maktab odamlari', 'Люди школы', 'People of the school')}</button>}
+        {onPeople && <button type="button" className="btn primary" onClick={onPeople}><Check size={15} /> {peopleLabel ?? t(language, 'Tayyor', 'Готово', 'Done')}</button>}
       </div>
     </div>
   );
 }
 
-type OverviewRow = { id: string; name: string; region: string; district: string | null; isDemo: boolean; lessonsAnyTime: boolean; disabledAt: string | null; director: { name: string; phone: string | null } | null; deputies: number; teachers: number; students: number; classes: number };
+type OverviewRow = { id: string; name: string; region: string; district: string | null; isDemo: boolean; lessonsAnyTime: boolean; disabledAt: string | null; director: { id: string; name: string; login: string; phone: string | null } | null; lessons: number; deputies: number; teachers: number; students: number; classes: number };
+
+/** Where the school is now, in the owner's words: a short tag, whose turn it is and what is expected. */
+function stageOf(row: OverviewRow, language: Language): { text: string; tone: string; now: string; mine: boolean } {
+  if (row.disabledAt) return { text: t(language, 'O‘chirilgan', 'Отключена', 'Switched off'), tone: 'red', mine: false, now: t(language, 'Maktab o‘chirilgan: hech kim kira olmaydi. Ma’lumotlar saqlangan.', 'Школа отключена: никто не может войти. Данные сохранены.', 'The school is off: nobody can sign in. The data is kept.') };
+  if (!row.director) return { text: t(language, 'Direktor yo‘q', 'Нет директора', 'No director'), tone: 'gold', mine: true, now: t(language, 'Direktorni qo‘shing va unga loginni bering.', 'Добавьте директора и отдайте ему логин.', 'Add the director and give them the login.') };
+  const wait = (text: string, now: string) => ({ text, now, tone: 'blue', mine: false });
+  if (row.classes === 0) return wait(t(language, 'Direktor sinf yaratadi', 'Директор создаёт классы', 'Director creates classes'), t(language, 'Direktor kirib, sinflarni yaratishi kerak. Sizdan hech narsa kerak emas.', 'Директор должен войти и создать классы. От вас ничего не нужно.', 'The director signs in and creates the classes. Nothing is needed from you.'));
+  if (row.students === 0) return wait(t(language, 'O‘quvchilar kutilmoqda', 'Ждём учеников', 'Waiting for pupils'), t(language, 'Sinflar bor. Direktor o‘quvchilar ro‘yxatini qo‘shadi.', 'Классы есть. Директор добавляет списки учеников.', 'Classes are there. The director adds the pupil lists.'));
+  if (row.lessons === 0) return wait(t(language, 'Jadval kutilmoqda', 'Ждём расписание', 'Waiting for the timetable'), t(language, 'O‘quvchilar bor, dars jadvali yo‘q: jadvalsiz darslar ochilmaydi. Direktor: «Jadval» → «Avtomatik tuzish».', 'Ученики есть, расписания нет: без него уроки не откроются. Директор: «Расписание» → «Составить автоматически».', 'Pupils are in, no timetable yet: lessons do not open without it. Director: “Timetable” → “Make it automatically”.'));
+  return { text: t(language, 'Ishlayapti', 'Работает', 'Working'), tone: 'green', mine: false, now: t(language, 'Maktab ishlayapti: darslar jadval bo‘yicha o‘zi ochiladi.', 'Школа работает: уроки открываются сами по расписанию.', 'The school works: lessons open by themselves from the timetable.') };
+}
 
 const telLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
@@ -321,11 +337,6 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
   if (!rows) return <LoadingBlock language={language} />;
   const real = rows.filter((row) => !row.isDemo);
   const sum = (key: 'students' | 'teachers' | 'classes') => real.reduce((total, row) => total + row[key], 0);
-  const stage = (row: OverviewRow) => row.disabledAt ? { text: t(language, 'O‘chirilgan', 'Отключена', 'Switched off'), tone: 'red' }
-    : !row.director ? { text: t(language, 'Direktor yo‘q', 'Нет директора', 'No director'), tone: 'gold' }
-    : row.classes === 0 ? { text: t(language, 'Direktor sinflarni yaratadi', 'Директор создаёт классы', 'Director creates classes'), tone: 'blue' }
-    : row.students === 0 ? { text: t(language, 'O‘quvchilar kutilmoqda', 'Ждём учеников', 'Waiting for pupils'), tone: 'blue' }
-    : { text: t(language, 'Ishlayapti', 'Работает', 'Working'), tone: 'green' };
   return (
     <div className="owner-overview">
       <div className="plans-kpis">
@@ -334,6 +345,16 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
         <div className="plans-kpi"><GraduationCap size={18} /><b>{sum('teachers')}</b><span>{t(language, 'O‘qituvchilar', 'Учителей', 'Teachers')}</span></div>
         <div className="plans-kpi"><BookOpen size={18} /><b>{sum('classes')}</b><span>{t(language, 'Sinflar', 'Классов', 'Classes')}</span></div>
       </div>
+      {real.length === 0 && (
+        <section className="panel">
+          <h3>{t(language, 'Hammasi qanday ishlaydi', 'Как всё устроено', 'How it works')}</h3>
+          <ol className="owner-flow">
+            <li><b>1</b><span><strong>{t(language, 'Siz', 'Вы', 'You')}</strong>{t(language, 'maktab va direktorni qo‘shasiz, loginni berasiz', 'создаёте школу и директора, отдаёте логин', 'create the school and its director, hand over the login')}</span></li>
+            <li><b>2</b><span><strong>{t(language, 'Direktor', 'Директор', 'Director')}</strong>{t(language, 'sinflar, o‘quvchilar, o‘qituvchilar va jadvalni kiritadi', 'вносит классы, учеников, учителей и расписание', 'adds classes, pupils, teachers and the timetable')}</span></li>
+            <li><b>3</b><span><strong>{t(language, 'O‘qituvchi va o‘quvchi', 'Учитель и ученик', 'Teacher and pupil')}</strong>{t(language, 'darsni ochadi: mavzu, 3D, test va uy vazifasi tayyor', 'открывают урок: тема, 3D, тест и домашка уже готовы', 'open the lesson: topic, 3D, test and homework are ready')}</span></li>
+          </ol>
+        </section>
+      )}
       <section className="panel plans-list">
         <div className="row-between">
           <h3>{t(language, 'Maktablar', 'Школы', 'Schools')} <span className="tag">{rows.length}</span></h3>
@@ -344,7 +365,7 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
         ) : (
           <ul>
             {rows.map((row) => {
-              const s = stage(row);
+              const s = stageOf(row, language);
               return (
                 <li key={row.id}>
                   <div>
@@ -365,6 +386,121 @@ export function OwnerOverview({ language, onOpenSchool, onNewSchool }: { languag
       </section>
     </div>
   );
+}
+
+type SectionKey = 'people' | 'deputy' | 'import' | 'show' | 'history' | 'access';
+
+/** One school for the owner: where it is now, its director, its path, and everything the owner can do with it. */
+export function OwnerSchoolPage({ schoolId, fresh, language, onOpen }: { schoolId: string; fresh: boolean; language: Language; onOpen: (path: string) => void }) {
+  const [row, setRow] = useState<OverviewRow | null>(null);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [creating, setCreating] = useState(fresh);
+  const [open, setOpen] = useState<SectionKey | null>(null);
+  const [card, setCard] = useState<{ name: string; login: string; password: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    customFetch<{ schools: OverviewRow[] }>('/api/admin/overview', { method: 'GET' })
+      .then((data) => {
+        if (!alive) return;
+        const found = data.schools.find((item) => item.id === schoolId) ?? null;
+        if (found) { setRow(found); setError(''); if (!found.director) setCreating(true); }
+        else setError(t(language, 'Maktab topilmadi.', 'Школа не найдена.', 'School not found.'));
+      })
+      .catch((requestError) => { if (alive) setError(friendlyError(requestError, language)); });
+    return () => { alive = false; };
+  }, [schoolId, language, revision]);
+
+  async function newPassword(director: { id: string; name: string }) {
+    if (!window.confirm(t(language, `${director.name}: yangi parol berilsinmi? Eskisi ishlamaydi.`, `${director.name}: выдать новый пароль? Старый перестанет работать.`, `${director.name}: give a new password? The old one stops working.`))) return;
+    setBusy(true); setError('');
+    try {
+      setCard(await customFetch<{ name: string; login: string; password: string }>(`/api/schools/${schoolId}/members/${director.id}/reset-password`, { method: 'POST' }));
+    } catch (requestError) {
+      setError(friendlyError(requestError, language));
+    } finally { setBusy(false); }
+  }
+
+  const back = <button type="button" className="btn small" onClick={() => onOpen('/dashboard')}><ArrowLeft size={14} /> {t(language, 'Barcha maktablar', 'Все школы', 'All schools')}</button>;
+  if (!row) return <div className="owner-school">{back}{error ? <div className="notice" role="alert">{error}</div> : <LoadingBlock language={language} />}</div>;
+  const school = { id: row.id, name: row.name };
+  const now = stageOf(row, language);
+  const reload = () => setRevision((value) => value + 1);
+  const sections: Array<{ key: SectionKey; icon: ReactNode; title: string; hint: string; body: () => ReactNode }> = [
+    { key: 'people', icon: <Users size={18} />, title: t(language, 'Maktab odamlari', 'Люди школы', 'People of the school'), hint: t(language, 'F.I.Sh.ni tuzatish, yangi parol berish, chiqarish', 'Исправить ФИО, выдать новый пароль, отчислить', 'Correct a name, give a new password, expel'), body: () => <SchoolPeoplePanel schoolId={schoolId} language={language} mode="owner" onChanged={reload} /> },
+    { key: 'deputy', icon: <UserPlus size={18} />, title: t(language, 'Zavuch qo‘shish', 'Добавить завуча', 'Add a deputy'), hint: t(language, 'Direktorning yordamchisi: jadval va almashtirishlar', 'Помощник директора: расписание и замены', 'Helps the director: timetable and substitutions'), body: () => <StepDeputy schoolId={schoolId} language={language} onAdded={reload} /> },
+    { key: 'import', icon: <FileSpreadsheet size={18} />, title: t(language, 'Butun maktabni ro‘yxatdan yuklash', 'Загрузить всю школу списком', 'Load the whole school from a list'), hint: t(language, 'Excel yoki Word: sinflar, o‘quvchilar va o‘qituvchilar birdan', 'Excel или Word: классы, ученики и учителя сразу', 'Excel or Word: classes, pupils and teachers at once'), body: () => <SchoolImport schoolId={schoolId} schoolName={row.name} language={language} /> },
+    { key: 'show', icon: <MonitorPlay size={18} />, title: t(language, 'Darsni hozir ko‘rsatish', 'Показать урок прямо сейчас', 'Show a lesson right now'), hint: t(language, 'Direktorga ko‘rsatish uchun: darslar istalgan vaqtda ochiladi', 'Для показа директору: уроки открываются в любое время', 'For a demo: lessons open at any time'), body: () => <TestModeToggle schoolId={schoolId} language={language} /> },
+    { key: 'history', icon: <History size={18} />, title: t(language, 'O‘zgarishlar tarixi', 'История изменений', 'History'), hint: t(language, 'Kim, qachon va nimani o‘zgartirdi', 'Кто, когда и что изменил', 'Who changed what, and when'), body: () => <AuditPanel schoolId={schoolId} language={language} /> },
+    { key: 'access', icon: <Power size={18} />, title: t(language, 'Maktabni o‘chirib qo‘yish yoki yo‘q qilish', 'Отключить или удалить школу', 'Switch off or delete the school'), hint: t(language, 'O‘chirib qo‘yilsa ma’lumotlar saqlanadi', 'При отключении все данные сохраняются', 'Switching off keeps all the data'), body: () => <SchoolAccessPanel schoolId={schoolId} language={language} onDeleted={() => onOpen('/dashboard')} /> },
+  ];
+  return (
+    <div className="owner-school">
+      {back}
+      <h1>{row.name}</h1>
+      {error && <div className="notice" role="alert">{error}</div>}
+      {creating ? (
+        <OwnerSchoolWizard school={school} language={language} onCreated={() => undefined} peopleLabel={t(language, 'Maktab sahifasiga', 'К странице школы', 'To the school’s page')} onPeople={() => { setCreating(false); reload(); onOpen(`/admin/school/${schoolId}`); }} />
+      ) : (
+        <>
+          <section className={`panel owner-now tone-${now.tone}`}>
+            <div className="owner-now-text">
+              <span className={`tag ${now.tone}`}>{now.text}</span>
+              <p>{now.now}</p>
+              <small className="muted">{[row.region, row.district, t(language, `${row.classes} sinf`, `классов: ${row.classes}`, `${row.classes} classes`), t(language, `${row.students} o‘quvchi`, `учеников: ${row.students}`, `${row.students} pupils`), t(language, `${row.teachers} o‘qituvchi`, `учителей: ${row.teachers}`, `${row.teachers} teachers`)].filter(Boolean).join(' · ')}</small>
+            </div>
+            {row.director && (
+              <div className="owner-director">
+                <small className="muted">{t(language, 'Direktor', 'Директор', 'Director')}</small>
+                <b>{row.director.name}</b>
+                <small>{t(language, 'Login', 'Логин', 'Login')}: <code>{row.director.login}</code></small>
+                <span className="owner-row-actions">
+                  {row.director.phone && <a className="btn small" href={telLink(row.director.phone)}><Phone size={13} /> {row.director.phone}</a>}
+                  <button type="button" className="btn small" disabled={busy} onClick={() => void newPassword(row.director!)}><KeyRound size={13} /> {t(language, 'Yangi parol', 'Новый пароль', 'New password')}</button>
+                </span>
+              </div>
+            )}
+          </section>
+          {card && (
+            <section className="panel reset-card">
+              <CredentialCard person={card} language={language} />
+              <small className="muted">{t(language, 'Bir marta ko‘rsatiladi. Direktorga yuboring: birinchi kirishda u o‘z parolini qo‘yadi.', 'Показывается один раз. Отправьте директору: при входе он поставит свой пароль.', 'Shown once. Send it to the director: they set their own password at sign-in.')}</small>
+              <button type="button" className="btn small" onClick={() => setCard(null)}>{t(language, 'Tayyor', 'Готово', 'Done')}</button>
+            </section>
+          )}
+          <SchoolSetupPath key={revision} schoolId={schoolId} language={language} readOnly />
+          <section className="panel owner-sections">
+            <h3>{t(language, 'Maktab bilan nima qilish mumkin', 'Что можно сделать со школой', 'What you can do with the school')}</h3>
+            <ul>
+              {sections.map((section) => (
+                <li key={section.key} className={open === section.key ? 'open' : ''}>
+                  <button type="button" className="owner-section-head" aria-expanded={open === section.key} onClick={() => setOpen(open === section.key ? null : section.key)}>
+                    <span className="owner-section-icon">{section.icon}</span>
+                    <span><b>{section.title}</b><small>{section.hint}</small></span>
+                    <ChevronDown size={18} className="owner-section-arrow" />
+                  </button>
+                  {open === section.key && <div className="owner-section-body">{section.body()}</div>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A deputy added later, without going through the whole wizard again. */
+function StepDeputy({ schoolId, language, onAdded }: { schoolId: string; language: Language; onAdded: () => void }) {
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const load = useCallback(() => {
+    void customFetch<{ people: Person[] }>(`/api/schools/${schoolId}/people`, { method: 'GET' })
+      .then((data) => setPeople(data.people.filter((person) => person.role === 'school_admin' && (person.status ?? 'active') === 'active'))).catch(() => setPeople([]));
+  }, [schoolId]);
+  useEffect(() => { load(); }, [load]);
+  if (!people) return <LoadingBlock language={language} kind="inline" />;
+  return <StepPerson schoolId={schoolId} language={language} role="school_admin" existing={people} onCreated={() => { load(); onAdded(); }} />;
 }
 
 /**

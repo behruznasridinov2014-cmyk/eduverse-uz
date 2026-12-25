@@ -32,7 +32,7 @@ import { Explain3D, ListenToTeacher, PupilTopicCard, RememberCard, TeacherExplai
 const t = (language: Language, uz: string, ru: string, en: string) => (language === 'Uzbek' ? uz : language === 'Русский' ? ru : en);
 const langCode = (language: Language) => (language === 'Uzbek' ? 'uz' : language === 'English' ? 'en' : 'ru');
 export type Answer = { id: string; ok: boolean; v?: string; q?: string };
-export type StageResult = { stage: number; score: number; total: number; done: boolean; answers: Answer[]; attempts?: number };
+export type StageResult = { stage: number; score: number; total: number; done: boolean; answers: Answer[]; attempts?: number; leaves?: number };
 
 function useLessonProgress(topicKey: string, classId: string | null, enabled: boolean) {
   const [stages, setStages] = useState<Record<number, StageResult>>({});
@@ -49,7 +49,8 @@ function useLessonProgress(topicKey: string, classId: string | null, enabled: bo
     return () => { alive = false; };
   }, [topicKey, enabled]);
   const save = useCallback(async (stage: number, result: Omit<StageResult, 'stage'>) => {
-    setStages((current) => ({ ...current, [stage]: { ...result, stage, done: result.done || Boolean(current[stage]?.done) } }));
+    // The first finished test is the pupil's result; trying again is practice and does not change it.
+    setStages((current) => (stage === 5 && current[stage]?.done ? current : { ...current, [stage]: { ...result, stage, done: result.done || Boolean(current[stage]?.done) } }));
     if (!enabled) return;
     try {
       await customFetch(`/api/me/lesson-progress/${topicKey}/${stage}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...result, classId }) });
@@ -136,7 +137,17 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
   const minuteOf = (n: number) => content?.minutes?.[n - 1] || STAGES[n - 1]!.minutes;
   const mistakes = useMemo(() => Object.values(progress.stages).flatMap((item) => (item.answers ?? []).filter((answer) => !answer.ok && answer.q).map((answer) => answer.q!)).slice(0, 8), [progress.stages]);
   const ask = (action: string, question?: string) => { setHelperSeed({ action, question }); setHelperOpen(true); setAskOpen(false); };
-  const props = { topic, book, language, save: progress.save, result: (n: number) => progress.stages[n], next: () => { if (nextStage && !locked(nextStage.n)) go(nextStage.n); }, ask, content };
+  // While the test is on, the pupil has no helper and no way back to the topic.
+  const testing = isStudent && stage === 5 && Boolean(progress.stages[5]) && !progress.stages[5]!.done;
+  const noHelper = isStudent && stage === 5 && !progress.stages[5]?.done;
+  useEffect(() => {
+    if (!noHelper) return;
+    setHelperOpen(false);
+    // The textbook button above the lesson is hidden for the time of the test.
+    document.body.classList.add('is-testing');
+    return () => document.body.classList.remove('is-testing');
+  }, [noHelper]);
+  const props = { pupilId: isStudent ? user.id : undefined, topic, book, language, save: progress.save, result: (n: number) => progress.stages[n], next: () => { if (nextStage && !locked(nextStage.n)) go(nextStage.n); }, ask, content };
   const canAskTeacher = isStudent && Boolean(classId);
   // A pupil in a class cannot run ahead: the 3D is open, the test opens when the teacher starts it,
   // the homework when the teacher has finished the lesson. Steps the pupil already did stay open.
@@ -147,14 +158,16 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
     const limit = flow.findIndex((item) => item.n === reached) + 1;
     return flow.findIndex((item) => item.n === n) > limit;
   };
-  const locked = (n: number) => (gated && n > openedUpTo && !progress.stages[n]?.done) || teacherAhead(n);
+  const locked = (n: number) => (gated && n > openedUpTo && !progress.stages[n]?.done) || (testing && n !== 5) || teacherAhead(n);
   // The teacher's «next» says what happens in the class.
   const teacherNextText = (n: number) => n === 3
     ? t(language, '3D ni sinfga ochish', 'Открыть 3D классу', 'Open the 3D for the class')
     : n === 5 ? t(language, 'Testni boshlash', 'Начать тест', 'Start the test')
     : n === 7 ? t(language, 'Uy vazifasi va yakun', 'Домашка и итог', 'Homework and results')
     : t(language, 'Keyingisi', 'Дальше', 'Next');
-  const lockedText = (n: number) => teacherAhead(n)
+  const lockedText = (n: number) => testing && n < 5
+    ? t(language, 'Avval testni tugating', 'Сначала закончите тест', 'Finish the test first')
+    : teacherAhead(n)
     ? t(language, 'Bosqichma-bosqich: avval oldingi qadam', 'По порядку: сначала предыдущий шаг', 'Step by step: the previous step first')
     : n === 5
     ? t(language, 'Testni o‘qituvchi ochadi', 'Тест откроет учитель', 'The teacher opens the test')
@@ -204,7 +217,7 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
             {stage === 6 && <AchievementsStage {...props} stages={progress.stages} autoNext={!(isStudent && liveHere && follow)} />}
             {stage === 7 && <ResultsStage {...props} user={user} school={school} classId={classId} isTeacher={isTeacher} stages={progress.stages} onOpen={onOpen} live={live} onFinished={onFinished} />}
             <footer className="ls-stage-nav">
-              {prevStage ? <button type="button" className="btn ls-back" onClick={() => go(prevStage.n)} aria-label={t(language, 'Orqaga', 'Назад', 'Back')}><ArrowLeft size={18} /></button> : <span />}
+              {prevStage && !testing ? <button type="button" className="btn ls-back" onClick={() => go(prevStage.n)} aria-label={t(language, 'Orqaga', 'Назад', 'Back')}><ArrowLeft size={18} /></button> : <span />}
               {nextStage && (locked(nextStage.n)
                 ? <span className="ls-wait"><Clock3 size={15} /> {lockedText(nextStage.n)}</span>
                 : isTeacher && classId
@@ -215,11 +228,11 @@ export function LessonStages({ user, school, book, topic, classId, language, onO
         )}
         {author && content && !isTeacher && <p className="muted ls-author">{t(language, `O‘qituvchi: ${author}`, `Учитель: ${author}`, `Teacher: ${author}`)}</p>}
       </>}
-      {<button type="button" className="ls-helper-fab" onClick={() => { setHelperSeed(null); setHelperOpen((value) => !value); }} aria-expanded={helperOpen}>
+      {!noHelper && <button type="button" className="ls-helper-fab" onClick={() => { setHelperSeed(null); setHelperOpen((value) => !value); }} aria-expanded={helperOpen}>
         <Sparkles size={18} /> <span>{t(language, 'Yordamchi', 'Помощник', 'Helper')}</span>
       </button>}
-      {askOpen && canAskTeacher && <AskTeacher classId={classId!} topic={topic} language={language} onClose={() => setAskOpen(false)} onHelper={() => { setHelperSeed(null); setHelperOpen(true); setAskOpen(false); }} />}
-      {helperOpen && <LessonHelper topic={topic} language={language} stageName={tx(language, STAGES[stage - 1]!.title)} mistakes={mistakes} seed={helperSeed} onClose={() => setHelperOpen(false)} askTeacher={user.role === 'student' && classId ? async (text: string) => { await customFetch(`/api/classes/${classId}/live/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topicKey: topic.key, text }) }); } : undefined} />}
+      {askOpen && canAskTeacher && <AskTeacher classId={classId!} topic={topic} language={language} onClose={() => setAskOpen(false)} onHelper={noHelper ? undefined : () => { setHelperSeed(null); setHelperOpen(true); setAskOpen(false); }} />}
+      {helperOpen && !noHelper && <LessonHelper topic={topic} language={language} stageName={tx(language, STAGES[stage - 1]!.title)} mistakes={mistakes} seed={helperSeed} onClose={() => setHelperOpen(false)} askTeacher={user.role === 'student' && classId ? async (text: string) => { await customFetch(`/api/classes/${classId}/live/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topicKey: topic.key, text }) }); } : undefined} />}
     </div>
   );
 }
@@ -244,7 +257,7 @@ function TeacherTest({ classId, topic, language, children }: { classId: string; 
 /* ------------------------------------------------------------------ */
 /* "Ask the teacher": a short question goes to the teacher's board      */
 /* ------------------------------------------------------------------ */
-function AskTeacher({ classId, topic, language, onClose, onHelper }: { classId: string; topic: CourseTopic; language: Language; onClose: () => void; onHelper: () => void }) {
+function AskTeacher({ classId, topic, language, onClose, onHelper }: { classId: string; topic: CourseTopic; language: Language; onClose: () => void; onHelper?: () => void }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -274,12 +287,14 @@ function AskTeacher({ classId, topic, language, onClose, onHelper }: { classId: 
         <button type="submit" className="btn primary" disabled={busy || text.trim().length < 2} aria-label={t(language, 'Yuborish', 'Отправить', 'Send')}><Send size={14} /></button>
       </form>
       {error && <div className="notice" role="alert">{error}</div>}
-      <button type="button" className="btn small ls-ask-helper" onClick={onHelper}><Sparkles size={13} /> {t(language, 'Yordamchidan so‘rash', 'Спросить помощника', 'Ask the helper')}</button>
+      {onHelper && <button type="button" className="btn small ls-ask-helper" onClick={onHelper}><Sparkles size={13} /> {t(language, 'Yordamchidan so‘rash', 'Спросить помощника', 'Ask the helper')}</button>}
     </aside>
   );
 }
 
 type StageProps = {
+  /** The pupil taking the lesson; empty for a teacher or a parent. */
+  pupilId?: string;
   topic: CourseTopic; book: CourseBook; language: Language; content: LessonContent | null;
   save: (stage: number, result: Omit<StageResult, 'stage'>) => Promise<void>;
   result: (stage: number) => StageResult | undefined;
@@ -515,7 +530,7 @@ function videoEmbed(url: string): string | null {
 }
 function modelEmbed(url: string): string | null {
   const sketchfab = url.match(/sketchfab\.com\/(?:3d-models\/[^/?#]*-|models\/)([0-9a-f]{32})/i);
-  if (sketchfab) return `https://sketchfab.com/models/${sketchfab[1]}/embed?autostart=1&ui_infos=0&ui_watermark=0`;
+  if (sketchfab) return `https://sketchfab.com/models/${sketchfab[1]}/embed?autostart=1`;
   if (/^https:\/\/(phet\.colorado\.edu|www\.geogebra\.org|biodigital\.com|human\.biodigital\.com)\//.test(url)) return url;
   return null;
 }
@@ -708,11 +723,40 @@ type TestItem =
   | { kind: 'short'; id: string; prompt: string; reference: string }
   | { kind: 'written'; id: string; prompt: string; reference: string };
 
+/** The same order every time for one pupil, another one for the neighbour. */
+function pupilOrder<T>(items: T[], seed: string): T[] {
+  let state = 2166136261;
+  for (const char of seed) state = Math.imul(state ^ char.charCodeAt(0), 16777619) >>> 0;
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((state / 4294967296) * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/** «All of the above» only makes sense in its own place. */
+const FIXED_CHOICE = /перечислен|вариант|верны все|всё верно|все ответы|barcha|hammasi|above/i;
+
+/** Every pupil gets the questions and the options in another order: copying «B» from a neighbour does not help. */
+function forPupil(items: TestItem[], pupilId: string, topicKey: string): TestItem[] {
+  const quick = items.filter((item) => item.kind === 'choice' || item.kind === 'tf');
+  const typed = items.filter((item) => item.kind !== 'choice' && item.kind !== 'tf');
+  const mixed = quick.map((item) => {
+    if (item.kind !== 'choice' || item.choices.some((choice) => FIXED_CHOICE.test(choice))) return item;
+    const order = pupilOrder(item.choices.map((_, index) => index), `${pupilId}:${item.id}`);
+    return { ...item, choices: order.map((index) => item.choices[index]!), correct: order.indexOf(item.correct) };
+  });
+  return [...pupilOrder(mixed, `${pupilId}:${topicKey}`), ...typed];
+}
+
 function buildTest(topic: CourseTopic, content: LessonContent | null, language: Language): TestItem[] {
   // A school's own book has a ready test of 5 questions: all of them go to the class test.
   const choices: Choice[] = topicQuestions(topic, topic.test?.length ? 5 : 3, 'test');
   const tfs = trueFalse(topic, 3);
-  const numeric = topic.tasks.find((task) => /\d/.test(task.a) && task.a.length < 120);
+  // Not a question already asked above with options: its answer has just been shown.
+  const numeric = topic.tasks.find((task) => /\d/.test(task.a) && task.a.length < 120 && !choices.some((item) => item.prompt === task.q));
   const items: TestItem[] = [
     ...choices.map((item) => ({ kind: 'choice' as const, id: item.id, prompt: item.prompt, choices: item.choices, correct: item.correct, why: item.why })),
     ...tfs.map((item) => ({ kind: 'tf' as const, id: item.id, prompt: item.text, answer: item.answer, why: item.answer ? t(language, `Bu «${topic.title}» mavzusiga tegishli.`, `Это относится к теме «${topic.title}».`, `This belongs to “${topic.title}”.`) : t(language, `Bu boshqa mavzu: «${item.why}».`, `Это из другой темы: «${item.why}».`, `This is from another topic: “${item.why}”.`) })),
@@ -723,10 +767,12 @@ function buildTest(topic: CourseTopic, content: LessonContent | null, language: 
   return items;
 }
 
-function TestStage({ topic, book, language, save, result, ask, content, goTo }: StageProps & { goTo: (stage: number) => void }) {
-  const items = useMemo(() => buildTest(topic, content, language), [topic, content, language]);
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Answer[]>([]);
+function TestStage({ pupilId, topic, book, language, save, result, ask, content, goTo }: StageProps & { goTo: (stage: number) => void }) {
+  const items = useMemo(() => { const list = buildTest(topic, content, language); return pupilId ? forPupil(list, pupilId, topic.key) : list; }, [topic, content, language, pupilId]);
+  // An unfinished test continues from the next question: the teacher may move the class on, the page may be reloaded.
+  const [started] = useState(() => { const saved = result(5); return saved && !saved.done ? (saved.answers ?? []) as Answer[] : []; });
+  const [index, setIndex] = useState(() => { const next = items.findIndex((entry) => !started.some((given) => given.id === entry.id)); return next >= 0 ? next : items.length - 1; });
+  const [answers, setAnswers] = useState<Answer[]>(started);
   const [shown, setShown] = useState<{ ok: boolean; close?: boolean; text: string } | null>(null);
   const [typed, setTyped] = useState('');
   const previous = result(5);
@@ -734,33 +780,53 @@ function TestStage({ topic, book, language, save, result, ask, content, goTo }: 
   const item = items[index];
   // A short test with a timer: when the time is over the answers given so far count.
   const limit = (content?.minutes?.[4] || STAGES[4]!.minutes) * 60;
-  const [left, setLeft] = useState(limit);
+  // The clock keeps going when the page is closed or reloaded; who comes back late has a last minute.
+  const clockKey = `eduverse:test-clock:${pupilId ?? 'staff'}:${topic.key}`;
+  const [end, setEnd] = useState(() => {
+    const now = Date.now();
+    try {
+      const saved = result(5) && !result(5)!.done ? Number(localStorage.getItem(clockKey)) : 0;
+      if (saved > 0) return Math.min(now + limit * 1000, Math.max(saved, now + 60_000));
+    } catch { /* private mode */ }
+    return now + limit * 1000;
+  });
+  useEffect(() => { try { localStorage.setItem(clockKey, String(end)); } catch { /* private mode */ } }, [clockKey, end]);
+  const [left, setLeft] = useState(() => Math.max(0, Math.round((end - Date.now()) / 1000)));
+  const [leaves, setLeaves] = useState(() => result(5)?.leaves ?? 0);
   const running = Boolean(item) && !(review && previous);
+  // The test counts as started from the first question: no going back to the topic to look for the answer.
+  useEffect(() => { if (pupilId && !previous) void save(5, { score: 0, total: items.length, done: false, answers: [], leaves: 0 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const answersRef = useRef<Answer[]>([]);
   answersRef.current = answers;
   useEffect(() => {
     if (!running) return;
-    const timer = window.setInterval(() => setLeft((value) => Math.max(0, value - 1)), 1000);
+    const timer = window.setInterval(() => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000))), 1000);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, end]);
   useEffect(() => {
     if (left > 0 || !running) return;
     const given = answersRef.current;
-    void save(5, { score: given.filter((entry) => entry.ok).length, total: items.length, done: true, answers: given });
+    void save(5, { score: given.filter((entry) => entry.ok).length, total: items.length, done: true, answers: given, leaves });
     setShown(null);
     setIndex(items.length);
   }, [left, running]); // eslint-disable-line react-hooks/exhaustive-deps
-  const restart = () => { setAnswers([]); setIndex(0); setLeft(limit); };
+  const restart = () => { setAnswers([]); setIndex(0); setLeft(limit); setEnd(Date.now() + limit * 1000); setLeaves(0); };
+  const leftTest = () => {
+    const count = leaves + 1;
+    setLeaves(count);
+    if (!previous?.done) void save(5, { score: answers.filter((entry) => entry.ok).length, total: items.length, done: false, answers, leaves: count });
+  };
   const answer = (ok: boolean, value: string, feedback: string, close = false) => {
     const next = [...answers.filter((entry) => entry.id !== item!.id), { id: item!.id, ok, v: value.slice(0, 280), q: item!.prompt.slice(0, 280) }];
     setAnswers(next);
+    if (!previous?.done) void save(5, { score: next.filter((entry) => entry.ok).length, total: items.length, done: false, answers: next, leaves });
     setShown({ ok, close, text: feedback });
   };
   const advance = () => {
     setShown(null); setTyped('');
     const nextIndex = index + 1;
     setIndex(nextIndex);
-    if (nextIndex >= items.length) void save(5, { score: answers.filter((entry) => entry.ok).length, total: items.length, done: true, answers });
+    if (nextIndex >= items.length) void save(5, { score: answers.filter((entry) => entry.ok).length, total: items.length, done: true, answers, leaves });
   };
   if (review && previous) {
     return <TestSummary topic={topic} book={book} language={language} answers={(previous.answers ?? []) as Answer[]} score={previous.score} total={previous.total} onRetry={() => { setReview(false); restart(); }} goTo={goTo} ask={ask} />;
@@ -769,7 +835,7 @@ function TestStage({ topic, book, language, save, result, ask, content, goTo }: 
     return <TestSummary topic={topic} book={book} language={language} answers={answers} score={answers.filter((entry) => entry.ok).length} total={items.length} onRetry={restart} goTo={goTo} ask={ask} />;
   }
   return (
-    <Protected className="ls-test">
+    <Protected className="ls-test" language={language} active={Boolean(pupilId) && !shown} leaves={leaves} onLeave={leftTest}>
       <div className="ls-test-head">
         <span><b>{index + 1}</b> / {items.length}</span>
         <span className={`ls-timer ${left <= 60 ? 'low' : ''}`}><Timer size={14} /> {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
@@ -812,7 +878,7 @@ function TestStage({ topic, book, language, save, result, ask, content, goTo }: 
             <b>{shown.ok ? <><CheckCircle2 size={16} /> {t(language, 'To‘g‘ri!', 'Верно!', 'Correct!')}</> : shown.close ? <><Lightbulb size={16} /> {t(language, 'Yaqin, lekin to‘liq emas.', 'Близко, но не полностью.', 'Close, but not complete.')}</> : <><XCircle size={16} /> {t(language, 'Noto‘g‘ri.', 'Неверно.', 'Not right.')}</>}</b>
             <p>{(item.kind === 'short' || item.kind === 'written') ? `${t(language, 'Namuna', 'Образец', 'Model answer')}: ${shown.text}` : shown.text}</p>
             <div className="ls-feedback-actions">
-              {!shown.ok && <button type="button" className="btn small" onClick={() => ask('mistake', item.prompt)}><MessageCircle size={13} /> {t(language, 'Xatoni tushunish', 'Понять ошибку', 'Understand the mistake')}</button>}
+              {!shown.ok && !(pupilId && !previous?.done) && <button type="button" className="btn small" onClick={() => ask('mistake', item.prompt)}><MessageCircle size={13} /> {t(language, 'Xatoni tushunish', 'Понять ошибку', 'Understand the mistake')}</button>}
               <button type="button" className="btn small primary" onClick={advance}>{index + 1 < items.length ? t(language, 'Keyingi savol', 'Следующий вопрос', 'Next question') : t(language, 'Natija', 'Результат', 'Result')} <ArrowRight size={13} /></button>
             </div>
           </div>

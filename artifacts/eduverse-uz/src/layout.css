@@ -81,7 +81,8 @@
 .home-guide-head p{margin:4px 0 0;color:var(--text-2);font-size:14px;line-height:1.4}
 .home-guide-close{border:0;background:transparent;color:var(--text-3);width:32px;height:32px;border-radius:999px;display:grid;place-items:center;cursor:pointer}
 .home-guide-close:hover{background:var(--surface-2);color:var(--text)}
-.home-guide-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.home-guide-steps{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.home-guide-steps>li{flex:1 1 220px;min-width:0}
 .home-guide-steps button{width:100%;height:100%;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,background .2s}
 .home-guide-steps button:hover{border-color:var(--ev-primary-line,var(--ev-primary))}
 .home-guide-num{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--ev-primary);color:#fff}
@@ -91,7 +92,7 @@
 .home-guide-text b{font-size:15px}
 .home-guide-text small{color:var(--text-2);font-size:13px;line-height:1.35}
 .home-guide-go{color:var(--text-3)}
-@media (max-width:760px){.home-guide-steps{grid-template-columns:1fr}.content .home-guide{padding:14px}}
+@media (max-width:760px){.home-guide-steps>li{flex-basis:100%}.content .home-guide{padding:14px}}
 
 /* Medium spacing everywhere (owner, 1 Dec): one gap between blocks, not too tight and not too loose. */
 .content .page-stack, .content .cabinet-pane { gap: 16px; }
@@ -115,11 +116,11 @@
 .school-book-file{display:grid;gap:4px;font-size:14px}
 .school-book-file>span{color:var(--text-2)}
 .school-book-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-.school-book-card{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.school-book-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start;gap:10px;align-items:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
 .school-book-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ev-primary-soft);color:var(--ev-primary)}
 .school-book-text{display:grid;gap:3px;min-width:0}
 .school-book-text b{overflow-wrap:anywhere}
-.school-book-actions{display:flex;gap:6px}
+.school-book-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .school-book-reader{display:grid;gap:10px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
 .school-book-reader-head b{display:flex;align-items:center;gap:8px}
 .school-book-loading{display:grid;justify-items:center;gap:8px;padding:20px}
@@ -262,3 +263,67 @@ html[data-theme="night"] .school-delete-btn { color: #ff453a; }
 .book-plan-q .input{min-width:0;flex:1}
 .school-book-cover{width:48px;height:64px;object-fit:cover;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);background:#fff}
 .school-book-edit{display:grid;gap:6px;min-width:0}
+
+/* Owner (24 Dec): one page per school — where it is now, the director, the path, a plain list of actions */
+.owner-school { display: grid; gap: 16px; }
+.owner-school > .btn { justify-self: start; }
+.owner-school > h1 { margin: 0; }
+.owner-now { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.owner-now-text { display: grid; gap: 8px; justify-items: start; }
+.owner-now-text p { margin: 0; font-size: 17px; line-height: 1.45; color: var(--text); }
+.owner-director { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.owner-director .owner-row-actions { flex-wrap: wrap; margin-top: 6px; }
+.owner-sections ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; }
+.owner-sections li + li { border-top: 1px solid var(--line); }
+.owner-section-head { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 4px; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.owner-section-head span:nth-child(2) { display: grid; gap: 2px; }
+.owner-section-head small { color: var(--text-2); font-size: 14px; line-height: 1.35; }
+.owner-section-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-primary-soft); color: var(--ev-primary); }
+.owner-section-arrow { color: var(--text-3); transition: transform .2s ease; }
+.owner-sections li.open .owner-section-arrow { transform: rotate(180deg); }
+.owner-section-body { padding: 4px 0 16px; }
+.owner-section-body > .panel { box-shadow: none; border: 0; padding: 0; background: transparent; }
+.owner-flow { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.owner-flow li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.owner-flow li > b { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-size: 13px; background: var(--ev-primary); color: #fff; }
+.owner-flow span { display: grid; gap: 2px; color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.owner-flow strong { color: var(--text); font-size: 15px; }
+/* Timetable made by itself */
+.tt-auto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0 0 14px; padding: 14px; border-radius: 16px; border: 1px solid var(--ev-primary-line, var(--line)); background: var(--ev-primary-soft); }
+.tt-auto > div:nth-child(2) { display: grid; gap: 4px; }
+.tt-auto small { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.tt-auto-icon { color: var(--ev-primary); }
+.tt-auto-actions { display: grid; gap: 8px; justify-items: stretch; }
+.tt-auto-result { display: grid; gap: 4px; }
+@media (max-width: 760px) {
+  .owner-now, .owner-flow, .tt-auto { grid-template-columns: 1fr; }
+  .tt-auto-icon { display: none; }
+}
+
+/* Textbook library: the filters stay under the header, the search takes a full row on a phone */
+.library-filters { margin-bottom: 20px; }
+.library-count { margin: 0 0 12px; }
+.library-count .muted { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.library-count .muted svg { flex: none; }
+@media (max-width: 760px) {
+  .content .library-filters { gap: 12px; }
+  .content .library-filters .control:first-child { grid-column: 1 / -1; }
+}
+
+/* Small icons stay on the line of their words */
+.cw-card-line > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.cw-card-line:has(> span + span) { gap: 4px 14px; }
+.lab-today-head .eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.schedule-topic small { font-size: inherit; }
+/* «© …» line and the rights page */
+.rights-line{display:block;padding:14px 0 4px;color:var(--text-2);font-size:13px;line-height:1.5;text-align:center}
+.rights-line a{color:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.legal-page{max-width:820px;gap:16px}
+/* two documents: privacy policy and copyright */
+.legal-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.legal-date{margin:-8px 0 0;opacity:.75}
+.legal-page h1{margin:0;font-size:clamp(26px,5vw,36px)}
+.legal-section h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:19px}
+.legal-section p,.legal-section li{font-size:15.5px;line-height:1.6}
+.legal-section p{margin:0 0 8px}
+.legal-section ul{margin:0 0 10px;padding-left:20px;display:grid;gap:4px;list-style:disc}

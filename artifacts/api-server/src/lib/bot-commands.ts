@@ -14,7 +14,7 @@ import {
   usersTable,
   type AccountRole,
 } from "@workspace/db";
-import { escapeHtml } from "./notify";
+import { escapeHtml, subjectPlain } from "./notify";
 import { gradeOf } from "./grade";
 import { lessonReader, slotsFilterFor, tashkentNow } from "../routes/timetable";
 
@@ -31,11 +31,7 @@ import { lessonReader, slotsFilterFor, tashkentNow } from "../routes/timetable";
 const SITE = "https://eduverse-uz1.vercel.app";
 export type BotLang = "uz" | "ru" | "en";
 const T = (lang: BotLang, uz: string, ru: string, en: string) => (lang === "ru" ? ru : lang === "en" ? en : uz);
-const SUBJECT: Record<string, [string, string, string]> = {
-  physics: ["Fizika", "Физика", "Physics"], chemistry: ["Kimyo", "Химия", "Chemistry"],
-  biology: ["Biologiya", "Биология", "Biology"], math: ["Matematika", "Математика", "Maths"],
-};
-const subjectName = (L: BotLang, value: string) => { const names = SUBJECT[value]; return names ? T(L, ...names) : value; };
+const subjectName = (L: BotLang, value: string) => subjectPlain(L, value);
 /** Telegram's own app language → the bot language, until the person picks one with /lang. */
 export function langFromTelegram(code: unknown): BotLang {
   const value = typeof code === "string" ? code.toLowerCase() : "";
@@ -116,7 +112,7 @@ async function homework(person: Person, L: BotLang): Promise<string> {
       const sent = mine.find((row) => row.assignmentId === task.id);
       const state = sent ? (sent.score !== null ? `✅ ${T(L, "baho", "оценка", "mark")} ${gradeOf(sent.score)}/10` : `📤 ${T(L, "tekshiruvda", "на проверке", "in review")}`) : `⏳ ${T(L, "topshirilmagan", "не сдано", "not handed in")}`;
       const first = task.description.split("\n")[0]!.slice(0, 90);
-      out.push(`• <b>${escapeHtml(task.subject)}</b>: ${escapeHtml(first)} — ${state}`);
+      out.push(`• <b>${escapeHtml(subjectName(L, task.subject))}</b>: ${escapeHtml(first)} — ${state}`);
     }
   }
   return out.join("\n") || T(L, "Vazifa yo‘q.", "Заданий нет.", "No homework.");
