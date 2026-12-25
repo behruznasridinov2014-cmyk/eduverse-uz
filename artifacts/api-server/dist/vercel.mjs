@@ -44970,7 +44970,7 @@ async function analyzeHomework(input) {
   const content = [
     {
       type: "text",
-      text: `\u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${input.subject}. \u0417\u0430\u0434\u0430\u043D\u0438\u0435: ${input.task}. \u0423\u0447\u0435\u043D\u0438\u043A 7 \u043A\u043B\u0430\u0441\u0441\u0430: ${input.studentName}.
+      text: `\u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${input.subject}. \u0417\u0430\u0434\u0430\u043D\u0438\u0435: ${input.task}. \u0423\u0447\u0435\u043D\u0438\u043A 7 \u043A\u043B\u0430\u0441\u0441\u0430.
 \u041E\u0431\u044A\u044F\u0441\u043D\u0435\u043D\u0438\u0435 \u0443\u0447\u0435\u043D\u0438\u043A\u0430 \u0441\u0432\u043E\u0438\u043C\u0438 \u0441\u043B\u043E\u0432\u0430\u043C\u0438: \xAB${input.explanation.slice(0, 1500)}\xBB.
 \u0424\u043E\u0442\u043E \u0442\u0435\u0442\u0440\u0430\u0434\u0438 \u043F\u0440\u0438\u043A\u0440\u0435\u043F\u043B\u0435\u043D\u044B (${input.photos.length}).`
     },
@@ -45040,7 +45040,7 @@ function localTestQuestions(subject, grade, title, count2) {
   ];
   return Array.from({ length: count2 }, (_, i) => variants[i % variants.length]);
 }
-async function generateStudentQuestion(subject, title, studentName, options = {}) {
+async function generateStudentQuestion(subject, title, options = {}) {
   const base = localQuiz(subject, title);
   const fallback = {
     ...base,
@@ -45057,7 +45057,7 @@ ${CLEAR_TASK_RULES}
     },
     {
       role: "user",
-      content: `\u0422\u0435\u043C\u0430: ${title}. \u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${subject}. \u0423\u0447\u0435\u043D\u0438\u043A: ${studentName}. \u0423\u0440\u043E\u0432\u0435\u043D\u044C: ${difficulty}. \u0421\u043B\u0430\u0431\u044B\u0435 \u043C\u0435\u0441\u0442\u0430: ${(options.weakAreas ?? []).join(", ") || "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445"}.`
+      content: `\u0422\u0435\u043C\u0430: ${title}. \u041F\u0440\u0435\u0434\u043C\u0435\u0442: ${subject}. \u0423\u0440\u043E\u0432\u0435\u043D\u044C: ${difficulty}. \u0421\u043B\u0430\u0431\u044B\u0435 \u043C\u0435\u0441\u0442\u0430: ${(options.weakAreas ?? []).join(", ") || "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445"}.`
     }
   ]);
   if (!raw) return fallback;
@@ -52441,23 +52441,12 @@ router3.post(
       res.status(403).json({ error: "You cannot read this topic." });
       return;
     }
-    let studentName = readString(req.body, "studentName", 80);
-    const studentId = readString(req.body, "studentId", 64);
-    if (!studentName && studentId && isValidUuid(studentId)) {
-      const [row] = await db.select({ username: usersTable.username }).from(usersTable).innerJoin(classMembersTable, eq(classMembersTable.userId, usersTable.id)).where(and(eq(usersTable.id, studentId), topic.classId ? eq(classMembersTable.classId, topic.classId) : eq(usersTable.id, viewer.id))).limit(1);
-      studentName = row?.username;
-    }
-    if (!studentName && viewer.role === "student") {
-      const [row] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, viewer.id)).limit(1);
-      studentName = row?.username ?? "\u0423\u0447\u0435\u043D\u0438\u043A";
-    }
     const difficultyRaw = readString(req.body, "difficulty", 20);
     const difficulty = difficultyRaw === "support" || difficultyRaw === "challenge" ? difficultyRaw : "core";
     const weakAreas = isRecord2(req.body) && Array.isArray(req.body.weakAreas) ? req.body.weakAreas.filter((v) => typeof v === "string").slice(0, 5) : [];
     const question = await generateStudentQuestion(
       topic.subject,
       topic.title,
-      studentName ?? "\u0423\u0447\u0435\u043D\u0438\u043A",
       { weakAreas, difficulty }
     );
     res.json({ question });

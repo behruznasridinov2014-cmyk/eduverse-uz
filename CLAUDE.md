@@ -41,7 +41,7 @@ Foydalanuvchi bilan muloqot: **rus tilida, qisqa va sodda** (ba'zan o'zbekcha yo
 - O'quvchini chiqarish ma'lumotni o'chirmaydi: `users.status` (expelled/transferred/graduated), baholar va davomat saqlanadi.
 - Tarif/to'lov yo'q (egasi 8-dek qarori): hamma bo'lim hamma maktabga ochiq, narxni egasi direktor bilan telefonda kelishadi. `plans.ts` doim `pro` qaytaradi; eski ustunlar (plan, billing_*) bazada tegilmagan. Egasining «Обзор»i — `GET /api/admin/overview` (pulsiz).
 - Qo'ng'iroqcha xabarlari uch tilda (25-dek, `lib/inbox.ts`): `pushNotice`ga `(lang) => matn` bering, `GET /me/notifications?lang=` o'quvchi tilida qaytaradi.
-- «Права и данные» sahifasi `/legal` (`legal.tsx`, kirishsiz), pastda «© 2026 EDUVERSE-UZ»; ildizda `LICENSE` (barcha huquqlar himoyalangan) va `THIRD-PARTY.md`. 7-sinf PDF darsliklari nashriyotniki: yozma ruxsatsiz ko'chirish taqiqlangan.
+- `/privacy` «Политика конфиденциальности» va `/copyright` «Авторские права» (`legal.tsx`, kirishsiz; eski `/legal` → copyright), havolalar pastda «© 2026 EDUVERSE-UZ» qatorida. Yangi ma'lumot yoki tashqi xizmat qo'shilsa, `/privacy`ni ham yangilang; ИИga o'quvchi ismi yuborilmaydi.  ildizda `LICENSE` (barcha huquqlar himoyalangan) va `THIRD-PARTY.md`. 7-sinf PDF darsliklari nashriyotniki: yozma ruxsatsiz ko'chirish taqiqlangan.
 - O'zbekcha sanani brauzer to'g'ri yozmaydi: `uzDate` (`school-data.tsx`) ishlating.
 - Maktab yaratish (`owner-setup.tsx`): Maktab → Direktor → Zavuch (ixtiyoriy) → Loginlar; bor narsa qayta so'ralmaydi. Direktor «Классы»: bir nechta sinf birdan (7-Б, 7-Е) → o'quvchilar (loginlar darhol) → sinf rahbari → fanlar.
 

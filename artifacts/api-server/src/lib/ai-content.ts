@@ -823,7 +823,6 @@ export type HomeworkCheck = {
 export async function analyzeHomework(input: {
   subject: string;
   task: string;
-  studentName: string;
   explanation: string;
   photos: string[];
 }): Promise<HomeworkCheck | null> {
@@ -831,7 +830,7 @@ export async function analyzeHomework(input: {
   const content: Array<Record<string, unknown>> = [
     {
       type: "text",
-      text: `Предмет: ${input.subject}. Задание: ${input.task}. Ученик 7 класса: ${input.studentName}.\nОбъяснение ученика своими словами: «${input.explanation.slice(0, 1500)}».\nФото тетради прикреплены (${input.photos.length}).`,
+      text: `Предмет: ${input.subject}. Задание: ${input.task}. Ученик 7 класса.\nОбъяснение ученика своими словами: «${input.explanation.slice(0, 1500)}».\nФото тетради прикреплены (${input.photos.length}).`,
     },
     ...input.photos.slice(0, 2).map((url) => ({ type: "image_url", image_url: { url } })),
   ];
@@ -931,10 +930,10 @@ function localTestQuestions(
   return Array.from({ length: count }, (_, i) => variants[i % variants.length]);
 }
 
+/** The pupil's name is never sent: the question depends only on the topic, level and weak areas. */
 export async function generateStudentQuestion(
   subject: string,
   title: string,
-  studentName: string,
   options: { weakAreas?: string[]; difficulty?: "support" | "core" | "challenge" } = {},
 ): Promise<GeneratedStudentQuestion> {
   const base = localQuiz(subject, title);
@@ -953,7 +952,7 @@ export async function generateStudentQuestion(
     },
     {
       role: "user",
-      content: `Тема: ${title}. Предмет: ${subject}. Ученик: ${studentName}. Уровень: ${difficulty}. Слабые места: ${(options.weakAreas ?? []).join(", ") || "нет данных"}.`,
+      content: `Тема: ${title}. Предмет: ${subject}. Уровень: ${difficulty}. Слабые места: ${(options.weakAreas ?? []).join(", ") || "нет данных"}.`,
     },
   ]);
   if (!raw) return fallback;

@@ -345,26 +345,6 @@ router.post(
       res.status(403).json({ error: "You cannot read this topic." });
       return;
     }
-    let studentName = readString(req.body, "studentName", 80);
-    const studentId = readString(req.body, "studentId", 64);
-    if (!studentName && studentId && isValidUuid(studentId)) {
-      const [row] = await db
-        .select({ username: usersTable.username })
-        .from(usersTable)
-        .innerJoin(classMembersTable, eq(classMembersTable.userId, usersTable.id))
-        // Only a pupil of the topic's own class can be named.
-        .where(and(eq(usersTable.id, studentId), topic.classId ? eq(classMembersTable.classId, topic.classId) : eq(usersTable.id, viewer.id)))
-        .limit(1);
-      studentName = row?.username;
-    }
-    if (!studentName && viewer.role === "student") {
-      const [row] = await db
-        .select({ username: usersTable.username })
-        .from(usersTable)
-        .where(eq(usersTable.id, viewer.id))
-        .limit(1);
-      studentName = row?.username ?? "Ученик";
-    }
     const difficultyRaw = readString(req.body, "difficulty", 20);
     const difficulty = difficultyRaw === "support" || difficultyRaw === "challenge" ? difficultyRaw : "core";
     const weakAreas = isRecord(req.body) && Array.isArray(req.body.weakAreas)
@@ -374,7 +354,6 @@ router.post(
     const question = await generateStudentQuestion(
       topic.subject,
       topic.title,
-      studentName ?? "Ученик",
       { weakAreas, difficulty },
     );
     res.json({ question });

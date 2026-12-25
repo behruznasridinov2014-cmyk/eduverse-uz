@@ -319,6 +319,9 @@ html[data-theme="night"] .school-delete-btn { color: #ff453a; }
 .rights-line{display:block;padding:14px 0 4px;color:var(--text-2);font-size:13px;line-height:1.5;text-align:center}
 .rights-line a{color:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .legal-page{max-width:820px;gap:16px}
+/* two documents: privacy policy and copyright */
+.legal-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.legal-date{margin:-8px 0 0;opacity:.75}
 .legal-page h1{margin:0;font-size:clamp(26px,5vw,36px)}
 .legal-section h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:19px}
 .legal-section p,.legal-section li{font-size:15.5px;line-height:1.6}
